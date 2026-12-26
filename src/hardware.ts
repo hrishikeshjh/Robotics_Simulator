@@ -205,3 +205,92 @@ export function createDevice(model: Model, t: Target, used: Set<string>, index: 
     ...(model === 'Joystick' ? { axisY: 50, pressed: false } : isSwitch(model) ? { pressed: false } : {}),
   }
 }
+export type Package = {
+  name: string
+  version: string
+  header: string
+  about: string
+  depends?: string[]
+  board?: Target
+  optional?: boolean
+}
+export const catalog: Package[] = [
+  {
+    name: 'DHT sensor library',
+    version: '1.4.7',
+    header: 'DHT.h',
+    about: 'Adafruit · DHT11 and DHT22 temperature and relative humidity.',
+    depends: ['Adafruit Unified Sensor'],
+  },
+  {
+    name: 'Adafruit Unified Sensor',
+    version: '1.1.15',
+    header: 'Adafruit_Sensor.h',
+    about: 'Shared sensor types used by Adafruit drivers.',
+  },
+  {
+    name: 'ESP32Servo',
+    version: '3.2.1',
+    header: 'ESP32Servo.h',
+    board: 'esp32',
+    about: 'Servo angle and pulse control on ESP32.',
+  },
+  {
+    name: 'Servo',
+    version: '1.3.0',
+    header: 'Servo.h',
+    board: 'uno',
+    about: 'Arduino · Control hobby servos on the Uno.',
+  },
+  {
+    name: 'Stepper',
+    version: '1.1.3',
+    header: 'Stepper.h',
+    about: 'Arduino · Position a four-input stepper driver.',
+  },
+  {
+    name: 'NewPing',
+    version: '1.9.7',
+    header: 'NewPing.h',
+    about: 'Optional HC-SR04 helper. The example uses pulseIn() from the board core.',
+    optional: true,
+  },
+  {
+    name: 'MQUnifiedsensor',
+    version: '3.0.0',
+    header: 'MQUnifiedsensor.h',
+    about:
+      'Optional for calibrated MQ measurements on hardware. Verify only. The simulator uses raw analogRead().',
+    optional: true,
+  },
+]
+export function dependencies(names: string[]) {
+  const all = new Set<string>()
+  function add(name: string) {
+    if (all.has(name)) return
+    const lib = catalog.find((x) => x.name === name)
+    if (!lib) return
+    lib.depends?.forEach(add)
+    all.add(name)
+  }
+  names.forEach(add)
+  return [...all]
+}
+export function required(t: Target, devices: Device[], code = '') {
+  const names: string[] = devices.map(({ model: m }) =>
+    isDHT(m)
+      ? 'DHT sensor library'
+      : m === 'SG90'
+        ? t === 'esp32'
+          ? 'ESP32Servo'
+          : 'Servo'
+        : m === '28BYJ-48'
+          ? 'Stepper'
+          : '',
+  )
+  for (const match of code.matchAll(/^\s*#\s*include\s*[<"]([^">]+)[">]/gm)) {
+    const lib = catalog.find((l) => l.header === match[1])
+    if (lib) names.push(lib.name)
+  }
+  return dependencies(names)
+}
