@@ -294,3 +294,137 @@ export function required(t: Target, devices: Device[], code = '') {
   }
   return dependencies(names)
 }
+export function sketch(t: Target, devices: Device[], indicator = false) {
+  const headers = required(t, devices)
+    .filter((n) => n !== 'Adafruit Unified Sensor')
+    .map((n) => '#include <' + catalog.find((l) => l.name === n)!.header + '>')
+  const globals: string[] = [],
+    setup = ['Serial.begin(115200);'],
+    loop: string[] = []
+  const analog = (p: number) => (t === 'uno' ? 'A' + (p - 14) : String(p))
+  const output = (key: string, expr: string) =>
+    loop.push('Serial.print("' + key + ' ");', 'Serial.println(' + expr + ');')
+  let distance = ''
+  const knob = devices.find((d) => d.model === 'Potentiometer' || d.model === 'Joystick')
+  const limit = devices.find((d) => d.model === 'Limit switch')
+  const input = devices.find((d) => isSwitch(d.model) || d.model === 'IR line sensor')
+  const adcMax = t === 'uno' ? 1023 : 4095
+  const read = (pin: number) => 'analogRead(' + analog(pin) + ')'
+  const scaleInput = (pin: number, n: number) => 'map(' + read(pin) + ', 0, ' + adcMax + ', 0, ' + n + ')'
+  for (const [i, d] of devices.entries()) {
+    const {
+        model: m,
+        pins: [p, q],
+      } = d,
+      v = 'part' + (i + 1)
+    if (isSwitch(m) || m === 'IR line sensor') {
+      setup.push('pinMode(' + p + ', ' + (isSwitch(m) ? 'INPUT_PULLUP' : 'INPUT') + ');')
+      output(m + ' active', 'int(digitalRead(' + p + ') == LOW)')
+    } else if (m === 'Potentiometer' || m === 'Photoresistor') output(m + ' ADC', read(p))
+    else if (m === 'Joystick') {
+      setup.push('pinMode(' + d.pins[2] + ', INPUT_PULLUP);')
+      output('Joystick X', read(p))
+      output('Joystick Y', read(q))
+      output('Joystick pressed', 'int(digitalRead(' + d.pins[2] + ') == LOW)')
+    } else if (m === 'RGB LED') {
+      const r = input
+        ? 'digitalRead(' + input.pins[0] + ') == LOW ? 255 : 0'
+        : '(millis() / 500) % 2 ? 255 : 0'
+      const values = [r, knob ? scaleInput(knob.pins[0], 255) : '64', '32']
+      d.pins.forEach((pin, j) => {
+        setup.push('pinMode(' + pin + ', OUTPUT);')
+        loop.push('analogWrite(' + pin + ', ' + values[j] + ');')
+      })
+      output('RGB red', r)
+    } else if (m === 'HC-SR04') {
+      setup.push('pinMode(' + p + ', OUTPUT);', 'pinMode(' + q + ', INPUT);')
+      distance = 'cm' + i
+      loop.push(
+        'digitalWrite(' + p + ', LOW);',
+        'delayMicroseconds(2);',
+        'digitalWrite(' + p + ', HIGH);',
+        'delayMicroseconds(10);',
+        'digitalWrite(' + p + ', LOW);',
+        'float ' + distance + ' = pulseIn(' + q + ', HIGH, 30000) / 58.0;',
+      )
+      output('Distance (cm)', distance)
+    } else if (isDHT(m)) {
+      globals.push('DHT ' + v + '(' + p + ', ' + m + ');')
+      setup.push(v + '.begin();')
+      output(m + ' (C)', v + '.readTemperature()')
+      output('Humidity (%)', v + '.readHumidity()')
+    } else if (m === 'LM35')
+      output('LM35 (C)', 'analogRead(' + analog(p) + ') * ' + (t === 'uno' ? '500.0 / 1023' : '330.0 / 4095'))
+    else if (isMQ(m)) output(m + ' ADC', 'analogRead(' + analog(p) + ')')
+    else if (m === 'SG90') {
+      globals.push('Servo ' + v + ';')
+      setup.push(v + '.attach(' + p + ');')
+      loop.push(
+        v +
+          '.write(' +
+          (knob
+            ? scaleInput(knob.pins[0], 180)
+            : distance
+              ? 'constrain(int(' + distance + '), 0, 180)'
+              : '(millis() / 1000) % 2 ? 150 : 30') +
+          ');',
+      )
+      output('Servo (deg)', v + '.read()')
+    } else if (m === 'DC motor') {
+      setup.push('pinMode(' + p + ', OUTPUT);', 'pinMode(' + q + ', OUTPUT);')
+      const speed =
+        (limit ? 'digitalRead(' + limit.pins[0] + ') == LOW ? 0 : ' : '') +
+        (knob ? scaleInput(knob.pins[0], 255) : '170')
+      loop.push(
+        'digitalWrite(' + q + ', LOW);',
+        'int speed' + i + ' = ' + speed + ';',
+        'analogWrite(' + p + ', speed' + i + ');',
+      )
+      output('Motor PWM', 'speed' + i)
+    } else {
+      globals.push('Stepper ' + v + '(2048, ' + d.pins.join(', ') + ');')
+      setup.push(v + '.setSpeed(12);')
+      loop.push(v + '.step(256);')
+      output('Stepper steps', '256')
+    }
+  }
+  if (distance && indicator && t === 'esp32' && !devices.some((d) => d.pins.includes(23))) {
+    setup.push('pinMode(23, OUTPUT);')
+    loop.push('digitalWrite(23, ' + distance + ' < 80 ? HIGH : LOW);')
+  }
+  if (!devices.length) {
+    const pin = t === 'esp32' ? 23 : 'A2'
+    setup.push('pinMode(' + pin + ', OUTPUT);')
+    loop.push(
+      'digitalWrite(' + pin + ', HIGH);',
+      'Serial.println("LED on");',
+      'delay(1000);',
+      'digitalWrite(' + pin + ', LOW);',
+      'Serial.println("LED off");',
+    )
+  }
+  const block = (name: string, lines: string[]) => 'void ' + name + '() {\n  ' + lines.join('\n  ') + '\n}'
+  return (
+    [
+      ...headers,
+      ...globals,
+      '',
+      block('setup', setup),
+      '',
+      block('loop', [
+        ...loop,
+        'delay(' +
+          (devices.some((d) => isDHT(d.model))
+            ? 2100
+            : devices.some((d) => isBasic(d.model))
+              ? 100
+              : devices.length
+                ? 350
+                : 1000) +
+          ');',
+      ]),
+    ]
+      .join('\n')
+      .trim() + '\n'
+  )
+}
