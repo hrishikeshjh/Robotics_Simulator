@@ -2,7 +2,9 @@
 
 Build a virtual electronics workbench where a user can place parts on a breadboard, wire a circuit, write Arduino C++ in a side-by-side IDE, and run the result. The same project should eventually drive a robot in a 3D world where motion changes sensor readings and those readings affect the next decision in code.
 
-**First user milestone** — A user builds a blinking LED from an empty bench, changes the timing in code, and diagnoses a wiring fault without leaving the workspace.
+**Available today.** Flux includes a WebGPU bench with a WebGL 2 fallback, Arduino Uno and ESP32 workspaces, 26 parts, a C++ editor, library management, generated sketches, serial I/O, local autosave and project import/export. Users can snap wires to sockets, move plugs, bend cables and undo edits. See the [current simulation limits](README.md#simulation-boundaries) and [six working experiments](ideas.md#try-these-on-the-bench-today).
+
+**Next milestone.** A user builds a blinking LED from an empty bench, changes the timing in code, and diagnoses a missing ground by tracing the circuit and probing its voltage. The [five-phase roadmap](#6-feature-roadmap) starts with this task.
 
 **First public release** — Support the Arduino Uno R3 and a clearly labeled ESP32-DevKitC V4 preview. Both must run interactive breadboard projects. Track the Uno milestone separately so ESP32 runtime work can start early without delaying the first usable build.
 
@@ -35,9 +37,9 @@ Start with a desktop browser app. Open directly into a project with a blank benc
 
 ## 2. First working project
 
-Use this as a tutorial, a repeatable integration test, and a way to judge whether the simulator feels useful.
+Use this as a tutorial and a repeatable integration test for the planned probes. It uses D9 and a 500 ms delay. The bundled Blink project uses A2 and a one-second delay.
 
-1. Place a USB-powered Uno R3 and a half-size breadboard with numbered rows. Connect **D9 → a10**.
+1. Use the Uno R3 and the mini breadboard with all parts cleared. Connect **D9 → a10**.
 2. Insert a **330 Ω** resistor from **b10 to b14**, then a red LED with its **anode at c14** and **cathode at c16**. Connect **a16 → GND**. Holes a–e on each numbered row share a strip.
 3. Type the sketch below, press Run, and probe the LED branch.
 
@@ -78,9 +80,9 @@ Keep the project data independent of the graphics and emulator. A headless test 
 
 | Layer | Proposed implementation | Responsibility |
 | --- | --- | --- |
-| Workspace | TypeScript, React, Vite, Monaco Editor | Layout, project commands, code, diagnostics, serial monitor |
-| Graphics | Three.js with glTF models and instanced geometry | Cameras, picking, snapping, wire paths, material and light changes |
-| Project model | Versioned JSON, schema validation, IndexedDB | Stable part and terminal IDs, placements, connections, files, board profile, dependency versions |
+| Workspace | TypeScript, React, Vite, CodeMirror | Layout, project commands, code, diagnostics, serial monitor |
+| Graphics | Three.js with procedural models, WebGPU and a WebGL 2 fallback | Cameras, picking, snapping, wire paths, material and light changes |
+| Project model | Validated JSON and localStorage today, versioned snapshots in IndexedDB planned | Stable part and terminal IDs, placements, connections, files, board profile, dependency versions |
 | Build service | Isolated Arduino CLI jobs with pinned board cores and libraries | Compile sketches, return firmware and source locations, cache identical builds |
 | Simulation | TypeScript Web Worker with a board adapter and circuit solver | Virtual clock, firmware execution, pin states, electrical calculations, event traces |
 | Robot world | Rapier 3D physics in a later phase | Rigid bodies, joints, wheel contact, obstacles, sensor queries |
@@ -108,7 +110,7 @@ Parts + wire endpoints → electrical nets ↔ circuit solver ↔ board runtime
 
 | Target | Execution strategy | Release test |
 | --- | --- | --- |
-| Arduino Uno R3, ATmega328P | Compile with Arduino CLI for `arduino:avr:uno`. Load the sketch HEX into AVR8js. Connect GPIO, timers, UART, and ADC to the circuit engine. | Blink, button with internal pull-up, serial echo, and a potentiometer controlling PWM brightness all pass. |
+| Arduino Uno R3, ATmega328P | Compile with Arduino CLI for `arduino:avr:uno`. Run HEX in AVR8js for breadboard-only circuits. Projects with interactive modules currently use the WebAssembly API runtime. | Blink, button with internal pull-up, serial echo, and a potentiometer controlling PWM brightness all pass. |
 | ESP32-DevKitC V4, ESP32-WROOM-32 | Test a limited Arduino C++ compatibility runtime first. Compile supported sketches to WebAssembly with a small Arduino API layer. Bind GPIO, timing, and serial calls to the simulation engine. Make `delay()` yield to the virtual clock. Verify separately with the actual ESP32 toolchain. | A 3.3 V project drives an external LED on GPIO18, reads a button on GPIO19, and prints changes. Unsupported calls produce clear diagnostics. |
 
 The ESP32 preview runs a subset of Arduino APIs. Label the execution mode in the IDE and distinguish **board compilation** from **simulation compatibility**. Test the compatibility layer against a physical board. Use interruptible execution so a sketch with an infinite loop cannot freeze the workspace. Investigate native firmware emulation separately. Espressif’s [QEMU feature matrix](https://github.com/espressif/esp-toolchain-docs/blob/main/qemu/README.md) lists GPIO matrix and IOMUX as unsupported, so booting firmware alone does not prove that a breadboard will work.
@@ -122,25 +124,71 @@ The ESP32 preview runs a subset of Arduino APIs. Label the execution mode in the
 
 ## 5. From circuits to robots
 
-Build one **two-wheel obstacle-avoidance rover** before offering a general robot designer.
+Build one **two-wheel rover** before offering a general robot designer. Use the same chassis for a line-following track and an obstacle-avoidance course.
 
 - Add a motor driver, two geared DC motors, a battery, wheels, a chassis, and a forward-facing distance sensor. Expose motor direction, gear ratio, wheel radius, and sensor mounting position.
 - Bind each electrical part to its mechanical counterpart by ID. The sketch drives the motor driver through direction and PWM pins. The driver applies motor torque to wheel joints. The physics engine advances the chassis against the floor and obstacles.
 - Convert distance queries into timed sensor pulses that the sketch can read. Synchronize fixed physics steps with the circuit clock and schedule pulse edges at finer resolution. Show wheel speed, distance, and pin traces beside the running code.
 - **Acceptance test** — Drive toward a wall, stop at a programmed threshold, then turn. Moving the wall or changing the threshold must change the trajectory. Disconnecting a motor must change the result without editing the sketch.
 
-## 6. Delivery order
+## 6. Feature roadmap
 
-| Stage | Work | Exit condition |
+**Build order.** Start with wire tracing and live probes. Add motor drivers and explicit power connections, then get a two-wheel robot moving. Give it a 3D course that determines sensor readings. Use repeatable courses to test autonomous behavior and AI-assisted debugging. The broader parts catalog can grow alongside these milestones.
+
+### Phase 1 — Wiring and diagnostic instruments
+
+- [ ] **Trace and organize wires.** Select a wire or socket to highlight every electrically connected pin, jumper and hidden breadboard contact. Dim unrelated cables. Offer automatic routing that respects manual bends and keeps crossings electrically separate.
+- [ ] **Inspect live pins.** Display GPIO mode, logic state and modeled voltage on the board. Identify floating pins and unsupported measurements explicitly.
+- [ ] **Add a virtual multimeter.** Measure voltage between two probes, current through a branch and resistance across an unpowered network.
+- [ ] **Add an oscilloscope and logic analyzer.** Plot modeled voltages and capture digital transitions against simulated time. Start with PWM duty cycle and servo pulses, then add I²C, SPI and UART decoding as bus models become available.
+- [ ] **Explain circuit faults.** Locate shorts, missing grounds, incorrect pin assignments and voltage mismatches. Link each warning to the affected contacts and suggest a specific correction.
+
+**Acceptance test.** Run the [D9 tutorial](#2-first-working-project), trace the return path, disconnect ground and locate the break without moving a part. Restore the wire and confirm that the meter, waveform and serial output agree. Flag a modeled 5 V signal connected to a 3.3 V-only input.
+
+### Phase 2 — Hardware and power
+
+Start with the TB6612FNG, a battery, a switch and a common ground. Preserve the simple virtual driver for existing projects. Add the remaining parts in groups with a working example, pin map, supported ranges, library requirements and regression tests for each.
+
+| Group | Planned additions | First experiment |
 | --- | --- | --- |
-| 0. Prove the runtimes | Build a headless Uno harness and an early ESP32 compatibility experiment. Test pin read/write, serial, pause, and cancellation. | Save reproducible traces and document which APIs work on each board. |
-| 1. Complete one circuit | Build the top-view editor, Uno, breadboard, wires, resistor, LED, IDE, compiler, serial output, fault warnings, and probes. | Complete every electrical and timing check in the first working project from a blank bench. |
-| 2. Make the Uno workbench usable | Add orbit view, detailed assets, undo, persistence, button, potentiometer, PWM, ADC, serial input, and diagnostics. | Reopen the saved project and pass all Uno release tests without manual file changes. |
-| 3. Release both boards | Finish the ESP32 preview, board-specific warnings, example projects, compatibility table, and build isolation. | Both board test suites pass. A 5 V signal wired to a 3.3 V-only input triggers a warning. |
-| 4. Close the robotics loop | Build the rover, motor and sensor models, and a small 3D test arena. | Pass the wall, threshold, and disconnected-motor tests. |
-| 5. Grow the library | Add servos, displays, sensors, bus protocols, reusable subcircuits, and custom robot assemblies. | Every new part ships with a working example, supported ranges, and regression tests. |
+| Motor drivers | TB6612FNG, L298N, L293D, A4988 | Reverse one of two DC motors independently, then test step and direction control on a stepper. |
+| Power | Battery packs, voltage regulators, solar panels | Change motor load and observe supply voltage, current draw and remaining charge. |
+| Electronics | Capacitors, transistors, MOSFETs, diodes, relays | Switch a motor and compare the modeled turn-off transient with and without a flyback diode. |
+| Controllers | Arduino Nano, Arduino Mega, ESP8266, Raspberry Pi Pico | Port Blink and an analog input example, documenting pin, compiler and runtime differences. |
+| Sensors | MPU6050, BMP280, PIR, flame, soil moisture, rain | Read motion and atmospheric data over I²C, then build a threshold alarm. |
+| Displays | OLED, LCD 16×2, TFT, seven-segment | Show a live sensor reading and diagnose an incorrect I²C address. |
+| Communication | Bluetooth, RFID, GPS, LoRa | Exchange simulated messages, present a virtual tag and replay a GPS route. Document radio-model limits. |
 
-## 7. Quality checks and first tasks
+**Acceptance test.** Drive two motors at different speeds, disconnect the driver supply and identify the missing connection. Restore power and verify that an older project using implicit power still runs unchanged.
+
+### Phase 3 — Robots in a 3D environment
+
+- [ ] Assemble the [two-wheel rover](#5-from-circuits-to-robots) from a chassis, wheels, motors, a driver, battery and sensors. Save component positions and mounting angles with the project.
+- [ ] Let users draw line-following tracks and arrange walls, ramps and obstacles. Simulate gravity, friction, wheel slip, collisions and battery consumption.
+- [ ] Sample the surface beneath each IR sensor and calculate ultrasonic echoes from objects in the scene. Keep manual inputs available for isolated bench tests.
+- [ ] Add wheel encoders, speed and position plots, PID tuning and autonomous navigation challenges. Record lap time, departures from the line and collisions.
+
+**Acceptance test.** Replay the same course from a saved pose. Moving a wall must change the sonar reading and stopping point. Increasing drag on one wheel must change the trajectory, and a tuned controller should reduce the measured steering error.
+
+### Phase 4 — IDE and assisted debugging
+
+- [ ] Extend the Arduino C++ editor with board-aware code completion, reusable components and project templates. Add MicroPython for supported boards with a separate runtime and examples.
+- [ ] Add a serial plotter, breakpoints and stepping. Synchronize paused code, GPIO traces and robot motion where the runtime supports it.
+- [ ] Infer wiring from generated code, preview proposed connections and highlight ambiguous pin assignments. Apply accepted edits as one undoable action.
+- [ ] Offer AI-assisted circuit debugging grounded in compiler messages, actual connections and measured traces. Show the evidence and preview proposed code or wiring changes before applying them.
+
+**Acceptance test.** Open a rover template with an incorrect sensor pin, reproduce the fault, inspect the evidence, apply a proposed correction and rerun the same course. Undo must restore the original project.
+
+### Phase 5 — Collaboration and learning
+
+- [ ] Add project version history with named snapshots, comparisons and restore.
+- [ ] Create shareable simulation links with read-only access by default, editable copies and explicit invitations for multiplayer circuit editing.
+- [ ] Build a community component marketplace with versioned packages, author and license details, compatibility checks and runnable examples.
+- [ ] Turn the [bench experiments](ideas.md) into interactive tutorials. Add robotics challenges with repeatable starting conditions and measurable goals.
+
+**Acceptance test.** Share a challenge with a second user. They can run it and save a copy without modifying the original. Invited editors can collaborate, resolve overlapping changes and restore an earlier version.
+
+## 7. Quality checks and delivery
 
 Use a fixed reference laptop and browser for benchmarks. Initial targets are **60 frames per second** while moving the camera, **under 100 ms** from a button press to visible feedback, and **at least 1× simulated speed** for an Uno benchmark with 20 components and 30 wires. Display actual simulation speed when the device falls behind.
 
@@ -148,10 +196,18 @@ Use a fixed reference laptop and browser for benchmarks. Initial targets are **6
 - Run browser tests for wiring, editing, build errors, pause/reset, save/reload, and importing older project versions. Check that invalid imports and cancelled builds preserve unsaved work.
 - Keep original or appropriately licensed assets, record their sources, and verify board footprints against the [Uno R3 pinout](https://docs.arduino.cc/static/c57a658e0f7afad334f6f73e82dfd83d/A000066-full-pinout.pdf) and [ESP32-DevKitC guide](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32/esp32-devkitc/user_guide.html).
 
-**Start implementation here**
+### Next engineering tasks
 
+- [ ] Reuse the circuit solver’s connectivity rules for wire highlighting. Test center gaps, wire crossings and separate ground pins.
+- [ ] Expose probe readings for solved connections and distinguish a floating signal from a measured zero.
 - [ ] Define the project schema and create a fixture for the D9 circuit above.
 - [ ] Compile the example using [Arduino CLI](https://arduino.github.io/arduino-cli/dev/commands/arduino-cli_compile/) and capture D9 edges and UART bytes with [AVR8js](https://github.com/wokwi/avr8js).
 - [ ] Compute the LED current from the fixture and prove that removing ground extinguishes it while UART continues.
 - [ ] Run the ESP32 GPIO18/GPIO19 experiment and record compatibility gaps.
 - [ ] Connect the tested simulation to the editable bench and side IDE. Use the same fixture for the first interactive tutorial.
+
+### Daily development workflow
+
+The local Codex automation is scheduled for **10:00 AM IST daily**. Check recent changes and reproduce user-facing bugs first. Advance the next roadmap item in a small, testable increment. Protect unpublished work and preserve compatibility with saved projects.
+
+Run `npm test` and `npm run build`, exercise affected UI flows, and review the diff for unrelated files or private data. Push verified changes to [main](https://github.com/hrishikeshjh/Robotics_Simulator/tree/main) and confirm the remote commit. Report the commit links, how to try the change and any remaining limitations. If verification fails, keep the change unpublished and report the blocker.
