@@ -1,5 +1,5 @@
 import { boardPins, connectivity, evaluate, holes, type Circuit, type PinModes } from './circuit.ts'
-import { gpio, isSwitch, signalNames } from './hardware.ts'
+import { gpio, digitalInput, analogFraction, isAnalog, signalNames } from './hardware.ts'
 
 export type Sample = { pins: Record<string, number>; modes: PinModes }
 export type Reading = number | 'Conflict' | 'Floating' | 'Unsupported' | 'Stopped'
@@ -7,12 +7,14 @@ export type Reading = number | 'Conflict' | 'Floating' | 'Unsupported' | 'Stoppe
 export function measure(circuit: Circuit, sample: Sample | null) {
   const { parts, target = 'uno', devices = [] } = circuit
   const pins = { ...sample?.pins }
-  // The API runtime returns active-low levels for switches and the joystick button.
+  const supply = target === 'uno' ? 5 : 3.3
   for (const d of devices) {
-    if (!isSwitch(d.model) && d.model !== 'Joystick' && d.model !== 'IR line sensor') continue
-    const pin = gpio(d.pins.at(-1)!, target)
-    const active = d.model === 'IR line sensor' ? d.value < 50 : d.pressed
-    pins[pin] ??= active ? 0 : target === 'uno' ? 5 : 3.3
+    const level = digitalInput(d)
+    if (level !== undefined) pins[gpio(d.pins.at(-1)!, target)] ??= level * supply
+    if (isAnalog(d.model)) {
+      pins[gpio(d.pins[0], target)] ??= analogFraction(d, target) * supply
+      if (d.model === 'Joystick') pins[gpio(d.pins[1], target)] ??= analogFraction(d, target, 1) * supply
+    }
   }
   const solved = evaluate(parts, pins, target, sample?.modes)
   // A single commanded servo and a single SG90 make a pin mismatch unambiguous.

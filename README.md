@@ -83,16 +83,32 @@ See [robotics experiments and next builds](ideas.md) for six projects and the pr
 
 Switch boards using the chip menu in the header. The first ESP32 project includes an HC-SR04, an SG90 servo and a DHT22. Run it immediately without installing any third-party board libraries. Select the ultrasonic sensor and move the distance slider. The sketch uses the distance in centimeters as an angle in degrees, clamped to 180°. A red LED turns on below 80 cm. The DHT22 reports temperature and humidity in the same loop, which waits 2.1 seconds between samples.
 
-- **Add parts** searches 26 parts including the original breadboard components. Each new module claims free signal pins. Drag modules to rearrange them. Click a module to change pin assignments, remove it, or adjust its simulated inputs during a run.
+- **Add parts → Bench** searches 42 parts including the original breadboard components. Each new module claims free signal pins. Drag modules to rearrange them. Click a module to change pin assignments, remove it, or adjust its simulated inputs during a run.
 - **Generate sketch** previews a new Arduino C++ example for the current module and pin assignments. It replaces the editor contents only after you select **Use sketch**. Save important edits before replacing the sketch. The generator covers modules and the starter LED circuit, not arbitrary breadboard networks.
 - **Libraries** in the IDE shows required and optional packages, versions, include lines, dependency names and installation status. The list reflects both attached hardware and recognized includes. DHT sensors need the Adafruit DHT sensor library and Adafruit Unified Sensor. SG90 uses Servo on Uno and ESP32Servo on ESP32. The stepper uses Stepper. The default ultrasonic, analog and DC motor examples use board core APIs. NewPing and MQUnifiedsensor are optional. MQTT, radios and other wireless APIs are outside the runtime model.
 - The **Install** actions use the local Arduino CLI and its package index, with pinned versions and explicit dependencies. The project keeps packages in `.flux/libraries`, shared between its two board workspaces. A network connection is needed for packages missing from the Arduino download cache. The compiler can read those packages, but it cannot download more while compiling.
 - **Verify sketch** uses the selected native board toolchain. For ESP32, Simtronix checks that the IDE produces an actual binary for `esp32:esp32:esp32`. This can take a minute or more. The compiled ESP32 binary is not flashed or executed.
 
+## Component catalog
+
+Open **Add parts** to choose a working model or plan a build.
+
+- **Bench** places simulated parts. **Logic** contains ten DIP-14 models. Pick a chip, open **Truth table & datasheet**, then **Generate project sketch → Use sketch → Run**. Compare the row number and each Y output in Serial Monitor. Each chip reserves twelve GPIOs. Pins 7 and 14 use virtual power.
+- **Catalog** starts with 242 distinct entries observed in [Cirkit Designer’s Simulation Parts picker](https://app.cirkitdesigner.com/project) on 27 December 2026 with beta parts off. This includes the board choices and the comment tool. **Place** names the available Simtronix equivalent. There are 33 module links, four LED colors and a resistor. Other entries are references. The Uno and ESP32 workspaces are available through the board picker.
+- **Documentation index** searches 14,131 public component paths from the [Cirkit sitemap](https://docs.cirkitdesigner.com/sitemap.xml). This separate index overlaps the picker and loads on demand. Search by model or the first eight characters of a record ID. Open a result to check the original documentation. URL labels can omit decimals or units. Ten paths have no label. Unique IDs keep same-name variants separate.
+- **List** stores planned quantities. Use **+** and **−** to update them. The list follows project autosave and JSON export/import. Planning a part leaves the bench, running sketch and assigned pins unchanged.
+
+The index contains public identifiers only. It cannot establish the contents of private libraries, validate dimensions or imply simulation compatibility. To refresh it, download the public sitemap and run `node scripts/index-parts.mjs /path/to/sitemap.xml`. Compare the picker separately against `src/parts-inventory.txt` and review the mapping tests. Source labels, counts and URL coverage are snapshots.
+
 ## Simulation boundaries
 
 | Part | Model |
 | --- | --- |
+| 74HC00, 02, 04, 08, 11, 32, 86 and CD4001, 4011, 4081 | All gates with digital inputs, board-level outputs, package pin numbers and ideal zero-delay behavior. Undefined inputs and conflicts are reported when reading or driving the output. Propagation delay, PWM inputs and electrical loading are outside the model. |
+| NTC 10K 3950 | Ideal 10 kΩ at 25 °C with β = 3950 K, connected to ground with a 10 kΩ pull-up. The inspector shows the modeled resistance. The generated sketch estimates it from the quantized ADC reading. |
+| Analog sensor | Adjustable 0–100% of the board ADC range. Probe voltage and ADC use the same normalized input. |
+| Reed, toggle and rocker switches | Normally open contact with a virtual pull-up. Closing the contact gives LOW. |
+| Emergency stop NC | Normally closed input. Trip opens the contact and reports HIGH. This models a signal only. A physical motor power cutoff is outside this model. |
 | Pushbutton / limit switch | Active-low, with a momentary button and a lever that stays tripped until released. |
 | Potentiometer / photoresistor | Normalized analog signals from 0% to 100% of the ADC range. |
 | Joystick | Two independent analog axes, a self-centering drag pad and an active-low push switch. |

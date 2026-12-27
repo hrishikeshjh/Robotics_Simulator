@@ -1,3 +1,12 @@
+import {
+  isLogic,
+  logicModels,
+  logicDescription,
+  logicSketch,
+  pinout,
+  packagePin,
+  type Logic,
+} from './logic.ts'
 export type Target = 'uno' | 'esp32'
 export const boards = { uno: 'Arduino Uno R3', esp32: 'ESP32 DevKitC V4' }
 export const gases = ['MQ-2', 'MQ-3', 'MQ-4', 'MQ-5', 'MQ-6', 'MQ-7', 'MQ-8', 'MQ-9', 'MQ-135'] as const
@@ -10,10 +19,21 @@ export const basics = [
   'Photoresistor',
   'RGB LED',
 ] as const
-export const isBasic = (m: string) => basics.some((n) => m === n)
-export const isSwitch = (m: string) => m === 'Pushbutton' || m === 'Limit switch'
+export const switches = [
+  'Reed switch',
+  'Toggle switch SPST',
+  'Rocker switch SPST',
+  'Emergency stop NC',
+] as const
+export const isContact = (m: string) => switches.some((n) => m === n)
+export const isBasic = (m: string) => basics.some((n) => m === n) || isContact(m)
+export const isSwitch = (m: string) => isContact(m) || m === 'Pushbutton' || m === 'Limit switch'
 export const models = [
   ...basics,
+  ...switches,
+  'NTC 10K 3950',
+  'Analog sensor',
+  ...logicModels,
   'HC-SR04',
   'DHT11',
   'DHT22',
@@ -41,8 +61,35 @@ export const isMQ = (m: string) => m.startsWith('MQ-')
 export const isDHT = (m: string) => m.startsWith('DHT')
 export const isMotor = (m: string) => ['SG90', 'DC motor', '28BYJ-48'].includes(m)
 export const isAnalog = (m: string) =>
-  isMQ(m) || m === 'LM35' || m === 'Potentiometer' || m === 'Photoresistor' || m === 'Joystick'
+  isMQ(m) ||
+  m === 'NTC 10K 3950' ||
+  m === 'Analog sensor' ||
+  m === 'LM35' ||
+  m === 'Potentiometer' ||
+  m === 'Photoresistor' ||
+  m === 'Joystick'
+export const ntcOhms = (c: number) => 10000 * Math.exp(3950 * (1 / (c + 273.15) - 1 / 298.15))
+export function analogFraction(d: Device, target: Target, index = 0) {
+  if (d.model === 'NTC 10K 3950') {
+    const resistance = ntcOhms(d.value)
+    return resistance / (10000 + resistance)
+  }
+  if (d.model === 'LM35') return (d.value * 0.01) / (target === 'uno' ? 5 : 3.3)
+  return (index === 1 ? (d.axisY ?? 50) : d.value) / 100
+}
+export function digitalInput(d: Device) {
+  if (d.model === 'IR line sensor') return d.value < 50 ? 0 : 1
+  if (d.model === 'Emergency stop NC') return d.pressed ? 1 : 0
+  if (isSwitch(d.model) || d.model === 'Joystick') return d.pressed ? 0 : 1
+}
 export const describes: Record<Model, string> = {
+  ...(Object.fromEntries(logicModels.map((m) => [m, logicDescription(m)])) as Record<Logic, string>),
+  'NTC 10K 3950': 'Thermistor · 10 kΩ at 25 °C · β 3950 K',
+  'Analog sensor': 'Generic 3-pin · adjustable ADC signal',
+  'Reed switch': 'Magnetic contact · normally open',
+  'Toggle switch SPST': 'Latching toggle · active low',
+  'Rocker switch SPST': '2-pin rocker · active low',
+  'Emergency stop NC': 'Latching 1 NC contact · opens on trip',
   Pushbutton: 'Momentary digital input · active low',
   'Limit switch': 'Lever switch · end stop',
   Potentiometer: '10 kΩ rotary dial · analog input',
@@ -68,23 +115,25 @@ export const describes: Record<Model, string> = {
   '28BYJ-48': 'Stepper · ULN2003 driver',
 }
 export const signalNames = (m: Model) =>
-  m === 'Joystick'
-    ? ['VRX', 'VRY', 'SW']
-    : m === 'RGB LED'
-      ? ['R', 'G', 'B']
-      : isSwitch(m) || m === 'IR line sensor'
-        ? ['OUT']
-        : m === 'HC-SR04'
-          ? ['TRIG', 'ECHO']
-          : m === '28BYJ-48'
-            ? ['IN1', 'IN3', 'IN2', 'IN4']
-            : m === 'DC motor'
-              ? ['PWM', 'DIR']
-              : isAnalog(m)
-                ? ['AO']
-                : m === 'SG90'
-                  ? ['PWM']
-                  : ['DATA']
+  isLogic(m)
+    ? pinout(m).labels.map((n, i) => packagePin(i) + ' · ' + n)
+    : m === 'Joystick'
+      ? ['VRX', 'VRY', 'SW']
+      : m === 'RGB LED'
+        ? ['R', 'G', 'B']
+        : isSwitch(m) || m === 'IR line sensor'
+          ? ['OUT']
+          : m === 'HC-SR04'
+            ? ['TRIG', 'ECHO']
+            : m === '28BYJ-48'
+              ? ['IN1', 'IN3', 'IN2', 'IN4']
+              : m === 'DC motor'
+                ? ['PWM', 'DIR']
+                : isAnalog(m)
+                  ? ['AO']
+                  : m === 'SG90'
+                    ? ['PWM']
+                    : ['DATA']
 export const espRows = [
   [
     '5V',
@@ -161,7 +210,9 @@ export function allowed(m: Model, t: Target, index: number) {
         0,
         1,
         3,
-        ...(m === 'HC-SR04' && index ? [34, 35, 36, 39] : []),
+        ...((m === 'HC-SR04' && index) || (isLogic(m) && pinout(m).labels[index].endsWith('Y'))
+          ? [34, 35, 36, 39]
+          : []),
       ]
     : [9, 10, 8, 7, 6, 5, 4, 3, 2, 11, 12, 13, 14, 15, 16, 17, 18, 19, 0, 1]
 }
@@ -190,17 +241,22 @@ export function createDevice(model: Model, t: Target, used: Set<string>, index: 
     x,
     z,
     pins,
-    value: isSwitch(model)
-      ? 0
-      : isBasic(model)
-        ? 50
-        : model === 'HC-SR04'
-          ? 65
-          : isMQ(model)
-            ? 30
-            : model === 'DC motor'
-              ? 15
-              : 24,
+    value:
+      model === 'NTC 10K 3950'
+        ? 25
+        : model === 'Analog sensor'
+          ? 50
+          : isSwitch(model)
+            ? 0
+            : isBasic(model)
+              ? 50
+              : model === 'HC-SR04'
+                ? 65
+                : isMQ(model)
+                  ? 30
+                  : model === 'DC motor'
+                    ? 15
+                    : 24,
     humidity: 53,
     ...(model === 'Joystick' ? { axisY: 50, pressed: false } : isSwitch(model) ? { pressed: false } : {}),
   }
@@ -317,10 +373,18 @@ export function sketch(t: Target, devices: Device[], indicator = false) {
         pins: [p, q],
       } = d,
       v = 'part' + (i + 1)
-    if (isSwitch(m) || m === 'IR line sensor') {
+    if (isLogic(m)) logicSketch(m, d.pins, v, setup, loop)
+    else if (isSwitch(m) || m === 'IR line sensor') {
       setup.push('pinMode(' + p + ', ' + (isSwitch(m) ? 'INPUT_PULLUP' : 'INPUT') + ');')
-      output(m + ' active', 'int(digitalRead(' + p + ') == LOW)')
-    } else if (m === 'Potentiometer' || m === 'Photoresistor') output(m + ' ADC', read(p))
+      output(
+        m + ' active',
+        'int(digitalRead(' + p + ') == ' + (m === 'Emergency stop NC' ? 'HIGH' : 'LOW') + ')',
+      )
+    } else if (m === 'NTC 10K 3950') {
+      loop.push('int ' + v + ' = ' + read(p) + ';')
+      output('NTC (ohms)', '10000.0 * ' + v + ' / (' + adcMax + ' - ' + v + ')')
+    } else if (m === 'Potentiometer' || m === 'Photoresistor' || m === 'Analog sensor')
+      output(m + ' ADC', read(p))
     else if (m === 'Joystick') {
       setup.push('pinMode(' + d.pins[2] + ', INPUT_PULLUP);')
       output('Joystick X', read(p))
@@ -328,7 +392,11 @@ export function sketch(t: Target, devices: Device[], indicator = false) {
       output('Joystick pressed', 'int(digitalRead(' + d.pins[2] + ') == LOW)')
     } else if (m === 'RGB LED') {
       const r = input
-        ? 'digitalRead(' + input.pins[0] + ') == LOW ? 255 : 0'
+        ? 'digitalRead(' +
+          input.pins[0] +
+          ') == ' +
+          (input.model === 'Emergency stop NC' ? 'HIGH' : 'LOW') +
+          ' ? 255 : 0'
         : '(millis() / 500) % 2 ? 255 : 0'
       const values = [r, knob ? scaleInput(knob.pins[0], 255) : '64', '32']
       d.pins.forEach((pin, j) => {

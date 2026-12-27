@@ -1,3 +1,4 @@
+import { isLogic, packagePin } from './logic'
 import { isBasic, espRows, gpio, signalNames, isDHT, isMQ, type Device, type Target } from './hardware'
 import * as T from 'three/webgpu'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -684,7 +685,26 @@ export function moduleModel(d: Device) {
     depth = 20,
     connectorZ = -8,
     y = 5
-  if (isBasic(m)) {
+  if (isLogic(m)) {
+    // 0.3 inch DIP-14, with pin 1 at the lower left in top view.
+    const lead = (pin: number) =>
+      new T.Vector3(((pin <= 7 ? pin : 15 - pin) - 4) * 2.54, 2.3, (pin <= 7 ? 1 : -1) * 3.81)
+    box(g, chip, 0, 2.7, 0, 19.2, 3.4, 6.45, 0.48)
+    for (let i = 1; i <= 14; i++) {
+      const { x, z } = lead(i)
+      box(g, tin, x, 1.13, z, 0.52, 2.26, 0.26, 0.07)
+      box(g, tin, x, 2.2, z * 0.9, 1.16, 0.25, 1.08, 0.08)
+    }
+    cyl(g, voidMat, -7.65, 4.42, 1.79, 0.53, 0.05)
+    print(g, 0, 4.43, 0, 18, 5, (c) => {
+      text(c, m, 0, -0.48, 1.83, '#d4d2ce')
+      text(c, 'DIP    •    14', 0, 1.42, 0.77, '#aaa9a6')
+    })
+    g.add(contact(19.2, 8))
+    g.userData.ends = d.pins.map((_, i) => lead(packagePin(i)))
+    return batch(g)
+  }
+  if (isBasic(m) || m === 'NTC 10K 3950' || m === 'Analog sensor') {
     const large = m === 'Joystick'
     span = large ? 28 : m === 'Limit switch' ? 25 : 18
     depth = large ? 32 : 23
@@ -694,6 +714,12 @@ export function moduleModel(d: Device) {
       for (const z of [-1, 1]) screw(g, x * (span / 2 - 1.75), 2.53, z * (depth / 2 - 1.75), 0.86)
     const caption = (
       {
+        'NTC 10K 3950': '10K   β3950',
+        'Analog sensor': 'V+    SIG    GND',
+        'Emergency stop NC': 'NC    STOP',
+        'Reed switch': 'REED   NO',
+        'Rocker switch SPST': 'SPST',
+        'Toggle switch SPST': 'SPST',
         Potentiometer: '10K  POT',
         Joystick: 'VRX   VRY   SW',
         Pushbutton: 'KEY',
@@ -704,7 +730,44 @@ export function moduleModel(d: Device) {
       } as Record<string, string>
     )[m]
     print(g, 0, 2.43, -depth / 2 + 4.45, span - 4, 2.6, (c) => text(c, caption, 0, 0, 1.24))
-    if (m === 'Potentiometer') {
+    if (m === 'NTC 10K 3950') {
+      for (const x of [-1.27, 1.27]) cyl(g, tin, x, 5.6, 0, 0.24, 6.4)
+      cyl(g, mat('#25498b'), 0, 9.3, 0, 3.5, 2.1, 'z')
+      cyl(g, cream, 0, 3.75, 6.2, 1.1, 7.8, 'x')
+      for (const x of [-2.5, -1.3, 0, 2.3])
+        cyl(g, x === 0 ? mat('#ee7314') : x === 2.3 ? gold : chip, x, 3.75, 6.2, 1.12, 0.54, 'x')
+    } else if (m === 'Analog sensor') {
+      box(g, royal, 0, 4.5, 1.5, 10, 4.3, 10, 0.6)
+      screw(g, 0, 6.85, 1.5, 3.2)
+      for (const x of [-2.54, 0, 2.54]) cyl(g, gold, x, 4, 8, 0.42, 3)
+    } else if (m === 'Reed switch') {
+      cyl(g, tin, 0, 4.5, 1, 0.34, 15.5, 'x')
+      cyl(g, mat('#76ae94', 0.32, 0.17), 0, 4.5, 1, 1.25, 11, 'x')
+      for (const x of [-6, 6]) cyl(g, silver, x, 4.5, 1, 1.14, 1, 'x')
+      box(pivot, chip, 0, 4.3, 0, 9, 3.5, 2.7, 0.25)
+      box(pivot, red, -2.25, 6.1, 0, 4.5, 0.2, 2.7)
+      box(pivot, royal, 2.25, 6.1, 0, 4.5, 0.2, 2.7)
+    } else if (m === 'Emergency stop NC') {
+      cyl(g, mat('#ffcd19'), 0, 3.8, 1.7, 7.8, 2.7)
+      cyl(g, chip, 0, 6, 1.7, 4.6, 2.4)
+      cyl(pivot, red, 0, 9, 1.7, 4, 5.6)
+      cyl(pivot, red, 0, 12, 1.7, 7.25, 3.3)
+      cyl(pivot, mat('#ec3733'), 0, 13.75, 1.7, 6.7, 0.3)
+    } else if (m === 'Toggle switch SPST') {
+      box(g, royal, 0, 5, 1, 11, 5.4, 9, 0.45)
+      cyl(g, silver, 0, 8.6, 1, 4.1, 2)
+      pivot.position.set(0, 9.5, 1)
+      cyl(pivot, silver, 0, 4, 0, 1.24, 8)
+      cyl(pivot, red, 0, 8, 0, 1.8, 5)
+    } else if (m === 'Rocker switch SPST') {
+      box(g, chip, 0, 5, 1.6, 11.5, 5.5, 14, 0.74)
+      pivot.position.set(0, 8.6, 1.6)
+      box(pivot, red, 0, 0, 0, 9.5, 3.1, 12.6, 0.8)
+      print(pivot, 0, 1.6, 0, 8, 12, (c) => {
+        text(c, 'I', 0, -3, 3)
+        text(c, 'O', 0, 3, 3)
+      })
+    } else if (m === 'Potentiometer') {
       cyl(g, tin, 0, 5, 1.5, 7, 5)
       cyl(g, silver, 0, 8.4, 1.5, 4.8, 2.1)
       pivot.position.set(0, 13.3, 1.5)
@@ -905,7 +968,20 @@ export function moduleModel(d: Device) {
   g.userData.ends = ends
   return g
 }
-export const signalColors = ['#eb990e', '#18a291', '#ad47be', '#488ded']
+export const signalColors = [
+  '#eb990e',
+  '#18a291',
+  '#ad47be',
+  '#488ded',
+  '#cd3b68',
+  '#85952d',
+  '#d57136',
+  '#277889',
+  '#765dd5',
+  '#b18f36',
+  '#2d9554',
+  '#536aa8',
+]
 export function signalCable(d: Device, index: number, layout: Layout, t: Target, end: T.Vector3) {
   const color = signalColors[index]
   return partModel(

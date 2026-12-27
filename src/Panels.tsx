@@ -1,5 +1,9 @@
+import { Inventory } from './Inventory'
+import { normalizePart, type Planned } from './inventory'
+import { isLogic, logicLevel, pinout, type Logic } from './logic'
 import { useEffect, useState } from 'react'
 import {
+  Cpu,
   X,
   Search,
   RotateCcw,
@@ -32,7 +36,10 @@ import {
   gpio,
   isAnalog,
   isBasic,
-  isSwitch,
+  isContact,
+  digitalInput,
+  analogFraction,
+  ntcOhms,
   isDHT,
   isMotor,
   isMQ,
@@ -57,19 +64,74 @@ export async function api(path: string, body = '', signal?: AbortSignal) {
   if (!res.ok) throw Error(text.slice(0, 2400) || 'Start Simtronix with the local compiler to continue.')
   return text
 }
+function GateGuide({ model }: { model: Logic }) {
+  const width = pinout(model).gates[0].inputs.length
+  const part = model.startsWith('CD') ? model + 'B' : 'SN' + model
+  return (
+    <details className="gateGuide">
+      <summary>Truth table & datasheet</summary>
+      <table>
+        <thead>
+          <tr>
+            <th>Row</th>
+            {'ABC'
+              .slice(0, width)
+              .split('')
+              .map((n) => (
+                <th key={n}>{n}</th>
+              ))}
+            <th>Y</th>
+          </tr>
+        </thead>
+        <tbody>
+          {Array.from({ length: 1 << width }, (_, row) => {
+            const bits = row.toString(2).padStart(width, '0').split('')
+            return (
+              <tr key={row}>
+                <td>{row}</td>
+                {bits.map((bit, i) => (
+                  <td key={i}>{bit}</td>
+                ))}
+                <td>
+                  {Number(
+                    logicLevel(
+                      model,
+                      bits.map((v) => v === '1'),
+                    ),
+                  )}
+                </td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+      <a
+        href={'https://www.ti.com/lit/ds/symlink/' + part.toLowerCase() + '.pdf'}
+        target="_blank"
+        rel="noreferrer"
+      >
+        TI {part} datasheet ↗
+      </a>
+    </details>
+  )
+}
 export function Parts({
+  planned,
+  change,
   add,
   choose,
   close,
 }: {
   add: (m: Model) => void
-  choose: (m: Kind) => void
+  planned: Planned[]
+  change: (items: Planned[]) => void
+  choose: (m: Kind, color?: string) => void
   close: () => void
 }) {
+  const [view, setView] = useState('Bench')
   const [query, search] = useState(''),
     [group, setGroup] = useState('All')
-  const match = (s: string) =>
-    s.toLowerCase().replace(/[- ]/g, '').includes(query.toLowerCase().replace(/[- ]/g, ''))
+  const match = (s: string) => normalizePart(s).includes(normalizePart(query))
   const basic = [
     ['LED', 'led', Lightbulb],
     ['Resistor', 'resistor', ArrowLeftRight],
@@ -79,11 +141,23 @@ export function Parts({
     (m) =>
       match(m + describes[m] + (m === 'IR line sensor' ? 'infrared line follower tcrt5000' : '')) &&
       (group === 'All' ||
-        (group === 'Basics'
-          ? isBasic(m)
-          : group === 'Motors'
-            ? isMotor(m)
-            : !isMotor(m) && m !== 'RGB LED' && !['Joystick', 'Potentiometer', 'Pushbutton'].includes(m))),
+        (group === 'Logic'
+          ? isLogic(m)
+          : group === 'Basics'
+            ? isBasic(m)
+            : group === 'Motors'
+              ? isMotor(m)
+              : !isLogic(m) &&
+                !isMotor(m) &&
+                m !== 'RGB LED' &&
+                ![
+                  'Joystick',
+                  'Potentiometer',
+                  'Pushbutton',
+                  'Toggle switch SPST',
+                  'Rocker switch SPST',
+                  'Emergency stop NC',
+                ].includes(m))),
   )
   const base = basic.filter(([n]) => (group === 'All' || group === 'Basics') && match(n))
   return (
@@ -94,67 +168,107 @@ export function Parts({
           <X />
         </button>
       </div>
+      <div className="inventoryTabs">
+        {['Bench', 'Catalog', 'List'].map((tab) => (
+          <button
+            key={tab}
+            aria-pressed={tab === view}
+            onClick={() => {
+              setView(tab)
+              if (tab === 'List') search('')
+            }}
+          >
+            {tab}
+            {tab === 'List' && planned.length > 0 ? ' (' + planned.length + ')' : ''}
+          </button>
+        ))}
+      </div>
       <label className="search">
         <Search />
         <input
           autoFocus
-          placeholder={`Search ${models.length + basic.length} parts`}
+          aria-label="Search parts"
+          placeholder={
+            view === 'Bench'
+              ? `Search ${models.length + basic.length} bench parts`
+              : view === 'Catalog'
+                ? 'Search names or part numbers'
+                : 'Search planned parts'
+          }
           value={query}
           onChange={(e) => search(e.target.value)}
         />
       </label>
-      <div className="filters">
-        {['All', 'Basics', 'Sensors', 'Motors'].map((s) => (
-          <button key={s} className={s === group ? 'active' : ''} onClick={() => setGroup(s)}>
-            {s}
-          </button>
-        ))}
-      </div>
-      <div className="choices">
-        {base.map(([name, id, Icon]) => (
-          <button key={id} onClick={() => choose(id)}>
-            <Icon />
-            {name}
-          </button>
-        ))}
-        {list.map((m) => {
-          const Icon =
-            m === 'Joystick'
-              ? Joystick
-              : m === 'Photoresistor'
-                ? Sun
-                : m === 'RGB LED'
-                  ? Lightbulb
-                  : m === 'Limit switch'
-                    ? FlipHorizontal
-                    : m === 'Pushbutton'
-                      ? CircleDot
-                      : m === 'Potentiometer'
-                        ? SlidersHorizontal
-                        : m === 'IR line sensor'
-                          ? Waves
-                          : m === 'HC-SR04'
-                            ? Waves
-                            : isMQ(m)
-                              ? Wind
-                              : isMotor(m)
-                                ? m === 'SG90'
-                                  ? Cog
-                                  : Fan
-                                : ThermometerSun
-          return (
-            <button key={m} onClick={() => add(m)}>
-              <Icon />
-              <span>
-                {m}
-                <small>{describes[m]}</small>
-              </span>
-              <Plus />
-            </button>
-          )
-        })}
-        {!list.length && !base.length && <p>No matching parts.</p>}
-      </div>
+      {view !== 'Bench' ? (
+        <Inventory
+          query={query}
+          planned={planned}
+          change={change}
+          onlyList={view === 'List'}
+          add={add}
+          choose={choose}
+        />
+      ) : (
+        <>
+          <div className="filters">
+            {['All', 'Basics', 'Sensors', 'Motors', 'Logic'].map((s) => (
+              <button key={s} className={s === group ? 'active' : ''} onClick={() => setGroup(s)}>
+                {s}
+              </button>
+            ))}
+          </div>
+          <div className="choices">
+            {base.map(([name, id, Icon]) => (
+              <button key={id} onClick={() => choose(id)}>
+                <Icon />
+                {name}
+              </button>
+            ))}
+            {list.map((m) => {
+              const Icon = isLogic(m)
+                ? Cpu
+                : m === 'Joystick'
+                  ? Joystick
+                  : m === 'Photoresistor'
+                    ? Sun
+                    : m === 'RGB LED'
+                      ? Lightbulb
+                      : m === 'Limit switch' || isContact(m)
+                        ? FlipHorizontal
+                        : m === 'Pushbutton'
+                          ? CircleDot
+                          : m === 'Potentiometer'
+                            ? SlidersHorizontal
+                            : m === 'IR line sensor'
+                              ? Waves
+                              : m === 'HC-SR04'
+                                ? Waves
+                                : isMQ(m)
+                                  ? Wind
+                                  : isMotor(m)
+                                    ? m === 'SG90'
+                                      ? Cog
+                                      : Fan
+                                    : ThermometerSun
+              return (
+                <button key={m} onClick={() => add(m)}>
+                  <Icon />
+                  <span>
+                    {m}
+                    <small>{describes[m]}</small>
+                  </span>
+                  <Plus />
+                </button>
+              )
+            })}
+            {!list.length && !base.length && (
+              <button className="moreParts" onClick={() => setView('Catalog')}>
+                No bench matches. Search Catalog →
+              </button>
+            )}
+          </div>
+        </>
+      )}
     </div>
   )
 }
@@ -295,7 +409,9 @@ export function Libraries({
               : 'No matching libraries.'}
           </p>
         )}
-        <small>Installs stay in Simtronix on this computer. Your Arduino IDE library folder is unchanged.</small>
+        <small>
+          Installs stay in Simtronix on this computer. Your Arduino IDE library folder is unchanged.
+        </small>
       </div>
     </div>
   )
@@ -368,6 +484,49 @@ export function Inspector({
         </button>
       </div>
       <small>{describes[m]}</small>
+      {isLogic(m) && (
+        <small>
+          Pin 7 GND · Pin 14 {target === 'uno' ? '5 V' : '3.3 V'}
+          <br />
+          Drive the gate inputs digitally. Read Y on a board input. Generate a sketch to cycle every row.
+        </small>
+      )}
+      {isLogic(m) && <GateGuide model={m} />}
+      {m === 'Analog sensor' && control('value', 'Signal level', 0, 100, '%')}
+      {m === 'NTC 10K 3950' && (
+        <>
+          {control('value', 'Temperature', -40, 125, '°C', 0.1)}
+          <small>
+            10 kΩ pull-up · NTC to GND
+            <br />
+            {Math.round(ntcOhms(d.value)).toLocaleString('en-US')} Ω ·{' '}
+            {(analogFraction(d, target) * (target === 'uno' ? 5 : 3.3)).toFixed(3)} V
+          </small>
+        </>
+      )}
+      {isContact(m) && (
+        <>
+          <small>Input pull-up · {digitalInput(d) ? 'Open · HIGH' : 'Closed · LOW'}</small>
+          <button
+            className={'pressControl ' + (d.pressed ? 'active' : '')}
+            aria-pressed={!!d.pressed}
+            onClick={() => change({ ...d, pressed: !d.pressed }, true)}
+          >
+            <FlipHorizontal />
+            {m === 'Emergency stop NC'
+              ? d.pressed
+                ? 'Reset stop'
+                : 'Trip stop'
+              : m === 'Reed switch'
+                ? d.pressed
+                  ? 'Move magnet away'
+                  : 'Bring magnet near'
+                : d.pressed
+                  ? 'Switch off'
+                  : 'Switch on'}
+          </button>
+        </>
+      )}
       {m === 'Potentiometer' && control('value', 'Knob position', 0, 100, '%')}
       {m === 'Photoresistor' && control('value', 'Light level', 0, 100, '%')}
       {m === 'IR line sensor' && (
@@ -401,7 +560,7 @@ export function Inspector({
           </div>
         </>
       )}
-      {(isSwitch(m) || m === 'Joystick') && (
+      {(m === 'Pushbutton' || m === 'Limit switch' || m === 'Joystick') && (
         <button
           className={'pressControl ' + (d.pressed ? 'active' : '')}
           aria-pressed={!!d.pressed}

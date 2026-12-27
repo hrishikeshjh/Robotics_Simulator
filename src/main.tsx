@@ -157,6 +157,7 @@ function App() {
   ])
   const motion = useRef<Motion>({}),
     rpm = useRef<Motion>({})
+  const [ledColor, setLedColor] = useState('#ff2414')
   const [wiring, setWiring] = useState(''),
     [wireColor, setWireColor] = useState(palette[0])
   const [backend, setBackend] = useState(''),
@@ -285,6 +286,7 @@ function App() {
   }
   function addModule(m: Model) {
     try {
+      if (devices.length >= 20) throw Error('This project has reached the 20-module limit.')
       let index = 0
       let d = createDevice(m, target, new Set(used), index)
       while (index < 28 && devices.some((o) => Math.abs(o.x - d.x) < 35 && Math.abs(o.z - d.z) < 28))
@@ -367,7 +369,7 @@ function App() {
       kind: tool,
       a: first,
       b: pin,
-      color: tool === 'led' ? '#ff2414' : palette[0],
+      color: tool === 'led' ? ledColor : palette[0],
       ohms: 330,
     }
     commit({ ...circuit, parts: [...circuit.parts, next] })
@@ -813,7 +815,18 @@ function App() {
             >
               <Trash2 />
             </Button>
-            {popup === 'parts' && <Parts choose={choose} add={addModule} close={() => setPopup('')} />}
+            {popup === 'parts' && (
+              <Parts
+                planned={project.planned ?? []}
+                change={(planned) => setProject((p) => ({ ...p, planned }))}
+                choose={(kind, color) => {
+                  setLedColor(color ?? '#ff2414')
+                  choose(kind)
+                }}
+                add={addModule}
+                close={() => setPopup('')}
+              />
+            )}
           </div>
           {tool === 'probe' && (
             <Probe
@@ -949,16 +962,18 @@ function App() {
                     </label>
                   ) : (
                     <div className="swatches">
-                      {(part.kind === 'led' ? ['#ff2414', '#16a061', '#217aff'] : palette).map((color) => (
-                        <button
-                          aria-label={'Use ' + color}
-                          key={color}
-                          style={{ backgroundColor: color }}
-                          onClick={() => edit({ color })}
-                        >
-                          {part.color === color && <Check size={14} />}
-                        </button>
-                      ))}
+                      {(part.kind === 'led' ? ['#ff2414', '#16a061', '#217aff', '#efac15'] : palette).map(
+                        (color) => (
+                          <button
+                            aria-label={'Use ' + color}
+                            key={color}
+                            style={{ backgroundColor: color }}
+                            onClick={() => edit({ color })}
+                          >
+                            {part.color === color && <Check size={14} />}
+                          </button>
+                        ),
+                      )}
                     </div>
                   )}
                   {part.kind === 'led' && (

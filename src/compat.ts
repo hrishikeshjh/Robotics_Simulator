@@ -1,6 +1,16 @@
+import { isLogic, logicLevel, pinout } from './logic.ts'
 import { EdgeCapture, PulseGenerator } from './signals.ts'
 import type { PinModes } from './circuit.ts'
-import { gpio, isMQ, isDHT, isSwitch, type Device, type Target, type Motion } from './hardware.ts'
+import {
+  gpio,
+  analogFraction,
+  digitalInput,
+  isDHT,
+  isAnalog,
+  type Device,
+  type Target,
+  type Motion,
+} from './hardware.ts'
 
 // The sketch executes in a separate worker. JSPI suspends the C++ stack for Arduino delays.
 export class Hardware {
@@ -22,6 +32,29 @@ export class Hardware {
     this.target = t
     this.devices = devices
   }
+  private updateLogic() {
+    for (const { model, pins } of this.devices) {
+      if (!isLogic(model)) continue
+      for (const { inputs, output } of pinout(model).gates) {
+        const id = gpio(pins[output], this.target)
+        if (['Output', 'Servo', 'PWM'].includes(this.modes[id]))
+          throw Error(model + ' output conflicts with ' + id + '. Set the board pin to INPUT.')
+        const ids = inputs.map((i) => gpio(pins[i], this.target))
+        // Do not invent a level for floating inputs or average a pulse train into a bit.
+        if (ids.some((pin) => !['Output', 'Pull-up'].includes(this.modes[pin]))) {
+          delete this.pins[id]
+          this.capture.record(id, this.us, null)
+          continue
+        }
+        const high = logicLevel(
+          model,
+          ids.map((pin) => this.modes[pin] === 'Pull-up' || !!this.pins[pin]),
+        )
+        this.pins[id] = high ? (this.target === 'uno' ? 5 : 3.3) : 0
+        this.capture.record(id, this.us, high ? 1 : 0)
+      }
+    }
+  }
   drive = (kind: number, pin: number, value: number) => {
     const esp = this.target === 'esp32'
     if (
@@ -39,6 +72,7 @@ export class Hardware {
       if (value !== 2) delete this.pins[id]
       else this.pins[id] ??= 0
       this.capture.record(id, this.us, value !== 2 ? null : this.pins[id] ? 1 : 0)
+      this.updateLogic()
       return
     }
     const duty = kind === 2 ? Math.max(0, Math.min(1, value / 255)) : value
@@ -56,6 +90,7 @@ export class Hardware {
       delete this.pins[id]
       this.generator.set(id, this.us, 20000, value)
     }
+    this.updateLogic()
     for (const d of this.devices) {
       if (d.pins[0] !== pin) continue
       if (d.model === 'HC-SR04' && kind === 1) {
@@ -75,12 +110,20 @@ export class Hardware {
     if (kind === 9) return this.rx.shift() ?? -1
     const d = this.devices.find((x) => x.pins[kind === 3 ? 1 : 0] === pin)
     if (kind === 2) {
-      const button = this.devices.find(
-        (d) => (isSwitch(d.model) && d.pins[0] === pin) || (d.model === 'Joystick' && d.pins[2] === pin),
+      const input = this.devices.find((x) => x.pins.at(-1) === pin)
+      const level = input && digitalInput(input)
+      if (level !== undefined) return level
+      const id = gpio(pin, this.target)
+      if (
+        !(id in this.pins) &&
+        this.devices.some(
+          (d) => isLogic(d.model) && pinout(d.model).gates.some((g) => d.pins[g.output] === pin),
+        )
       )
-      if (button) return button.pressed ? 0 : 1
-      if (d?.model === 'IR line sensor') return d.value < 50 ? 0 : 1
-      return this.pins[gpio(pin, this.target)] ? 1 : 0
+        throw Error(
+          'Undefined logic level on ' + id + '. Drive every gate input with a digital output or pull-up.',
+        )
+      return this.pins[id] ? 1 : 0
     }
     if (kind === 3) {
       if (!d || !arg || d.model !== 'HC-SR04' || !(pin in this.pulses) || this.us - this.pulses[pin] > 30000)
@@ -92,29 +135,20 @@ export class Hardware {
       const esp = this.target === 'esp32'
       const max = esp ? 4095 : 1023
       const stick = this.devices.find((d) => d.model === 'Joystick' && d.pins[1] === pin)
-      if (stick) return Math.round((max * (stick.axisY ?? 50)) / 100)
-      if (d && ['Joystick', 'Potentiometer', 'Photoresistor'].includes(d.model))
-        return Math.round((max * d.value) / 100)
-      const level = !d
-        ? 0
-        : d.model === 'LM35'
-          ? (d.value * 0.01) / (esp ? 3.3 : 5)
-          : isMQ(d.model)
-            ? d.value / 100
-            : 0
-      return Math.round((esp ? 4095 : 1023) * level)
+      const device = stick ?? d
+      if (!device || !isAnalog(device.model)) return 0
+      return Math.round(max * analogFraction(device, this.target, stick ? 1 : 0))
     }
     if (!d || !isDHT(d.model) || d.model !== 'DHT' + arg) return NaN
     return kind === 4 ? d.value : d.humidity
   }
   advance(dt: number) {
     for (const d of this.devices) {
-      const index = d.model === 'Joystick' ? 2 : isSwitch(d.model) || d.model === 'IR line sensor' ? 0 : -1
-      if (index < 0) continue
-      const id = gpio(d.pins[index], this.target)
+      const level = digitalInput(d)
+      if (level === undefined) continue
+      const id = gpio(d.pins.at(-1)!, this.target)
       if (this.modes[id] === 'Output' || this.modes[id] === 'PWM' || this.modes[id] === 'Servo') continue
-      const active = d.model === 'IR line sensor' ? d.value < 50 : !!d.pressed
-      this.capture.record(id, this.us, active ? 0 : 1)
+      this.capture.record(id, this.us, level)
     }
     this.generator.advance(this.us, this.us + dt)
     this.us += dt

@@ -187,6 +187,10 @@ export async function createScene(
       const control = obj.userData.control
       if (control) {
         if (d.model === 'Potentiometer') control.rotation.y = ((50 - d.value) * Math.PI) / 60
+        if (d.model === 'Reed switch') control.position.z = d.pressed ? 3.7 : 8.5
+        if (d.model === 'Emergency stop NC') control.position.y = d.pressed ? -2.7 : 0
+        if (d.model === 'Toggle switch SPST') control.rotation.z = d.pressed ? -0.47 : 0.47
+        if (d.model === 'Rocker switch SPST') control.rotation.x = d.pressed ? -0.19 : 0.19
         if (d.model === 'Pushbutton') control.position.y = d.pressed ? -1.7 : 0
         if (d.model === 'Limit switch') control.rotation.z = d.pressed ? 0.012 : 0.21
         if (d.model === 'Joystick') {

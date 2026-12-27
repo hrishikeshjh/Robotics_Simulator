@@ -570,3 +570,132 @@ aside {
   width: 24px;
   border: 1px solid #ddd;
 }
+
+/* Keep the workbench and planned inventory visibly separate. */
+.menu.catalog {
+  width: 345px;
+  gap: 7px;
+}
+.catalog .inventoryTabs {
+  display: flex;
+  border-radius: 9px;
+  padding: 3px;
+  background: #f3f3f5;
+}
+.catalog .inventoryTabs button {
+  flex: 1;
+  height: 30px;
+  font-size: 13px;
+  justify-content: center;
+  padding: 0 5px;
+  color: #585961;
+}
+.catalog .inventoryTabs button[aria-pressed='true'] {
+  color: var(--secondary-ink);
+  background: white;
+  box-shadow: 0 1px 3px #23263022;
+}
+.catalog .filters button {
+  padding-inline: 6px;
+  justify-content: center;
+  flex: 1;
+}
+.inventorySource {
+  background: white;
+  padding: 7px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  font-size: 13px;
+}
+.inventoryInfo,
+.inventoryRows p {
+  font-size: 12px;
+  color: #62636b;
+  line-height: 1.5;
+  padding: 1px 4px;
+}
+.inventoryItem {
+  display: flex;
+  padding: 10px 4px;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1.4;
+}
+.inventoryItem + .inventoryItem {
+  border-top: 1px solid #efeff1;
+}
+.inventoryItem > div {
+  flex: 1;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.inventoryItem a {
+  text-decoration: none;
+  color: inherit;
+}
+.inventoryItem a:hover {
+  text-decoration: underline;
+}
+.inventoryItem a svg,
+.catalog .choices .benchLink svg:last-child {
+  vertical-align: middle;
+  color: var(--secondary);
+  height: 13px;
+  width: 13px;
+}
+.catalog .inventoryItem > button {
+  min-width: 30px;
+  width: 30px;
+  min-height: 30px;
+  height: 30px;
+  padding: 0;
+  justify-content: center;
+  background: #f4f4f5;
+}
+.catalog .inventoryItem > button:last-child {
+  background: var(--secondary-soft);
+}
+.catalog .inventoryItem > button:last-child svg {
+  color: var(--secondary);
+}
+.catalog .inventoryItem .benchLink {
+  display: flex;
+  width: fit-content;
+  min-height: 22px;
+  padding: 2px 0;
+  font-size: 12px;
+  gap: 3px;
+  color: var(--secondary-ink);
+}
+.catalog .choices .moreParts {
+  justify-content: center;
+  color: var(--secondary-ink);
+  font-size: 13px;
+}
+.gateGuide {
+  margin: 2px 8px 8px;
+  font-size: 12px;
+}
+.gateGuide summary,
+.gateGuide a {
+  color: var(--secondary-ink);
+  cursor: pointer;
+}
+.gateGuide table {
+  margin: 7px 0;
+  width: 100%;
+  text-align: center;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.gateGuide :is(th, td) {
+  padding: 3px;
+  border-bottom: 1px solid #ebecef;
+}
+.gateGuide :is(th, td):last-child {
+  color: var(--secondary-ink);
+  background: var(--secondary-soft);
+  font-weight: 600;
+}

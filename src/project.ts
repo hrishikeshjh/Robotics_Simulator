@@ -1,11 +1,18 @@
+import { validList, type Planned } from './inventory.ts'
 import { boardPins, holes, type Circuit, type Part } from './circuit.ts'
 import { allowed, gpio, models, signalNames } from './hardware.ts'
 
-export type Project = { name: string; code: string; circuit: Circuit; lab?: 'd9' | 'pulses' }
+export type Project = {
+  planned?: Planned[]
+  name: string
+  code: string
+  circuit: Circuit
+  lab?: 'd9' | 'pulses'
+}
 export const kinds = { led: 'LED', wire: 'Jumper wire', resistor: 'Resistor' }
 
-export function encodeProject({ name, code, circuit, lab }: Project, indent?: number) {
-  return JSON.stringify({ version: 1, name, code, circuit, lab }, null, indent)
+export function encodeProject({ name, code, circuit, lab, planned }: Project, indent?: number) {
+  return JSON.stringify({ version: 1, name, code, circuit, lab, planned }, null, indent)
 }
 
 const validBend = (bend: unknown) =>
@@ -18,6 +25,7 @@ export function readProject(text: string): Project {
   if (!['esp32', 'uno'].includes(target) || !Array.isArray(devices) || devices.length > 20) throw Error()
   const sockets = boardPins(target)
   if (
+    (data.planned !== undefined && !validList(data.planned)) ||
     (data.lab !== undefined && data.lab !== 'd9' && data.lab !== 'pulses') ||
     typeof data.name !== 'string' ||
     !data.name.trim() ||
@@ -58,6 +66,8 @@ export function readProject(text: string): Project {
   for (const d of devices) {
     if (
       !models.includes(d.model) ||
+      (d.model === 'NTC 10K 3950' && (d.value < -40 || d.value > 125)) ||
+      (d.model === 'Analog sensor' && (d.value < 0 || d.value > 100)) ||
       (d.pressed !== undefined && typeof d.pressed !== 'boolean') ||
       (d.axisY !== undefined && (!Number.isFinite(d.axisY) || d.axisY < 0 || d.axisY > 100)) ||
       ids.has(d.id) ||
@@ -80,5 +90,11 @@ export function readProject(text: string): Project {
       used.add(id)
     })
   }
-  return { name: data.name, code: data.code, circuit: data.circuit, ...(data.lab ? { lab: data.lab } : {}) }
+  return {
+    ...(data.planned ? { planned: data.planned } : {}),
+    name: data.name,
+    code: data.code,
+    circuit: data.circuit,
+    ...(data.lab ? { lab: data.lab } : {}),
+  }
 }

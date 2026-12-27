@@ -6,6 +6,9 @@ Start with an Uno project. Save a copy of any sketch you want to keep. Add the l
 
 | Experiment | Add | What to try |
 | --- | --- | --- |
+| Logic truth table | 74HC86 | Open the chip’s truth table and watch all four outputs follow 0, 1, 1, 0 across the four generated input rows. |
+| Temperature divider | NTC 10K 3950 | At 25 °C the probe should read half the board supply. Raise the temperature to 50 °C and compare the inspector resistance to the ADC estimate. |
+| Normally closed contact | Emergency stop NC and RGB LED | Trip the switch to light the red channel. Reset it and check that the signal returns to LOW. This is a logic exercise only. |
 | Servo tester | Potentiometer and SG90 | Sweep the knob from 0% to 100%. Watch the horn move and compare its position with the commanded angle in Serial Monitor. |
 | Motor with an end stop | Potentiometer, DC motor and limit switch | Set the knob to 100%. Trip the lever and watch the command drop from 255 to 0 while the shaft coasts to a stop. Release the lever to resume. |
 | Joystick steering | Joystick and SG90 | Drag horizontally to steer, then release to return to center. Change the generated sketch to read the Y axis instead. |
