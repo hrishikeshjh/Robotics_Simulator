@@ -1,3 +1,4 @@
+import {socketMap} from './blocks.ts'
 import { boardPins, holes, type Circuit, type Part } from './circuit.ts'
 import { allowed, gpio, type Device } from './hardware.ts'
 
@@ -14,7 +15,7 @@ export function attached(c: Circuit) {
 }
 export function connectionError(c: Circuit, edit: Connection, to: string, used = attached(c)) {
   const t = c.target || 'uno'
-  const valid = (id: string) => Object.hasOwn(holes, id) || Object.hasOwn(boardPins(t), id)
+  const valid = (id: string) => Object.hasOwn(holes, id) || Object.hasOwn(boardPins(t), id) || (id.includes(':')&&Object.hasOwn(socketMap(c.blocks),id))
   if (!valid(to) || (edit.kind === 'new' && !valid(edit.from))) return 'Choose a socket'
   if (edit.kind === 'new') {
     if (edit.from === to) return 'Choose another socket'
