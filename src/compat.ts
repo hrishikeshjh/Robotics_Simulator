@@ -1,3 +1,5 @@
+import {solveBench} from './blockSignals.ts'
+import type {Circuit} from './circuit.ts'
 import { isLogic, logicLevel, pinout } from './logic.ts'
 import { EdgeCapture, PulseGenerator } from './signals.ts'
 import type { PinModes } from './circuit.ts'
@@ -28,7 +30,18 @@ export class Hardware {
   pulses: Motion = {}
   targets: Motion = {}
   velocities: Motion = {}
-  constructor(t: Target, devices: Device[]) {
+  private circuit?:Circuit
+  private solved?:ReturnType<typeof solveBench>
+  setCircuit(c:Circuit){
+    this.circuit=c
+    this.solved=undefined
+  }
+  private network(){
+    if(!this.circuit?.blocks?.length)return
+    return this.solved??=solveBench(this.circuit,this.pins,this.modes)
+  }
+  constructor(t: Target, devices: Device[], circuit?:Circuit) {
+    this.circuit=circuit
     this.target = t
     this.devices = devices
   }
@@ -56,6 +69,7 @@ export class Hardware {
     }
   }
   drive = (kind: number, pin: number, value: number) => {
+    this.solved=undefined
     const esp = this.target === 'esp32'
     if (
       pin < 0 ||
@@ -123,6 +137,9 @@ export class Hardware {
         throw Error(
           'Undefined logic level on ' + id + '. Drive every gate input with a digital output or pull-up.',
         )
+      const signal=this.network()?.read(id)
+      if(signal==='Conflict')throw Error('Conflicting signals on '+id)
+      if(typeof signal==='number')return Number(signal >= (this.target==='uno'?2.5:1.65))
       return this.pins[id] ? 1 : 0
     }
     if (kind === 3) {
@@ -136,7 +153,11 @@ export class Hardware {
       const max = esp ? 4095 : 1023
       const stick = this.devices.find((d) => d.model === 'Joystick' && d.pins[1] === pin)
       const device = stick ?? d
-      if (!device || !isAnalog(device.model)) return 0
+      if (!device || !isAnalog(device.model)) {
+        const signal=this.network()?.read(gpio(pin,this.target))
+        if(signal==='Conflict')throw Error('Conflicting analog signals on pin '+pin)
+        return typeof signal==='number'?Math.round(max*Math.max(0,Math.min(1,signal/(esp?3.3:5)))):0
+      }
       return Math.round(max * analogFraction(device, this.target, stick ? 1 : 0))
     }
     if (!d || !isDHT(d.model) || d.model !== 'DHT' + arg) return NaN
@@ -149,6 +170,15 @@ export class Hardware {
       const id = gpio(d.pins.at(-1)!, this.target)
       if (this.modes[id] === 'Output' || this.modes[id] === 'PWM' || this.modes[id] === 'Servo') continue
       this.capture.record(id, this.us, level)
+    }
+    const network=this.network()
+    if(network&&this.circuit) for(const p of this.circuit.parts){
+      if(p.kind!=='wire')continue
+      for(const id of [p.a,p.b]){
+        if(!/^(IO|A|D)\d+$/.test(id)||['Output','PWM','Servo'].includes(this.modes[id]))continue
+        const voltage=network.read(id)
+        this.capture.record(id,this.us,typeof voltage==='number'?voltage>=(this.target==='uno'?2.5:1.65)?1:0:null)
+      }
     }
     this.generator.advance(this.us, this.us + dt)
     this.us += dt
