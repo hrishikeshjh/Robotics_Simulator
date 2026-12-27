@@ -40,7 +40,21 @@ The local dev and preview servers provide the authentication routes. For a hoste
 4. Drag the background to orbit, Shift-drag to pan, scroll to zoom, and drag boards to move them. Use the cube for a top view. Pick a tool and click two free sockets. For an LED select the anode first. Press Escape to cancel.
 5. Use the project menu to rename, export, restore Blink or clear the breadboard. The current project autosaves to this browser profile and origin. Export before switching browsers or replacing a project.
 
+## Trace and measure
+
+On **Arduino Uno**, open the project menu and choose **D9 LED lab**. Export anything you want to keep before loading the lab. Choose **Build step by step** to add the signal jumper, 330 Ω resistor, LED and return wire, or **Open wired example** to load all four. Run compiles the sketch with the local Arduino toolchain.
+
+1. Press **Run simulation**. D9 switches between 5 V and 0 V every 500 ms. Compare the two-second voltage trace with ON and OFF in the serial monitor. The red LED model uses a 2 V drop and 12 Ω internal resistance, so the 330 Ω branch draws about 8.77 mA when lit.
+2. Press **Disconnect ground**. The tutorial allows this change during execution. The serial log continues, the LED goes dark and the cathode reads **Floating**. Select **Locate** on the warning to trace the open strip. **Connect ground** restores the circuit.
+3. Change both delays to 100 ms, run again and compare the trace. To change resistance, leave Probe and select the resistor. Choose 1000 Ω, rerun and expect about 2.96 mA when lit.
+
+On either board, choose **Probe** (waveform icon) and select a pin, hole or cable. Blue marks connected contacts, including the hidden breadboard strip. The two menus set the positive and reference contacts. The voltage is positive minus reference. The branch menu shows current magnitude through one LED or resistor. Unsafe or conflicting readings are withheld. Stop the simulation and select **Ω** to measure a resistor network. Disconnect LEDs from that network first.
+
+**Project format.** Exports and autosaves contain version 1, the name, sketch code and circuit, with an optional lab identifier. The [project reader](src/project.ts) accepts older unversioned saves and rejects unknown versions before replacing the workspace.
+
 ## Wiring shortcuts
+
+- **Project menu → Tidy wires** tries alternate bends to reduce jumper overlap from above. Existing bends and module leads stay fixed. Undo restores the previous routes in one step. A visual crossing never joins wires.
 
 - In **Select**, drag between two free sockets. The preview snaps to nearby holes and shows the five connected breadboard contacts. Green means the target is available. Red means the connection cannot be made.
 - Pull either end of a jumper to move it. For a module, pull the controller plug to an available compatible GPIO. A rejected drop preserves the old connection. Changing a pin leaves your code intact, so update the pin in the sketch or generate a new example.
@@ -78,7 +92,7 @@ Switch boards using the chip menu in the header. The first ESP32 project include
 
 Module signal leads connect directly to the controller. Reassign them by dragging the board plug or using the inspector. Power, common ground, motor drivers and required 3.3 V level conversion are implicit. Real hardware needs those circuits. The scene is not a complete physical wiring guide. Only the breadboard LED, resistor and jumper network participates in the DC solver. Do not use this model to determine safe electrical limits or gas exposure.
 
-The Uno without modules runs compiled ATmega328P firmware via AVR8js. The bundled Blink firmware works without a compiler. The DC model samples GPIO output states every 20 simulated milliseconds and may miss rapid PWM edges. Floating nets and conflicting outputs are unreliable.
+The Uno without modules runs compiled ATmega328P firmware via AVR8js. The bundled Blink firmware works without a compiler. The DC model samples GPIO output states every 20 simulated milliseconds and may miss rapid PWM edges. The probe distinguishes floating contacts, conflicting drivers and unsupported measurements from zero. Logic labels use approximate 25% and 75% supply thresholds. Pull-ups are modeled as 30 kΩ. This is a sampled DC view. The API runtime reports PWM as an average, and the graph cannot resolve short pulses or decode buses.
 
 ESP32 projects and Uno projects with modules run in **API simulation**. A sandboxed Zig C++ compiler targets WebAssembly. A worker implements GPIO, timing, serial, analog, pulse and selected library APIs. It requires WebAssembly JSPI support in the browser. This is a C++ subset with no Arduino prototype generation, hardware registers, native ESP32 instruction execution, Wi-Fi, Bluetooth or FreeRTOS scheduling. Unmodeled libraries such as MQUnifiedsensor are available for native verification only. Use **Stop** to terminate a non-yielding sketch.
 

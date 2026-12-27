@@ -2,6 +2,7 @@ import { isBasic, espRows, gpio, signalNames, isDHT, isMQ, type Device, type Tar
 import * as T from 'three/webgpu'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { wireOffset } from './routing'
 import { headers, sockets, holes, label, endpoint, type Part, type Layout } from './circuit'
 
 const pi = Math.PI
@@ -433,13 +434,8 @@ export function wireCurve(
     Math.max(a.y, b.y) +
     (module ? Math.min(17, 4 + delta.length() * 0.24) : Math.min(29, 6 + delta.length() * 0.37))
   const bend = (t: number, y: number) => {
-    const arc = Math.sin(t * pi)
-    const bow = (pick === 'A2' ? 1 : -1) * arc * Math.min(6, delta.length() * 0.22)
-    return new T.Vector3(
-      a.x + delta.x * t + bow + (route?.[0] || 0) * arc,
-      y,
-      a.z + delta.z * t + (route?.[1] || 0) * arc,
-    )
+    const [x, z] = wireOffset(pick, delta.length(), t, route)
+    return new T.Vector3(a.x + delta.x * t + x, y, a.z + delta.z * t + z)
   }
   return new T.CatmullRomCurve3([
     a,
@@ -465,6 +461,7 @@ export function partModel(p: Part, layout: Layout, target?: Target, deviceEnd?: 
   if (p.kind === 'wire') {
     const sleeve = mat(p.color, 0.04, 0.32)
     sleeve.userData.dynamic = true
+    g.userData.sleeve = sleeve
     const curve = wireCurve(a, b, p.a, p.bend, !!deviceEnd)
     g.userData.path = curve.getPoints(48)
     g.userData.wire = p

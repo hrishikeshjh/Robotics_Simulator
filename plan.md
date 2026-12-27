@@ -2,9 +2,11 @@
 
 Build a virtual electronics workbench where a user can place parts on a breadboard, wire a circuit, write Arduino C++ in a side-by-side IDE, and run the result. The same project should eventually drive a robot in a 3D world where motion changes sensor readings and those readings affect the next decision in code.
 
-**Available today.** Simtronix includes a WebGPU bench with a WebGL 2 fallback, Arduino Uno and ESP32 workspaces, 26 parts, a C++ editor, library management, generated sketches, serial I/O, local autosave and project import/export. Users can snap wires to sockets, move plugs, bend cables and undo edits. See the [current simulation limits](README.md#simulation-boundaries) and [six working experiments](ideas.md#try-these-on-the-bench-today).
+**Available today.** Simtronix includes a WebGPU bench with a WebGL 2 fallback, Arduino Uno and ESP32 workspaces, 26 parts, a C++ editor, library management, generated sketches, serial I/O, local autosave and project import/export. Users can route jumpers, trace electrical connections, inspect modeled GPIO levels, and measure voltage, current and passive resistance. The Uno project menu includes an interactive D9 LED lab. See the [current simulation limits](README.md#simulation-boundaries) and [six working experiments](ideas.md#try-these-on-the-bench-today).
 
-**Next milestone.** A user builds a blinking LED from an empty bench, changes the timing in code, and diagnoses a missing ground by tracing the circuit and probing its voltage. The [five-phase roadmap](#6-feature-roadmap) starts with this task.
+**Current milestone.** In **Arduino Uno → Project menu → D9 LED lab**, build a blinking LED from an empty bench, change the timing in code, and diagnose a missing ground. The [probe guide](README.md#trace-and-measure) covers both supported boards.
+
+**Next milestone.** Capture digital edges inside the runtime so short PWM and servo pulses survive display sampling. Plot them against simulated time and compare duty cycle and pulse width with the sketch. Finish pin-assignment diagnostics before moving to the [hardware phase](#phase-2--hardware-and-power).
 
 **First public release** — Support the Arduino Uno R3 and a clearly labeled ESP32-DevKitC V4 preview. Both must run interactive breadboard projects. Track the Uno milestone separately so ESP32 runtime work can start early without delaying the first usable build.
 
@@ -37,7 +39,7 @@ Start with a desktop browser app. Open directly into a project with a blank benc
 
 ## 2. First working project
 
-Use this as a tutorial and a repeatable integration test for the planned probes. It uses D9 and a 500 ms delay. The bundled Blink project uses A2 and a one-second delay.
+Choose **Build step by step** to assemble this fixture or **Open wired example** to start measuring immediately. It uses D9 and a 500 ms delay. The bundled Blink project uses A2 and a one-second delay.
 
 1. Use the Uno R3 and the mini breadboard with all parts cleared. Connect **D9 → a10**.
 2. Insert a **330 Ω** resistor from **b10 to b14**, then a red LED with its **anode at c14** and **cathode at c16**. Connect **a16 → GND**. Holes a–e on each numbered row share a strip.
@@ -72,7 +74,7 @@ void loop() {
 | Bypass the resistor | Flag excessive current or an unprotected LED. Suppress any misleading current estimate outside the model’s range. |
 | Save, close, and reopen | The circuit, part values, wire routes, board selection, and source files are restored. |
 
-For a simple reference calculation, assume a 5 V high output and a red LED with a fixed 2 V forward drop. Expect roughly **9.1 mA** at 330 Ω and **3 mA** at 1 kΩ. Display the assumptions beside the probe. Actual hardware varies.
+For a simple reference calculation, assume a 5 V high output and a red LED with a fixed 2 V forward drop. Expect roughly **9.1 mA** at 330 Ω and **3 mA** at 1 kΩ. The implemented model adds 12 Ω of internal LED resistance, giving **8.77 mA** and **2.96 mA** respectively. The probe displays the LED assumptions. Actual hardware varies.
 
 ## 3. Architecture
 
@@ -137,11 +139,13 @@ Build one **two-wheel rover** before offering a general robot designer. Use the 
 
 ### Phase 1 — Wiring and diagnostic instruments
 
-- [ ] **Trace and organize wires.** Select a wire or socket to highlight every electrically connected pin, jumper and hidden breadboard contact. Dim unrelated cables. Offer automatic routing that respects manual bends and keeps crossings electrically separate.
-- [ ] **Inspect live pins.** Display GPIO mode, logic state and modeled voltage on the board. Identify floating pins and unsupported measurements explicitly.
-- [ ] **Add a virtual multimeter.** Measure voltage between two probes, current through a branch and resistance across an unpowered network.
+- [x] **Trace and organize wires.** Select a jumper or use Probe on a socket to highlight the full electrical connection and dim unrelated cables. **Tidy wires** reduces top-view jumper overlap, preserves existing bends and keeps crossings electrically separate.
+- [x] **Inspect live pins.** Display GPIO mode, logic state and modeled voltage on the board. Identify floating pins and unsupported measurements explicitly.
+- [x] **Add a virtual multimeter.** Measure voltage between two probes, current magnitude through a resistor or LED, and resistance across an unpowered resistor network.
+- [x] **Plot slow signals.** The probe displays two simulated seconds of differential voltage samples. Short pulses may be missed.
 - [ ] **Add an oscilloscope and logic analyzer.** Plot modeled voltages and capture digital transitions against simulated time. Start with PWM duty cycle and servo pulses, then add I²C, SPI and UART decoding as bus models become available.
-- [ ] **Explain circuit faults.** Locate shorts, missing grounds, incorrect pin assignments and voltage mismatches. Link each warning to the affected contacts and suggest a specific correction.
+- [x] **Locate modeled circuit faults.** Trace conflicting drivers, missing LED returns, reversed LEDs, unsafe branch currents and 5 V signals on ESP32 GPIO. Each warning points to an affected contact.
+- [ ] **Diagnose pin assignments.** Compare sketch pin usage with the wired signal and explain mismatches without changing the sketch.
 
 **Acceptance test.** Run the [D9 tutorial](#2-first-working-project), trace the return path, disconnect ground and locate the break without moving a part. Restore the wire and confirm that the meter, waveform and serial output agree. Flag a modeled 5 V signal connected to a 3.3 V-only input.
 
@@ -196,15 +200,20 @@ Use a fixed reference laptop and browser for benchmarks. Initial targets are **6
 - Run browser tests for wiring, editing, build errors, pause/reset, save/reload, and importing older project versions. Check that invalid imports and cancelled builds preserve unsaved work.
 - Keep original or appropriately licensed assets, record their sources, and verify board footprints against the [Uno R3 pinout](https://docs.arduino.cc/static/c57a658e0f7afad334f6f73e82dfd83d/A000066-full-pinout.pdf) and [ESP32-DevKitC guide](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32/esp32-devkitc/user_guide.html).
 
-### Next engineering tasks
+### Engineering checkpoints
 
-- [ ] Reuse the circuit solver’s connectivity rules for wire highlighting. Test center gaps, wire crossings and separate ground pins.
-- [ ] Expose probe readings for solved connections and distinguish a floating signal from a measured zero.
-- [ ] Define the project schema and create a fixture for the D9 circuit above.
-- [ ] Compile the example using [Arduino CLI](https://arduino.github.io/arduino-cli/dev/commands/arduino-cli_compile/) and capture D9 edges and UART bytes with [AVR8js](https://github.com/wokwi/avr8js).
-- [ ] Compute the LED current from the fixture and prove that removing ground extinguishes it while UART continues.
-- [ ] Run the ESP32 GPIO18/GPIO19 experiment and record compatibility gaps.
-- [ ] Connect the tested simulation to the editable bench and side IDE. Use the same fixture for the first interactive tutorial.
+- [x] Reuse the circuit solver’s connectivity rules for wire highlighting. Test center gaps, wire crossings and separate ground pins.
+- [x] Expose probe readings for solved connections and distinguish a floating signal from a measured zero.
+- [x] Define the project schema and create a fixture for the D9 circuit above.
+- [x] Compile the example using [Arduino CLI](https://arduino.github.io/arduino-cli/dev/commands/arduino-cli_compile/) and capture D9 edges and UART bytes with [AVR8js](https://github.com/wokwi/avr8js).
+- [x] Compute the LED current from the fixture and prove that removing ground extinguishes it while UART continues.
+- [x] Run the ESP32 GPIO18/GPIO19 experiment and record compatibility gaps.
+- [x] Connect the tested simulation to the editable bench and side IDE. Use the same fixture for the first interactive tutorial.
+
+The [probe regression suite](tests/probe.test.ts) compiles the D9 sketch with Arduino CLI, samples AVR GPIO every 20 ms, and checks UART output. The ESP32 experiment runs compiled WebAssembly with an active-low GPIO19 button and GPIO18 LED. It confirms the API model only. Native ESP32 execution, physical validation and edge-accurate timing remain open.
+
+- [ ] Capture rising and falling edges in the AVR and API runtimes and bound the trace buffer.
+- [ ] Measure pulse width and duty cycle for PWM and servo examples while running and paused.
 
 ### Daily development workflow
 

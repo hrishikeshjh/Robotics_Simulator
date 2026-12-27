@@ -1,3 +1,4 @@
+import type { PinModes } from './circuit.ts'
 import {
   CPU,
   avrInstruction,
@@ -43,14 +44,17 @@ export function machine(hex: string) {
         cpu.tick()
       }
       const pins: Record<string, number> = {}
+      const modes: PinModes = {}
       for (let i = 0; i < 20; i++) {
         const port = i < 8 ? 0 : i < 14 ? 1 : 2
         const state = ports[port].pinState(i - [0, 8, 14][port])
-        if (state < 2) pins[i < 14 ? 'D' + i : 'A' + (i - 14)] = state * 5
+        const pin = i < 14 ? 'D' + i : 'A' + (i - 14)
+        modes[pin] = state < 2 ? 'Output' : state === 3 ? 'Pull-up' : 'Input'
+        if (state < 2) pins[pin] = state * 5
       }
       const serial = output
       output = ''
-      return { ms: cpu.cycles / 16000, pins, serial }
+      return { ms: cpu.cycles / 16000, pins, modes, serial }
     },
   }
 }

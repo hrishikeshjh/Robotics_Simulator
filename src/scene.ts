@@ -11,9 +11,18 @@ import {
   signalColors,
   wireCurve,
 } from './models'
-import { endpoint, holes, boardPins, label, type Circuit, type Part, type Kind } from './circuit'
+import {
+  connectivity,
+  endpoint,
+  holes,
+  boardPins,
+  label,
+  type Circuit,
+  type Part,
+  type Kind,
+} from './circuit'
 
-export type Tool = 'select' | 'pan' | 'delete' | Kind
+export type Tool = 'select' | 'pan' | 'delete' | 'probe' | Kind
 type Actions = {
   wiring: (s: string) => void
   feedback: (s: string) => void
@@ -92,6 +101,7 @@ export async function createScene(
   const modules = new Map<string, T.Group>()
   const cables = new Map<string, T.Group[]>()
   let terminalIds: string[] = []
+  let net = connectivity(initial.parts)
   boards.uno.add(contact(68, 53))
   boards.bread.add(contact(46, 35))
   const parts = new Map<string, T.Group>()
@@ -229,6 +239,7 @@ export async function createScene(
         parts.set(p.id, obj)
         scene.add(obj)
       }
+    if (c.parts !== circuit.parts) net = connectivity(c.parts)
     circuit = c
     dirty = true
     paint(pointer)
@@ -351,6 +362,7 @@ export async function createScene(
     parts.forEach((o, id) => add(o, id))
     cables.forEach((list, id) => list.forEach((o, i) => add(o, id, i)))
     used = attached(circuit)
+    shadeCables()
   }
   const distance = (p: XY, q: XY) => Math.hypot(p.x - q.x, p.y - q.y)
   function nearest(p: XY, limit: number) {
@@ -415,10 +427,74 @@ export async function createScene(
     ctx.clearRect(0, 0, el.clientWidth, el.clientHeight)
     tooltip.hidden = true
   }
+  function cablePin(hit: Hit) {
+    if (hit.index === undefined) return hit.obj.userData.part.a as string
+    const d: Device = modules.get(hit.id)!.userData.device
+    return gpio(d.pins[hit.index], circuit.target || 'uno')
+  }
+  function probeAt(p: XY, pin: string, hit?: Hit) {
+    // A contact takes priority only when the pointer is directly over it.
+    if (pin && (!hit || distance(p, sockets.get(pin)!) < 6)) return pin
+    if (hit) return cablePin(hit)
+    const part = parts.get(objectAt(p))?.userData.part as Part | undefined
+    if (!part) return ''
+    return distance(p, sockets.get(part.a)!) < distance(p, sockets.get(part.b)!) ? part.a : part.b
+  }
+  function shadeCables() {
+    const part = parts.get(selected)?.userData.part as Part | undefined
+    const pin = tool === 'probe' ? selected : part?.kind === 'wire' ? part.a : ''
+    for (const hit of paths) {
+      const sleeve = hit.obj.userData.sleeve as T.MeshStandardMaterial
+      const dim = !!pin && net(cablePin(hit)) !== net(pin)
+      if (dim === !!hit.obj.userData.dim) continue
+      hit.obj.userData.dim = dim
+      sleeve.color.set(dim ? '#b7bec7' : hit.obj.userData.wire.color)
+      draw()
+    }
+  }
+  function trace(pin: string) {
+    const key = net(pin)
+    ctx.save()
+    ctx.lineCap = 'round'
+    ctx.lineJoin = 'round'
+    const stroke = (hit: Hit, color: string, width: number) => {
+      ctx.beginPath()
+      for (const q of hit.points) ctx.lineTo(q.x, q.y)
+      ctx.strokeStyle = color
+      ctx.lineWidth = width
+      ctx.stroke()
+    }
+    for (const hit of paths) {
+      if (net(cablePin(hit)) !== key) continue
+      stroke(hit, '#ffffffeb', 8)
+      stroke(hit, selectionColor, 4)
+    }
+    for (const [id, q] of sockets)
+      if (net(id) === key) ring(q, id === pin ? 7 : 4, 'white', selectionColor, 1.5)
+    if (sockets.has(pin)) ring(sockets.get(pin)!, 10, selectionColor, 'transparent')
+    ctx.restore()
+  }
   function paint(p?: XY, touch = false) {
     cache()
     clearOverlay()
-    if (!active) for (const hit of paths) if (hit.id === selected) handles(hit)
+    if (!active && tool === 'probe') {
+      if (selected) trace(selected)
+      if (p) {
+        const id = nearest(p, touch ? 23 : 11)
+        const hit = cableHit(p, touch)
+        const pin = hit && (!id || distance(p, sockets.get(id)!) >= 6) ? cablePin(hit) : id
+        if (pin) {
+          ring(sockets.get(pin)!, 6, selectionColor)
+          tip(pin + ' · Trace connection', p)
+        }
+      }
+      return
+    }
+    if (!active && selected) {
+      const wire = parts.get(selected)?.userData.part as Part | undefined
+      if (wire?.kind === 'wire') trace(wire.a)
+      for (const hit of paths) if (hit.id === selected) handles(hit)
+    }
     if (!p) return
     const pin = nearest(p, touch ? 23 : active || tool === 'wire' ? 17 : 10)
     const wire = !active && tool === 'select' ? cableHit(p, touch) : undefined
@@ -494,7 +570,8 @@ export async function createScene(
     ) {
       const tint = error ? '#cf382b' : active ? '#12804f' : selectionColor
       if (holes[pin])
-        for (const id of strip(pin)) ring(sockets.get(id)!, 4, selectionColor + '99', selectionColor + '55', 1)
+        for (const id of strip(pin))
+          ring(sockets.get(id)!, 4, selectionColor + '99', selectionColor + '55', 1)
       ring(snap, 8, 'white', tint, 2)
       ring(snap, 3, '#fff', '#fff', 1)
       tip(
@@ -638,7 +715,7 @@ export async function createScene(
       canvas.style.cursor =
         tool === 'pan'
           ? 'grab'
-          : active || tool === 'wire' || tool === 'led' || tool === 'resistor'
+          : active || tool === 'probe' || tool === 'wire' || tool === 'led' || tool === 'resistor'
             ? 'crosshair'
             : hit
               ? 'move'
@@ -768,6 +845,7 @@ export async function createScene(
     } else if (d.button === 0) {
       if (tool === 'wire' && d.gesture && d.gesture.kind !== 'bend') startWire(d.gesture)
       else if (tool === 'wire') actions.feedback(d.pin ? 'Socket occupied' : 'Choose a socket')
+      else if (tool === 'probe') actions.click(d.key, probeAt(p, d.pin, cableHit(p, d.touch)))
       else actions.click(d.key, d.pin)
     }
     down = null
@@ -831,6 +909,7 @@ export async function createScene(
       if (tool !== t) cancel()
       tool = t
       selected = id
+      shadeCables()
       color = shade
       if (active?.kind === 'new') active.color = color
       paint(pointer)

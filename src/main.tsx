@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   ChevronDown,
@@ -36,6 +36,8 @@ import {
   ArrowLeftRight,
   CheckCheck,
   Compass,
+  Activity,
+  FlaskConical,
   Info,
 } from 'lucide-react'
 import '@fontsource-variable/inter'
@@ -43,15 +45,16 @@ import '@fontsource/jetbrains-mono/400.css'
 import './style.css'
 import blink from './blink.ino?raw'
 import firmware from './blink.hex?raw'
-import { evaluate, start, holes, boardPins, label, type Circuit, type Part } from './circuit'
+import { Probe } from './Probe'
+import { measure, type Sample } from './meter'
+import { tidyWires } from './routing'
+import { d9 } from './d9'
+import { start, holes, boardPins, label, type Circuit, type Part } from './circuit'
 import type { Engine, Tool } from './scene'
 import {
   boards,
-  models,
   createDevice,
   sketch,
-  signalNames,
-  allowed,
   gpio,
   required,
   type Target,
@@ -67,7 +70,7 @@ import { Tour, firstVisit } from './Tour'
 import './onboarding.css'
 import SimulationWorker from './sim.worker?worker&inline'
 
-type Project = { name: string; code: string; circuit: Circuit }
+import { kinds, readProject, encodeProject, type Project } from './project'
 type Status = 'Ready' | 'Compiling' | 'Running' | 'Paused' | 'Error'
 const demo: Project = { name: 'Blink circuit', code: blink, circuit: start }
 // Retain the original storage keys so existing workspaces reopen after the Simtronix rename.
@@ -84,78 +87,7 @@ function starter(target: Target): Project {
     circuit: { target, devices, layout: { uno: [-5, -11], bread: [11, 33] }, parts },
   }
 }
-const kinds = { led: 'LED', wire: 'Jumper wire', resistor: 'Resistor' }
 const palette = ['#ec2722', '#242226', '#217aff', '#16a061', '#efac15', '#994dd4']
-const validBend = (bend: unknown) =>
-  Array.isArray(bend) && bend.length === 2 && bend.every((v) => Number.isFinite(v) && Math.abs(v) <= 120)
-function readProject(text: string): Project {
-  const data = JSON.parse(text)
-  const { layout, parts, target = 'uno', devices = [] } = data.circuit
-  if (!['esp32', 'uno'].includes(target) || !Array.isArray(devices) || devices.length > 20) throw Error()
-  const sockets = boardPins(target)
-  if (
-    typeof data.name !== 'string' ||
-    !data.name.trim() ||
-    typeof data.code !== 'string' ||
-    data.code.length > 32000 ||
-    ![layout.bread, layout.uno].every(
-      (a) => Array.isArray(a) && a.length === 2 && a.every((n) => Number.isFinite(n) && Math.abs(n) < 10000),
-    ) ||
-    !Array.isArray(parts) ||
-    parts.length > 100 ||
-    new Set(parts.map((p) => p.id)).size !== parts.length
-  )
-    throw Error()
-  const used = new Set()
-  for (const p of parts) {
-    if (
-      (p.bend !== undefined && !validBend(p.bend)) ||
-      !Object.hasOwn(kinds, p.kind) ||
-      !/^([a-zA-Z0-9-]+)$/.test(p.id) ||
-      ['uno', 'bread'].includes(p.id) ||
-      (p.kind === 'resistor'
-        ? !Number.isInteger(p.ohms) || p.ohms < 10 || p.ohms > 990000
-        : !/^#[0-9a-f]{6}$/i.test(p.color))
-    )
-      throw Error()
-    for (const pin of [p.a, p.b]) {
-      if (
-        typeof pin !== 'string' ||
-        (!Object.hasOwn(holes, pin) && !(p.kind === 'wire' && Object.hasOwn(sockets, pin))) ||
-        used.has(pin)
-      )
-        throw Error()
-      used.add(pin)
-    }
-  }
-  const ids = new Set(parts.map((p: Part) => p.id))
-  for (const d of devices) {
-    if (
-      !models.includes(d.model) ||
-      (d.pressed !== undefined && typeof d.pressed !== 'boolean') ||
-      (d.axisY !== undefined && (!Number.isFinite(d.axisY) || d.axisY < 0 || d.axisY > 100)) ||
-      ids.has(d.id) ||
-      typeof d.id !== 'string' ||
-      !/^[a-z0-9-]{1,64}$/i.test(d.id) ||
-      ['uno', 'bread'].includes(d.id) ||
-      ![d.x, d.z, d.value, d.humidity].every((n) => Number.isFinite(n) && Math.abs(n) < 10000) ||
-      !Array.isArray(d.pins) ||
-      (d.bends !== undefined &&
-        (!Array.isArray(d.bends) ||
-          d.bends.length !== d.pins.length ||
-          d.bends.some((b: unknown) => b !== null && !validBend(b)))) ||
-      signalNames(d.model).length !== d.pins.length
-    )
-      throw Error()
-    ids.add(d.id)
-    d.pins.forEach((n: number, i: number) => {
-      const id = gpio(n, target)
-      if (!allowed(d.model, target, i).includes(n) || used.has(id)) throw Error()
-      used.add(id)
-    })
-  }
-  return data
-}
 function load(t: Target = 'uno') {
   try {
     return readProject(localStorage.getItem(boardKey(t)) || '')
@@ -235,8 +167,13 @@ function App() {
     [ms, setMs] = useState(0),
     [serial, setSerial] = useState(''),
     [message, setMessage] = useState('')
-  const [warning, setWarning] = useState(''),
-    [notice, setNotice] = useState(''),
+  const [probePin, setProbePin] = useState('')
+  const [sample, setSample] = useState<Sample | null>(null)
+  const [dismissed, dismiss] = useState<string[]>([])
+  const meter = useMemo(() => measure(circuit, sample), [circuit, sample])
+  const issue = sample && meter.faults.find((fault) => !dismissed.includes(fault.message))
+  const warning = issue?.message ?? ''
+  const [notice, setNotice] = useState(''),
     [saved, setSaved] = useState(true)
   const [expanded, expand] = useState(false),
     [showIDE, show] = useState(innerWidth > 720),
@@ -252,9 +189,6 @@ function App() {
   const lastPins = useRef(''),
     history = useRef<Circuit[]>([]),
     future = useRef<Circuit[]>([])
-  const current = useRef<Record<string, number>>({})
-  const circuitRef = useRef(circuit)
-  circuitRef.current = circuit
   const file = useRef<HTMLInputElement>(null),
     timer = useRef(0)
   const part = circuit.parts.find((p) => p.id === selected)
@@ -272,8 +206,8 @@ function App() {
     worker.current = null
     setStatus('Ready')
     setMs(0)
-    setWarning('')
-    current.current = {}
+    dismiss([])
+    setSample(null)
     scene.current?.light({})
     motion.current = {}
     rpm.current = {}
@@ -287,7 +221,7 @@ function App() {
     }
     setProject((old) => ({ ...old, code: value }))
   }
-  function commit(next: Circuit, record = true) {
+  function commit(next: Circuit, record = true, liveLabEdit = false) {
     // Routing edits keep the simulated clock, serial output and actuator positions.
     const routingOnly =
       circuit.layout === next.layout &&
@@ -309,10 +243,12 @@ function App() {
             d.axisY === n.axisY)
         )
       })
-    if ((!routingOnly && inRun) || status === 'Error') {
+    // Only the guided passive load changes live. No peripheral model or sketch changes.
+    if ((!routingOnly && inRun && !(liveLabEdit && !compat && worker.current)) || status === 'Error') {
       stop()
       setSerial('')
     }
+    if (!routingOnly) dismiss([])
     if (record) {
       history.current = [...history.current.slice(-79), circuit]
       future.current = []
@@ -333,6 +269,10 @@ function App() {
     setPopup('')
     setSelected('')
     setNotice('')
+  }
+  function probe(pin: string) {
+    choose('probe')
+    setProbePin(pin)
   }
   function viewLibraries() {
     show(true)
@@ -384,6 +324,11 @@ function App() {
   function click(id: string, pin: string) {
     setPopup('')
     setNotice('')
+    if (tool === 'probe') {
+      if (pin) setProbePin(pin)
+      else toast('Choose a pin, jumper or breadboard hole.')
+      return
+    }
     if (tool === 'select') {
       setSelected(id)
       return
@@ -495,11 +440,14 @@ function App() {
     scene.current?.update(circuit)
   }, [circuit])
   useEffect(() => {
-    scene.current?.tool(tool, selected, wireColor)
-  }, [tool, selected, wireColor])
+    scene.current?.tool(tool, tool === 'probe' ? probePin : selected, wireColor)
+  }, [tool, selected, wireColor, probePin, backend])
+  useEffect(() => {
+    scene.current?.light(sample ? meter.currents : {})
+  }, [meter, sample, backend])
   useEffect(() => {
     try {
-      localStorage.setItem(boardKey(target), JSON.stringify(project))
+      localStorage.setItem(boardKey(target), encodeProject(project))
       localStorage.setItem('flux.active', target)
       setSaved(true)
     } catch {
@@ -585,12 +533,9 @@ function App() {
         }
         setMs(data.ms)
         if (data.serial) setSerial((s) => (s + data.serial).slice(-16000))
-        const key = JSON.stringify(data.pins)
+        const key = JSON.stringify([data.pins, data.modes])
         if (key !== lastPins.current) {
-          const result = evaluate(circuitRef.current.parts, data.pins)
-          scene.current?.light(result.currents)
-          current.current = result.currents
-          setWarning(result.warning)
+          setSample({ pins: data.pins, modes: data.modes })
           lastPins.current = key
         }
       }
@@ -611,6 +556,7 @@ function App() {
   function open(next: Project) {
     stop()
     choose('select')
+    setProbePin('')
     history.current = []
     future.current = []
     setProject(next)
@@ -637,7 +583,7 @@ function App() {
       ? 'Click a part to delete it'
       : tool === 'pan'
         ? 'Drag to pan'
-        : tool === 'select'
+        : tool === 'select' || tool === 'probe'
           ? ''
           : first
             ? label(first) + ' → ' + (tool === 'led' ? 'Select cathode (−)' : 'Select the other end')
@@ -674,7 +620,7 @@ function App() {
               </label>
               <button
                 onClick={() => {
-                  download(name + '.json', JSON.stringify(project, null, 2))
+                  download(name + '.json', encodeProject(project, 2))
                   setPopup('')
                 }}
               >
@@ -683,6 +629,25 @@ function App() {
               <button onClick={() => file.current?.click()}>
                 <FolderOpen /> Open project
               </button>
+              <button
+                onClick={() => {
+                  const next = tidyWires(circuit)
+                  setPopup('')
+                  if (next !== circuit) commit(next)
+                  toast(
+                    next === circuit
+                      ? 'No unbent jumpers need rerouting.'
+                      : 'Jumpers tidied. Existing bends were kept.',
+                  )
+                }}
+              >
+                <Spline /> Tidy wires
+              </button>
+              {target === 'uno' && (
+                <button onClick={() => toggle('lab')}>
+                  <FlaskConical /> D9 LED lab
+                </button>
+              )}
               <button onClick={() => toggle('new')}>
                 <Plus /> Clear breadboard
               </button>
@@ -813,6 +778,25 @@ function App() {
               <Spline />
             </Button>
             <Button
+              title="Trace and probe"
+              active={tool === 'probe'}
+              onClick={() =>
+                tool === 'probe'
+                  ? choose('select')
+                  : probe(
+                      part?.a ||
+                        probePin ||
+                        circuit.parts.find(
+                          (p) => p.kind === 'wire' && !p.a.startsWith('GND') && boardPins(target)[p.a],
+                        )?.a ||
+                        (target === 'uno' ? 'D9' : 'IO18'),
+                    )
+              }
+            >
+              <Activity />
+              <span className="probeLabel">Probe</span>
+            </Button>
+            <Button
               title="Delete tool"
               active={tool === 'delete'}
               onClick={() =>
@@ -823,9 +807,27 @@ function App() {
             </Button>
             {popup === 'parts' && <Parts choose={choose} add={addModule} close={() => setPopup('')} />}
           </div>
+          {tool === 'probe' && (
+            <Probe
+              circuit={circuit}
+              meter={meter}
+              pin={probePin}
+              select={setProbePin}
+              close={() => choose('select')}
+              ms={ms}
+              running={inRun}
+              lab={target === 'uno' && project.lab === 'd9'}
+              change={(next) => commit(next, true, true)}
+            />
+          )}
           {(hint || notice || warning || wiring) && (
             <div className={'hint ' + (warning ? 'warn' : '')}>
               <span>{notice || wiring || warning || hint}</span>
+              {issue && !notice && !wiring && (
+                <button className="locate" onClick={() => probe(issue.pin)}>
+                  Locate
+                </button>
+              )}
               {tool === 'wire' && !wiring && !notice && !warning && (
                 <div className="wireColors">
                   {palette.map((shade, i) => (
@@ -842,8 +844,9 @@ function App() {
               <button
                 aria-label="Dismiss"
                 onClick={() => {
-                  setWarning('')
-                  choose('select')
+                  if (warning && !notice && !wiring) dismiss([...dismissed, warning])
+                  if (tool === 'probe') setNotice('')
+                  else choose('select')
                 }}
               >
                 <X size={16} />
@@ -876,8 +879,15 @@ function App() {
                 <>
                   <small>
                     {label(part.a)} → {label(part.b)}{' '}
-                    {part.kind !== 'wire' ? ' · ' + (current.current[part.id] || 0).toFixed(2) + ' mA' : ''}
+                    {sample &&
+                      part.kind !== 'wire' &&
+                      (meter.unsafe.has(part.id)
+                        ? ' · Unsafe'
+                        : ' · ' + meter.currents[part.id].toFixed(2) + ' mA')}
                   </small>
+                  <button onClick={() => probe(part.a)}>
+                    <Activity /> Trace and probe
+                  </button>
                   {part.kind === 'wire' && (
                     <>
                       <div className="wireEnds">
@@ -1152,16 +1162,18 @@ function App() {
           </section>
         </div>
       )}
-      {['settings', 'reset', 'new'].includes(popup) && (
+      {['settings', 'reset', 'new', 'lab'].includes(popup) && (
         <div className="shade" onClick={() => setPopup('')}>
           <section role="dialog" onClick={(e) => e.stopPropagation()}>
             <div className="row">
               <b>
                 {popup === 'settings'
                   ? 'Workspace settings'
-                  : popup === 'reset'
-                    ? 'Restore ' + (target === 'uno' ? 'Blink' : 'ESP32') + ' example?'
-                    : 'Clear breadboard?'}
+                  : popup === 'lab'
+                    ? 'D9 LED lab'
+                    : popup === 'reset'
+                      ? 'Restore ' + (target === 'uno' ? 'Blink' : 'ESP32') + ' example?'
+                      : 'Clear breadboard?'}
               </b>
               <button aria-label="Close" onClick={() => setPopup('')}>
                 <X />
@@ -1201,6 +1213,35 @@ function App() {
                 <small>
                   {backend} · {boards[target]} · Local autosave
                 </small>
+              </>
+            ) : popup === 'lab' ? (
+              <>
+                <p>
+                  Build a blinking LED in four steps or open the wired example. Run the sketch, then
+                  disconnect ground and compare the probe with the serial monitor.
+                </p>
+                <p>
+                  This replaces the current Uno circuit and sketch. Export your project first to keep a copy.
+                </p>
+                <div className="labChoices">
+                  <button
+                    onClick={() => {
+                      open(d9)
+                      probe('D9')
+                    }}
+                  >
+                    Open wired example
+                  </button>
+                  <button
+                    className="run"
+                    onClick={() => {
+                      open({ ...d9, circuit: { ...d9.circuit, parts: [] } })
+                      probe('D9')
+                    }}
+                  >
+                    Build step by step
+                  </button>
+                </div>
               </>
             ) : (
               <>

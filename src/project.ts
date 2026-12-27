@@ -1,0 +1,84 @@
+import { boardPins, holes, type Circuit, type Part } from './circuit.ts'
+import { allowed, gpio, models, signalNames } from './hardware.ts'
+
+export type Project = { name: string; code: string; circuit: Circuit; lab?: 'd9' }
+export const kinds = { led: 'LED', wire: 'Jumper wire', resistor: 'Resistor' }
+
+export function encodeProject({ name, code, circuit, lab }: Project, indent?: number) {
+  return JSON.stringify({ version: 1, name, code, circuit, lab }, null, indent)
+}
+
+const validBend = (bend: unknown) =>
+  Array.isArray(bend) && bend.length === 2 && bend.every((v) => Number.isFinite(v) && Math.abs(v) <= 120)
+export function readProject(text: string): Project {
+  const data = JSON.parse(text)
+  // Existing saves predate version tags but have the same shape.
+  if (data.version !== undefined && data.version !== 1) throw Error('Unsupported project version')
+  const { layout, parts, target = 'uno', devices = [] } = data.circuit
+  if (!['esp32', 'uno'].includes(target) || !Array.isArray(devices) || devices.length > 20) throw Error()
+  const sockets = boardPins(target)
+  if (
+    (data.lab !== undefined && data.lab !== 'd9') ||
+    typeof data.name !== 'string' ||
+    !data.name.trim() ||
+    typeof data.code !== 'string' ||
+    data.code.length > 32000 ||
+    ![layout.bread, layout.uno].every(
+      (a) => Array.isArray(a) && a.length === 2 && a.every((n) => Number.isFinite(n) && Math.abs(n) < 10000),
+    ) ||
+    !Array.isArray(parts) ||
+    parts.length > 100 ||
+    new Set(parts.map((p) => p.id)).size !== parts.length
+  )
+    throw Error()
+  const used = new Set()
+  for (const p of parts) {
+    if (
+      (p.bend !== undefined && !validBend(p.bend)) ||
+      !Object.hasOwn(kinds, p.kind) ||
+      typeof p.id !== 'string' ||
+      !/^([a-zA-Z0-9-]+)$/.test(p.id) ||
+      ['uno', 'bread'].includes(p.id) ||
+      (p.kind === 'resistor'
+        ? !Number.isInteger(p.ohms) || p.ohms < 10 || p.ohms > 990000
+        : !/^#[0-9a-f]{6}$/i.test(p.color))
+    )
+      throw Error()
+    for (const pin of [p.a, p.b]) {
+      if (
+        typeof pin !== 'string' ||
+        (!Object.hasOwn(holes, pin) && !(p.kind === 'wire' && Object.hasOwn(sockets, pin))) ||
+        used.has(pin)
+      )
+        throw Error()
+      used.add(pin)
+    }
+  }
+  const ids = new Set(parts.map((p: Part) => p.id))
+  for (const d of devices) {
+    if (
+      !models.includes(d.model) ||
+      (d.pressed !== undefined && typeof d.pressed !== 'boolean') ||
+      (d.axisY !== undefined && (!Number.isFinite(d.axisY) || d.axisY < 0 || d.axisY > 100)) ||
+      ids.has(d.id) ||
+      typeof d.id !== 'string' ||
+      !/^[a-z0-9-]{1,64}$/i.test(d.id) ||
+      ['uno', 'bread'].includes(d.id) ||
+      ![d.x, d.z, d.value, d.humidity].every((n) => Number.isFinite(n) && Math.abs(n) < 10000) ||
+      !Array.isArray(d.pins) ||
+      (d.bends !== undefined &&
+        (!Array.isArray(d.bends) ||
+          d.bends.length !== d.pins.length ||
+          d.bends.some((b: unknown) => b !== null && !validBend(b)))) ||
+      signalNames(d.model).length !== d.pins.length
+    )
+      throw Error()
+    ids.add(d.id)
+    d.pins.forEach((n: number, i: number) => {
+      const id = gpio(n, target)
+      if (!allowed(d.model, target, i).includes(n) || used.has(id)) throw Error()
+      used.add(id)
+    })
+  }
+  return { name: data.name, code: data.code, circuit: data.circuit, ...(data.lab ? { lab: data.lab } : {}) }
+}

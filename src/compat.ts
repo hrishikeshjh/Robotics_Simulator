@@ -1,3 +1,4 @@
+import type { PinModes } from './circuit.ts'
 import { gpio, isMQ, isDHT, isSwitch, type Device, type Target, type Motion } from './hardware.ts'
 
 // The sketch executes in a separate worker. JSPI suspends the C++ stack for Arduino delays.
@@ -5,6 +6,7 @@ export class Hardware {
   devices: Device[]
   target: Target
   pins: Motion = {}
+  modes: PinModes = {}
   motion: Motion = {}
   serial = ''
   rx: number[] = []
@@ -29,11 +31,16 @@ export class Hardware {
     const id = gpio(pin, this.target),
       high = esp ? 3.3 : 5
     if (kind === 0) {
+      this.modes[id] = value === 2 ? 'Output' : value === 3 ? 'Pull-up' : 'Input'
       if (value !== 2) delete this.pins[id]
+      else this.pins[id] ??= 0
       return
     }
     const duty = kind === 2 ? Math.max(0, Math.min(1, value / 255)) : value
-    if (kind === 1 || kind === 2) this.pins[id] = high * duty
+    if (kind === 1 || kind === 2) {
+      this.modes[id] = kind === 1 ? 'Output' : 'PWM'
+      this.pins[id] = high * duty
+    }
     for (const d of this.devices) {
       if (d.pins[0] !== pin) continue
       if (d.model === 'HC-SR04' && kind === 1) {
@@ -134,7 +141,14 @@ export async function runModel(
       if (hw.us - last >= 16000) {
         const elapsed = (hw.us - last) / 1000
         last = hw.us
-        emit({ ms: last / 1000, pins: hw.pins, serial: hw.serial, motion: hw.motion, rpm: hw.velocities })
+        emit({
+          ms: last / 1000,
+          pins: hw.pins,
+          modes: hw.modes,
+          serial: hw.serial,
+          motion: hw.motion,
+          rpm: hw.velocities,
+        })
         hw.serial = ''
         await sleep(elapsed)
       }
