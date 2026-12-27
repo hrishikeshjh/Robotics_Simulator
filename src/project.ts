@@ -1,7 +1,7 @@
 import { boardPins, holes, type Circuit, type Part } from './circuit.ts'
 import { allowed, gpio, models, signalNames } from './hardware.ts'
 
-export type Project = { name: string; code: string; circuit: Circuit; lab?: 'd9' }
+export type Project = { name: string; code: string; circuit: Circuit; lab?: 'd9' | 'pulses' }
 export const kinds = { led: 'LED', wire: 'Jumper wire', resistor: 'Resistor' }
 
 export function encodeProject({ name, code, circuit, lab }: Project, indent?: number) {
@@ -18,7 +18,7 @@ export function readProject(text: string): Project {
   if (!['esp32', 'uno'].includes(target) || !Array.isArray(devices) || devices.length > 20) throw Error()
   const sockets = boardPins(target)
   if (
-    (data.lab !== undefined && data.lab !== 'd9') ||
+    (data.lab !== undefined && data.lab !== 'd9' && data.lab !== 'pulses') ||
     typeof data.name !== 'string' ||
     !data.name.trim() ||
     typeof data.code !== 'string' ||

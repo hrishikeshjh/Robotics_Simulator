@@ -9,11 +9,29 @@ export function measure(circuit: Circuit, sample: Sample | null) {
   const pins = { ...sample?.pins }
   // The API runtime returns active-low levels for switches and the joystick button.
   for (const d of devices) {
-    if (!isSwitch(d.model) && d.model !== 'Joystick') continue
+    if (!isSwitch(d.model) && d.model !== 'Joystick' && d.model !== 'IR line sensor') continue
     const pin = gpio(d.pins.at(-1)!, target)
-    pins[pin] ??= d.pressed ? 0 : target === 'uno' ? 5 : 3.3
+    const active = d.model === 'IR line sensor' ? d.value < 50 : d.pressed
+    pins[pin] ??= active ? 0 : target === 'uno' ? 5 : 3.3
   }
   const solved = evaluate(parts, pins, target, sample?.modes)
+  // A single commanded servo and a single SG90 make a pin mismatch unambiguous.
+  const servos = devices.filter((d) => d.model === 'SG90')
+  const commands = Object.keys(sample?.modes ?? {}).filter((id) => sample?.modes[id] === 'Servo')
+  const faults = [...solved.faults]
+  if (servos.length === 1 && commands.length === 1) {
+    const pin = gpio(servos[0].pins[0], target)
+    if (pin !== commands[0])
+      faults.push({
+        pin,
+        message:
+          'Servo pulses on ' +
+          commands[0] +
+          ', SG90 on ' +
+          pin +
+          '. Match the attach pin or move the signal lead.',
+      })
+  }
   const terminals = Object.keys({ ...boardPins(target), ...holes })
   const modules = new Map<string, string>()
   for (const device of devices)
@@ -46,7 +64,7 @@ export function measure(circuit: Circuit, sample: Sample | null) {
             : 'Indeterminate'
     return { pins: group, io, mode, signal, value, logic }
   }
-  return { ...solved, describe }
+  return { ...solved, describe, faults, warning: faults[0]?.message || '' }
 }
 
 // Drive the isolated passive network with 1 V and sum the test-source current.

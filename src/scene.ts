@@ -297,17 +297,27 @@ export async function createScene(
         [b[0], b[1], 24, 19],
         ...(circuit.devices || []).map((d) => [d.x, d.z, 22, 19]),
       ]
-      const left = Math.min(...points.map(([x, , r]) => x - r)),
-        right = Math.max(...points.map(([x, , r]) => x + r))
+      // Use the horizontal extent seen by the rotated camera. The leftmost
+      // device and the frontmost device may be on opposite sides of the bench.
+      const cos = Math.cos(yaw),
+        sin = Math.sin(yaw)
+      const horizontal = points.flatMap(([x, z, rx, rz]) => {
+        const center = x * cos - z * sin
+        const radius = rx * cos + rz * Math.abs(sin)
+        return [center - radius, center + radius]
+      })
+      const left = Math.min(...horizontal),
+        right = Math.max(...horizontal)
       const near = Math.min(...points.map(([, z, , r]) => z - r)),
         far = Math.max(...points.map(([, z, , r]) => z + r))
-      target.set((left + right) / 2, 4, (near + far) / 2 - 3)
+      const z = (near + far) / 2 - 3
+      target.set(((left + right) / 2 + z * sin) / cos, 4, z)
       const unit = Math.min(el.clientWidth / 101, el.clientHeight / (el.clientWidth < 500 ? 123 : 110)) || 1
       const width = el.clientWidth / unit,
         height = el.clientHeight / unit
       scale = Math.min(
         1.08,
-        (width * 0.94) / ((right - left) * 0.92 + (far - near) * 0.21),
+        (width * 0.94) / (right - left),
         (height * 0.86) / ((far - near) * 0.81 + (right - left) * 0.21),
       )
     }

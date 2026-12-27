@@ -4,9 +4,9 @@ Build a virtual electronics workbench where a user can place parts on a breadboa
 
 **Available today.** Simtronix includes a WebGPU bench with a WebGL 2 fallback, Arduino Uno and ESP32 workspaces, 26 parts, a C++ editor, library management, generated sketches, serial I/O, local autosave and project import/export. Users can route jumpers, trace electrical connections, inspect modeled GPIO levels, and measure voltage, current and passive resistance. The Uno project menu includes an interactive D9 LED lab. See the [current simulation limits](README.md#simulation-boundaries) and [six working experiments](ideas.md#try-these-on-the-bench-today).
 
-**Current milestone.** In **Arduino Uno → Project menu → D9 LED lab**, build a blinking LED from an empty bench, change the timing in code, and diagnose a missing ground. The [probe guide](README.md#trace-and-measure) covers both supported boards.
+**Current milestone.** Both boards support the [PWM and servo lab](README.md#oscilloscope-and-logic-analyzer). Compare pulse widths in the two-channel logic analyzer, pause and inspect a capture, or export its visible transitions. The [D9 lab](README.md#trace-and-measure) covers the DC probe and missing-ground diagnosis.
 
-**Next milestone.** Capture digital edges inside the runtime so short PWM and servo pulses survive display sampling. Plot them against simulated time and compare duty cycle and pulse width with the sketch. Finish pin-assignment diagnostics before moving to the [hardware phase](#phase-2--hardware-and-power).
+**Next milestone.** Extend pin-assignment diagnostics beyond the single-servo case. Start the [hardware phase](#phase-2--hardware-and-power) with a TB6612FNG, battery, switch and common ground. Test that opening the supply stops both motors while the microcontroller and trace keep running.
 
 **First public release** — Support the Arduino Uno R3 and a clearly labeled ESP32-DevKitC V4 preview. Both must run interactive breadboard projects. Track the Uno milestone separately so ESP32 runtime work can start early without delaying the first usable build.
 
@@ -143,9 +143,11 @@ Build one **two-wheel rover** before offering a general robot designer. Use the 
 - [x] **Inspect live pins.** Display GPIO mode, logic state and modeled voltage on the board. Identify floating pins and unsupported measurements explicitly.
 - [x] **Add a virtual multimeter.** Measure voltage between two probes, current magnitude through a resistor or LED, and resistance across an unpowered resistor network.
 - [x] **Plot slow signals.** The probe displays two simulated seconds of differential voltage samples. Short pulses may be missed.
-- [ ] **Add an oscilloscope and logic analyzer.** Plot modeled voltages and capture digital transitions against simulated time. Start with PWM duty cycle and servo pulses, then add I²C, SPI and UART decoding as bus models become available.
+- [x] **Add an oscilloscope and logic analyzer.** Plot digital GPIO voltage, compare two channels, inspect PWM duty cycle and servo high time, and export timestamped edges. Distinguish AVR clock capture from modeled API timing.
+- [ ] **Decode buses.** Add I²C, SPI and UART decoding as bus models become available.
 - [x] **Locate modeled circuit faults.** Trace conflicting drivers, missing LED returns, reversed LEDs, unsafe branch currents and 5 V signals on ESP32 GPIO. Each warning points to an affected contact.
-- [ ] **Diagnose pin assignments.** Compare sketch pin usage with the wired signal and explain mismatches without changing the sketch.
+- [x] **Locate a servo pin mismatch.** When one commanded servo pin and one SG90 differ, show both pins and locate the physical signal lead.
+- [ ] **Extend pin diagnostics.** Detect mismatches for other devices and multiple instances when the sketch provides enough evidence.
 
 **Acceptance test.** Run the [D9 tutorial](#2-first-working-project), trace the return path, disconnect ground and locate the break without moving a part. Restore the wire and confirm that the meter, waveform and serial output agree. Flag a modeled 5 V signal connected to a 3.3 V-only input.
 
@@ -210,10 +212,10 @@ Use a fixed reference laptop and browser for benchmarks. Initial targets are **6
 - [x] Run the ESP32 GPIO18/GPIO19 experiment and record compatibility gaps.
 - [x] Connect the tested simulation to the editable bench and side IDE. Use the same fixture for the first interactive tutorial.
 
-The [probe regression suite](tests/probe.test.ts) compiles the D9 sketch with Arduino CLI, samples AVR GPIO every 20 ms, and checks UART output. The ESP32 experiment runs compiled WebAssembly with an active-low GPIO19 button and GPIO18 LED. It confirms the API model only. Native ESP32 execution, physical validation and edge-accurate timing remain open.
+The [probe regression suite](tests/probe.test.ts) compiles the D9 sketch with Arduino CLI, samples AVR GPIO every 20 ms, and checks UART output. The ESP32 experiment runs compiled WebAssembly with an active-low GPIO19 button and GPIO18 LED. It confirms the API model only. Native ESP32 execution and physical timing validation remain open. The [signal tests](tests/signals.test.ts) cover AVR timer transitions, API sketch timing, PWM, servo pulses, digital inputs and buffer overflow.
 
-- [ ] Capture rising and falling edges in the AVR and API runtimes and bound the trace buffer.
-- [ ] Measure pulse width and duty cycle for PWM and servo examples while running and paused.
+- [x] Capture rising and falling edges in the AVR and API runtimes and bound the trace buffer.
+- [x] Measure pulse width and duty cycle for PWM and servo examples while running and paused.
 
 ### Daily development workflow
 

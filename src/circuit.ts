@@ -69,7 +69,7 @@ export function connectivity(parts: Part[]) {
   return net
 }
 
-export type PinModes = Record<string, 'Input' | 'Output' | 'Pull-up' | 'PWM'>
+export type PinModes = Record<string, 'Input' | 'Output' | 'Pull-up' | 'PWM' | 'Servo'>
 export type Fault = { pin: string; message: string }
 export function evaluate(
   parts: Part[],

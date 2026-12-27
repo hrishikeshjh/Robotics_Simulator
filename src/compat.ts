@@ -1,3 +1,4 @@
+import { EdgeCapture, PulseGenerator } from './signals.ts'
 import type { PinModes } from './circuit.ts'
 import { gpio, isMQ, isDHT, isSwitch, type Device, type Target, type Motion } from './hardware.ts'
 
@@ -7,6 +8,8 @@ export class Hardware {
   target: Target
   pins: Motion = {}
   modes: PinModes = {}
+  capture = new EdgeCapture()
+  private generator = new PulseGenerator(this.capture)
   motion: Motion = {}
   serial = ''
   rx: number[] = []
@@ -30,16 +33,28 @@ export class Hardware {
     if (esp && pin >= 34 && (kind !== 0 || value === 2)) throw Error('GPIO ' + pin + ' is input only.')
     const id = gpio(pin, this.target),
       high = esp ? 3.3 : 5
+    if (kind === 0 || kind === 1) this.generator.stop(id)
     if (kind === 0) {
       this.modes[id] = value === 2 ? 'Output' : value === 3 ? 'Pull-up' : 'Input'
       if (value !== 2) delete this.pins[id]
       else this.pins[id] ??= 0
+      this.capture.record(id, this.us, value !== 2 ? null : this.pins[id] ? 1 : 0)
       return
     }
     const duty = kind === 2 ? Math.max(0, Math.min(1, value / 255)) : value
     if (kind === 1 || kind === 2) {
       this.modes[id] = kind === 1 ? 'Output' : 'PWM'
       this.pins[id] = high * duty
+      if (kind === 1) this.capture.record(id, this.us, value ? 1 : 0)
+      else {
+        const period = esp ? 1000 : pin === 5 || pin === 6 ? 1024 : 2040
+        this.generator.set(id, this.us, period, period * duty)
+      }
+    }
+    if (kind === 5) {
+      this.modes[id] = 'Servo'
+      delete this.pins[id]
+      this.generator.set(id, this.us, 20000, value)
     }
     for (const d of this.devices) {
       if (d.pins[0] !== pin) continue
@@ -93,6 +108,15 @@ export class Hardware {
     return kind === 4 ? d.value : d.humidity
   }
   advance(dt: number) {
+    for (const d of this.devices) {
+      const index = d.model === 'Joystick' ? 2 : isSwitch(d.model) || d.model === 'IR line sensor' ? 0 : -1
+      if (index < 0) continue
+      const id = gpio(d.pins[index], this.target)
+      if (this.modes[id] === 'Output' || this.modes[id] === 'PWM' || this.modes[id] === 'Servo') continue
+      const active = d.model === 'IR line sensor' ? d.value < 50 : !!d.pressed
+      this.capture.record(id, this.us, active ? 0 : 1)
+    }
+    this.generator.advance(this.us, this.us + dt)
     this.us += dt
     for (const d of this.devices) {
       if (d.model === 'RGB LED') {
@@ -145,6 +169,7 @@ export async function runModel(
           ms: last / 1000,
           pins: hw.pins,
           modes: hw.modes,
+          signals: hw.capture.flush(),
           serial: hw.serial,
           motion: hw.motion,
           rpm: hw.velocities,
@@ -186,6 +211,6 @@ export async function runModel(
   while (true) {
     const start = hw.us
     await loop()
-    if (hw.us - start < 1000) await wait(1000)
+    if (hw.us === start) await wait(1000)
   }
 }

@@ -52,6 +52,22 @@ On either board, choose **Probe** (waveform icon) and select a pin, hole or cabl
 
 **Project format.** Exports and autosaves contain version 1, the name, sketch code and circuit, with an optional lab identifier. The [project reader](src/project.ts) accepts older unversioned saves and rejects unknown versions before replacing the workspace.
 
+## Oscilloscope and logic analyzer
+
+Open **Project menu → PWM & servo lab** on either board. Export the current project first if you want to keep it. Choose **Open pulse lab** and **Run simulation**. The sketch drives an LED on channel 1 and a servo on channel 2. It runs with the local API simulator. Native board verification needs the corresponding servo library.
+
+| Board | LED PWM | SG90 command |
+| --- | --- | --- |
+| Uno with modules | D5, about 977 Hz | D9, 50 Hz |
+| ESP32 | IO18, 1 kHz | IO19, 50 Hz |
+
+- In **Probe → Logic**, compare two GPIO channels. Change `analogWrite(led, 128)` to `analogWrite(led, 64)`, then rerun. The measured duty cycle falls from 50.2% to 25.1%. Change `writeMicroseconds(1500)` to `writeMicroseconds(2000)` to move the servo and lengthen the high pulse from 1.5 to 2 ms.
+- **Scope** plots one digital channel at its modeled voltage relative to ground. Choose a GPIO or tap a connected jumper. Use **Meter** for two-point DC readings. A disconnected output leaves a gap. Measurements use the latest complete rising-to-rising cycle, so steady levels have no frequency.
+- Select a time window from 100 µs to 5 s. Pause freezes the simulation and lets you scrub its recent history. Download the visible window as CSV with timestamps in simulated microseconds, pin names and levels. Each channel includes its initial state. Z indicates a released or unobserved signal. Stopping or restarting clears the trace.
+- The buffers hold at most 2,048 transitions per pin per worker update and 16,384 per pin over five seconds. The instrument flags overflow and discards discontinuous history.
+
+**Timing model.** Bare Uno sketches use AVR8js port transitions timestamped by the emulated 16 MHz CPU. For Uno projects with modules and all ESP32 projects, digital writes use simulated sketch time. The API model synthesizes 8-bit PWM with a 1,000 µs ESP32 period, a 1,024 µs Uno period on D5/D6 and 2,040 µs elsewhere on Uno. Servo commands repeat every 20 ms and respect the configured attachment range. Digital buttons and the IR line sensor update at runtime steps. Bus decoding, analog transients, physical jitter and exact ESP32 peripheral timing remain outside this model.
+
 ## Wiring shortcuts
 
 - **Project menu → Tidy wires** tries alternate bends to reduce jumper overlap from above. Existing bends and module leads stay fixed. Undo restores the previous routes in one step. A visual crossing never joins wires.
@@ -92,7 +108,7 @@ Switch boards using the chip menu in the header. The first ESP32 project include
 
 Module signal leads connect directly to the controller. Reassign them by dragging the board plug or using the inspector. Power, common ground, motor drivers and required 3.3 V level conversion are implicit. Real hardware needs those circuits. The scene is not a complete physical wiring guide. Only the breadboard LED, resistor and jumper network participates in the DC solver. Do not use this model to determine safe electrical limits or gas exposure.
 
-The Uno without modules runs compiled ATmega328P firmware via AVR8js. The bundled Blink firmware works without a compiler. The DC model samples GPIO output states every 20 simulated milliseconds and may miss rapid PWM edges. The probe distinguishes floating contacts, conflicting drivers and unsupported measurements from zero. Logic labels use approximate 25% and 75% supply thresholds. Pull-ups are modeled as 30 kΩ. This is a sampled DC view. The API runtime reports PWM as an average, and the graph cannot resolve short pulses or decode buses.
+The Uno without modules runs compiled ATmega328P firmware via AVR8js. The bundled Blink firmware works without a compiler. The DC model samples GPIO output states every 20 simulated milliseconds and may miss rapid PWM edges. The probe distinguishes floating contacts, conflicting drivers and unsupported measurements from zero. Logic labels use approximate 25% and 75% supply thresholds. Pull-ups are modeled as 30 kΩ. This is a sampled DC view. The meter uses average PWM voltage in API mode. Use Scope or Logic for pulse timing.
 
 ESP32 projects and Uno projects with modules run in **API simulation**. A sandboxed Zig C++ compiler targets WebAssembly. A worker implements GPIO, timing, serial, analog, pulse and selected library APIs. It requires WebAssembly JSPI support in the browser. This is a C++ subset with no Arduino prototype generation, hardware registers, native ESP32 instruction execution, Wi-Fi, Bluetooth or FreeRTOS scheduling. Unmodeled libraries such as MQUnifiedsensor are available for native verification only. Use **Stop** to terminate a non-yielding sketch.
 

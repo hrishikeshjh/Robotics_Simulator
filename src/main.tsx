@@ -48,6 +48,8 @@ import firmware from './blink.hex?raw'
 import { Probe } from './Probe'
 import { measure, type Sample } from './meter'
 import { tidyWires } from './routing'
+import { pulseLab } from './pulseLab'
+import { SignalHistory } from './signals'
 import { d9 } from './d9'
 import { start, holes, boardPins, label, type Circuit, type Part } from './circuit'
 import type { Engine, Tool } from './scene'
@@ -167,6 +169,7 @@ function App() {
     [ms, setMs] = useState(0),
     [serial, setSerial] = useState(''),
     [message, setMessage] = useState('')
+  const [signals] = useState(() => new SignalHistory())
   const [probePin, setProbePin] = useState('')
   const [sample, setSample] = useState<Sample | null>(null)
   const [dismissed, dismiss] = useState<string[]>([])
@@ -204,6 +207,7 @@ function App() {
     request.current?.abort()
     worker.current?.terminate()
     worker.current = null
+    signals.clear()
     setStatus('Ready')
     setMs(0)
     dismiss([])
@@ -531,6 +535,7 @@ function App() {
           rpm.current = data.rpm
           scene.current?.animate(data.motion)
         }
+        signals.append(data.signals, data.ms * 1000)
         setMs(data.ms)
         if (data.serial) setSerial((s) => (s + data.serial).slice(-16000))
         const key = JSON.stringify([data.pins, data.modes])
@@ -648,6 +653,9 @@ function App() {
                   <FlaskConical /> D9 LED lab
                 </button>
               )}
+              <button onClick={() => toggle('pulses')}>
+                <Activity /> PWM &amp; servo lab
+              </button>
               <button onClick={() => toggle('new')}>
                 <Plus /> Clear breadboard
               </button>
@@ -809,6 +817,11 @@ function App() {
           </div>
           {tool === 'probe' && (
             <Probe
+              key={project.lab}
+              history={signals}
+              paused={status === 'Paused'}
+              togglePause={() => run()}
+              pulseLab={project.lab === 'pulses'}
               circuit={circuit}
               meter={meter}
               pin={probePin}
@@ -1162,18 +1175,20 @@ function App() {
           </section>
         </div>
       )}
-      {['settings', 'reset', 'new', 'lab'].includes(popup) && (
+      {['settings', 'reset', 'new', 'lab', 'pulses'].includes(popup) && (
         <div className="shade" onClick={() => setPopup('')}>
           <section role="dialog" onClick={(e) => e.stopPropagation()}>
             <div className="row">
               <b>
                 {popup === 'settings'
                   ? 'Workspace settings'
-                  : popup === 'lab'
-                    ? 'D9 LED lab'
-                    : popup === 'reset'
-                      ? 'Restore ' + (target === 'uno' ? 'Blink' : 'ESP32') + ' example?'
-                      : 'Clear breadboard?'}
+                  : popup === 'pulses'
+                    ? 'PWM & servo lab'
+                    : popup === 'lab'
+                      ? 'D9 LED lab'
+                      : popup === 'reset'
+                        ? 'Restore ' + (target === 'uno' ? 'Blink' : 'ESP32') + ' example?'
+                        : 'Clear breadboard?'}
               </b>
               <button aria-label="Close" onClick={() => setPopup('')}>
                 <X />
@@ -1213,6 +1228,28 @@ function App() {
                 <small>
                   {backend} · {boards[target]} · Local autosave
                 </small>
+              </>
+            ) : popup === 'pulses' ? (
+              <>
+                <p>
+                  Compare LED brightness control with a servo signal. Run the example, pause the logic
+                  analyzer and change the duty cycle or pulse width in the sketch.
+                </p>
+                <p>
+                  This replaces the current {target === 'uno' ? 'Uno' : 'ESP32'} circuit and sketch. Export
+                  your project first to keep a copy.
+                </p>
+                <div className="labChoices">
+                  <button
+                    className="run"
+                    onClick={() => {
+                      open(pulseLab(target))
+                      probe(target === 'uno' ? 'D5' : 'IO18')
+                    }}
+                  >
+                    Open pulse lab
+                  </button>
+                </div>
               </>
             ) : popup === 'lab' ? (
               <>

@@ -4,6 +4,7 @@ import { boardPins, holes, type Circuit, type Part } from './circuit'
 import { d9, labSteps } from './d9'
 import { resistance, type measure } from './meter'
 import './probe.css'
+import { Scope, type CaptureProps } from './Scope'
 
 function Trace({ ms, volts }: { ms: number; volts: number | null }) {
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -33,7 +34,8 @@ function Trace({ ms, volts }: { ms: number; volts: number | null }) {
   )
 }
 
-type Props = {
+type Props = CaptureProps & {
+  pulseLab: boolean
   circuit: Circuit
   meter: ReturnType<typeof measure>
   pin: string
@@ -45,7 +47,22 @@ type Props = {
   change: (circuit: Circuit) => void
 }
 
-export function Probe({ circuit, meter, pin, select, close, ms, running, lab, change }: Props) {
+export function Probe({
+  circuit,
+  meter,
+  pin,
+  select,
+  close,
+  ms,
+  running,
+  lab,
+  change,
+  pulseLab,
+  history,
+  paused,
+  togglePause,
+}: Props) {
+  const [mode, setMode] = useState(pulseLab ? 'Logic' : 'Meter')
   const [reference, setReference] = useState('GND1')
   const [collapsed, collapse] = useState(false)
   const [ohms, setOhms] = useState(false)
@@ -113,11 +130,24 @@ export function Probe({ circuit, meter, pin, select, close, ms, running, lab, ch
     .filter(Boolean)
     .join(' · ')
   return (
-    <section className={'probePanel' + (collapsed ? ' compact' : '')} aria-label="Circuit probe">
+    <section
+      className={'probePanel' + (collapsed ? ' compact' : mode !== 'Meter' ? ' wide' : '')}
+      aria-label="Circuit probe"
+    >
       <div className="probeHead">
         <Activity size={17} />
-        <strong>{collapsed ? pin + ' · ' + reading : guided ? 'D9 LED lab' : 'Circuit probe'}</strong>
-        {!collapsed && <span>{ms ? 'DC sample' : 'Offline'}</span>}
+        <strong>
+          {collapsed
+            ? pin + ' · ' + (mode === 'Meter' ? reading : mode)
+            : mode === 'Scope'
+              ? 'Oscilloscope'
+              : mode === 'Logic'
+                ? 'Logic analyzer'
+                : guided
+                  ? 'D9 LED lab'
+                  : 'Circuit probe'}
+        </strong>
+        {!collapsed && mode === 'Meter' && <span>{ms ? 'DC sample' : 'Offline'}</span>}
         <button title={collapsed ? 'Expand probe' : 'Minimize probe'} onClick={() => collapse(!collapsed)}>
           {collapsed ? <ChevronUp /> : <ChevronDown />}
         </button>
@@ -127,95 +157,123 @@ export function Probe({ circuit, meter, pin, select, close, ms, running, lab, ch
       </div>
       {!collapsed && (
         <>
-          <div className="probePorts">
-            <label>
-              +
-              <select aria-label="Probe contact" value={pin} onChange={(e) => select(e.target.value)}>
-                {options}
-              </select>
-            </label>
-            <button
-              title="Swap probes"
-              onClick={() => {
-                select(reference)
-                setReference(pin)
-              }}
-            >
-              <ArrowLeftRight />
-            </button>
-            <label>
-              −
-              <select
-                aria-label="Reference contact"
-                value={reference}
-                onChange={(e) => setReference(e.target.value)}
-              >
-                {options}
-              </select>
-            </label>
-            <button
-              disabled={running}
-              title={running ? 'Stop to measure resistance' : 'Measure resistance'}
-              aria-pressed={resistanceMode}
-              className={resistanceMode ? 'active' : ''}
-              onClick={() => setOhms(!ohms)}
-            >
-              Ω
-            </button>
+          <div className="probeTabs" role="group" aria-label="Instrument">
+            {['Meter', 'Scope', 'Logic'].map((name) => (
+              <button key={name} aria-pressed={mode === name} onClick={() => setMode(name)}>
+                {name}
+              </button>
+            ))}
           </div>
-          <div className="probeReading">
-            <div>
-              <output>{reading}</output>
-              <small>{status}</small>
-            </div>
-            {!resistanceMode && ms > 0 && (
-              <figure>
-                <Trace key={pin + '/' + reference} ms={ms} volts={voltage} />
-                <figcaption>±5 V · 2 s</figcaption>
-              </figure>
-            )}
-          </div>
-          {branch && !resistanceMode && (
-            <div className="probeBranch">
-              <select
-                aria-label="Current through branch"
-                value={branch.id}
-                onChange={(e) => choose(e.target.value)}
-              >
-                {branches.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.kind === 'led' ? 'LED' : p.ohms + ' Ω'} · {p.a} → {p.b}
-                  </option>
-                ))}
-              </select>
-              <strong>{!ms ? '— mA' : current === undefined ? 'Unsafe' : current.toFixed(2) + ' mA'}</strong>
-            </div>
-          )}
-          {guided && step < 4 && (
-            <p>
-              {step + 1}/4 · {labSteps[step]}
-            </p>
-          )}
-          {(!guided || step === 4) && (
-            <p>
-              {resistanceMode
-                ? 'Unpowered resistor networks only.'
-                : !ms
-                  ? 'Run to measure. Select any pin, hole or jumper to trace it.'
-                  : branch?.kind === 'led'
-                    ? 'LED model · ' + (branch.color === '#217aff' ? 3 : 2) + ' V drop + 12 Ω internal'
-                    : 'Select a pin, hole or jumper to trace it.'}
-            </p>
-          )}
-          {guided && (
-            <button className="labAction" onClick={next}>
-              {step === 4 ? <Unplug /> : step === 3 ? <Plug /> : <Plus />}
-              {
-                ['Connect D9', 'Add 330 Ω resistor', 'Insert red LED', 'Connect ground', 'Disconnect ground'][
-                  step
-                ]
-              }
-            </button>
+          {mode !== 'Meter' ? (
+            <Scope
+              circuit={circuit}
+              primary={info.io || pin}
+              select={select}
+              history={history}
+              ms={ms}
+              logic={mode === 'Logic'}
+              paused={paused}
+              togglePause={togglePause}
+            />
+          ) : (
+            <>
+              <div className="probePorts">
+                <label>
+                  +
+                  <select aria-label="Probe contact" value={pin} onChange={(e) => select(e.target.value)}>
+                    {options}
+                  </select>
+                </label>
+                <button
+                  title="Swap probes"
+                  onClick={() => {
+                    select(reference)
+                    setReference(pin)
+                  }}
+                >
+                  <ArrowLeftRight />
+                </button>
+                <label>
+                  −
+                  <select
+                    aria-label="Reference contact"
+                    value={reference}
+                    onChange={(e) => setReference(e.target.value)}
+                  >
+                    {options}
+                  </select>
+                </label>
+                <button
+                  disabled={running}
+                  title={running ? 'Stop to measure resistance' : 'Measure resistance'}
+                  aria-pressed={resistanceMode}
+                  className={resistanceMode ? 'active' : ''}
+                  onClick={() => setOhms(!ohms)}
+                >
+                  Ω
+                </button>
+              </div>
+              <div className="probeReading">
+                <div>
+                  <output>{reading}</output>
+                  <small>{status}</small>
+                </div>
+                {!resistanceMode && ms > 0 && (
+                  <figure>
+                    <Trace key={pin + '/' + reference} ms={ms} volts={voltage} />
+                    <figcaption>±5 V · 2 s</figcaption>
+                  </figure>
+                )}
+              </div>
+              {branch && !resistanceMode && (
+                <div className="probeBranch">
+                  <select
+                    aria-label="Current through branch"
+                    value={branch.id}
+                    onChange={(e) => choose(e.target.value)}
+                  >
+                    {branches.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.kind === 'led' ? 'LED' : p.ohms + ' Ω'} · {p.a} → {p.b}
+                      </option>
+                    ))}
+                  </select>
+                  <strong>
+                    {!ms ? '— mA' : current === undefined ? 'Unsafe' : current.toFixed(2) + ' mA'}
+                  </strong>
+                </div>
+              )}
+              {guided && step < 4 && (
+                <p>
+                  {step + 1}/4 · {labSteps[step]}
+                </p>
+              )}
+              {(!guided || step === 4) && (
+                <p>
+                  {resistanceMode
+                    ? 'Unpowered resistor networks only.'
+                    : !ms
+                      ? 'Run to measure. Select any pin, hole or jumper to trace it.'
+                      : branch?.kind === 'led'
+                        ? 'LED model · ' + (branch.color === '#217aff' ? 3 : 2) + ' V drop + 12 Ω internal'
+                        : 'Select a pin, hole or jumper to trace it.'}
+                </p>
+              )}
+              {guided && (
+                <button className="labAction" onClick={next}>
+                  {step === 4 ? <Unplug /> : step === 3 ? <Plug /> : <Plus />}
+                  {
+                    [
+                      'Connect D9',
+                      'Add 330 Ω resistor',
+                      'Insert red LED',
+                      'Connect ground',
+                      'Disconnect ground',
+                    ][step]
+                  }
+                </button>
+              )}
+            </>
           )}
         </>
       )}
