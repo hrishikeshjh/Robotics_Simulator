@@ -15,13 +15,17 @@ self.onmessage = ({ data }) => {
     return
   }
   if (data.type === 'model') {
-    hw = new Hardware(data.target, data.devices)
+    hw = new Hardware(data.target, data.devices,data.circuit)
     runModel(
       data.binary,
       hw,
       () => paused,
       (payload) => postMessage(payload),
     ).catch((error) => postMessage({ error: error.message }))
+    return
+  }
+  if (data.type === 'circuit') {
+    hw?.setCircuit(data.circuit)
     return
   }
   if (hw) {
