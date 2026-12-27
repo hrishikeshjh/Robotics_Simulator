@@ -1,6 +1,8 @@
+import {blockSize,copper,socketMap,terminalName} from './blocks'
 import * as T from 'three/webgpu'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import {
+  blockModel,
   breadboard,
   contact,
   partModel,
@@ -98,6 +100,8 @@ export async function createScene(
   const controllers = { uno: uno(), esp32: devkit() }
   const boards = { uno: controllers.uno, bread: breadboard() }
   controllers.esp32.add(contact(55, 28))
+  const blocks=new Map<string,T.Group>()
+  let extra=socketMap(initial.blocks)
   const modules = new Map<string, T.Group>()
   const cables = new Map<string, T.Group[]>()
   let terminalIds: string[] = []
@@ -166,7 +170,24 @@ export async function createScene(
   }
   function update(c: Circuit) {
     const t = c.target || 'uno'
-    terminalIds = Object.keys({ ...boardPins(t), ...holes })
+    extra=socketMap(c.blocks)
+    terminalIds = Object.keys({ ...boardPins(t), ...holes,...extra })
+    for(const [id,obj] of blocks){
+      const b=c.blocks?.find(b=>b.id===id)
+      if(b&&obj.userData.block.pins===b.pins&&obj.userData.block.note===b.note) continue
+      disposeObject(obj)
+      blocks.delete(id)
+    }
+    for(const b of c.blocks??[]){
+      const obj=blocks.get(b.id)??blockModel(b)
+      if(!blocks.has(b.id)){
+        obj.userData.key=b.id
+        blocks.set(b.id,obj)
+        scene.add(obj)
+      }
+      obj.userData.block=b
+      obj.position.set(b.x,0,b.z)
+    }
     if (boards.uno !== controllers[t]) {
       boards.uno.removeFromParent()
       boards.uno = controllers[t]
@@ -231,19 +252,19 @@ export async function createScene(
       scene.add(o)
     }
     for (const [id, o] of parts)
-      if (c.target !== circuit.target || c.layout !== circuit.layout || !c.parts.includes(o.userData.part)) {
+      if (c.target !== circuit.target || c.layout !== circuit.layout || (c.blocks!==circuit.blocks && [o.userData.part.a,o.userData.part.b].some((pin:string)=>pin.includes(':'))) || !c.parts.includes(o.userData.part)) {
         disposeObject(o)
         parts.delete(id)
       }
     for (const p of c.parts)
       if (!parts.has(p.id)) {
-        const obj = partModel(p, c.layout, t)
+        const obj = partModel(p, c.layout, t,undefined,extra)
         obj.userData.key = p.id
         obj.userData.part = p
         parts.set(p.id, obj)
         scene.add(obj)
       }
-    if (c.parts !== circuit.parts) net = connectivity(c.parts)
+    if (c.parts !== circuit.parts||c.blocks!==circuit.blocks||c===initial) net = connectivity(copper(c))
     circuit = c
     dirty = true
     paint(pointer)
@@ -295,10 +316,11 @@ export async function createScene(
     const { uno: u, bread: b } = circuit.layout
     target.set((u[0] + b[0]) / 2 - 5.5, 4, (u[1] + b[1]) / 2 - 10)
     scale = Math.min(1, 134 / (Math.abs(u[0] - b[0]) + 68), 122 / (Math.abs(u[1] - b[1]) + 53))
-    if (circuit.devices?.length || circuit.target === 'esp32') {
+    if (circuit.blocks?.length||circuit.devices?.length || circuit.target === 'esp32') {
       const points = [
         [u[0], u[1], circuit.target === 'esp32' ? 31 : 40, circuit.target === 'esp32' ? 17 : 28],
         [b[0], b[1], 24, 19],
+        ...(circuit.blocks??[]).map(b=>[b.x,b.z,...blockSize(b).map(n=>n/2+2)]),
         ...(circuit.devices || []).map((d) => [d.x, d.z, 22, 19]),
       ]
       // Use the horizontal extent seen by the rotated camera. The leftmost
@@ -353,7 +375,7 @@ export async function createScene(
     const p = point.clone().project(camera)
     return { x: ((1 + p.x) * viewWidth) / 2, y: ((1 - p.y) * viewHeight) / 2 }
   }
-  const world = (id: string) => new T.Vector3(...endpoint(id, circuit.layout, circuit.target))
+  const world = (id: string) => new T.Vector3(...endpoint(id, circuit.layout, circuit.target,extra))
   function cache() {
     if (!dirty) return
     dirty = false
@@ -499,7 +521,7 @@ export async function createScene(
         const pin = hit && (!id || distance(p, sockets.get(id)!) >= 6) ? cablePin(hit) : id
         if (pin) {
           ring(sockets.get(pin)!, 6, selectionColor)
-          tip(pin + ' · Trace connection', p)
+          tip(terminalName(pin,circuit.blocks) + ' · Trace connection', p)
         }
       }
       return
@@ -589,7 +611,7 @@ export async function createScene(
       ring(snap, 8, 'white', tint, 2)
       ring(snap, 3, '#fff', '#fff', 1)
       tip(
-        label(pin) +
+        terminalName(label(pin),circuit.blocks) +
           (error ? ' · ' + error : active ? ' · Connect' : tool === 'select' ? ' · Drag to wire' : ''),
         p,
       )
@@ -605,7 +627,7 @@ export async function createScene(
       const part = wire.obj.userData.part
       const plug =
         part && Math.min(distance(p, wire.points[0]), distance(p, wire.points.at(-1)!)) <= (touch ? 20 : 13)
-      tip(label(part.a) + ' → ' + label(part.b) + (plug ? ' · Drag plug to move' : ' · Drag to bend'), p)
+      tip(terminalName(label(part.a),circuit.blocks) + ' → ' + terminalName(label(part.b),circuit.blocks) + (plug ? ' · Drag plug to move' : ' · Drag to bend'), p)
     }
   }
   function restore() {
@@ -684,7 +706,7 @@ export async function createScene(
   function objectAt(p: XY) {
     groundAt(p)
     let obj = ray
-      .intersectObjects([...Object.values(boards), ...parts.values(), ...modules.values()], true)
+      .intersectObjects([...Object.values(boards), ...parts.values(), ...modules.values(),...blocks.values()], true)
       .find((h) => h.object.castShadow)?.object
     while (obj && !obj.userData.key) obj = obj.parent || undefined
     return (obj?.userData.key || '') as string
@@ -753,6 +775,9 @@ export async function createScene(
     if (tool === 'pan' || down.button === 1 || e.shiftKey) {
       target.add(down.pos.clone().sub(groundAt(p)))
       view()
+    } else if(tool==='select'&&down.button===0&&blocks.has(key)){
+      const delta=groundAt(p).sub(down.pos)
+      update({...original,blocks:original.blocks!.map(b=>b.id===key?{...b,x:b.x+delta.x,z:b.z+delta.z}:b)})
     } else if (tool === 'select' && down.button === 0 && modules.has(key)) {
       const delta = groundAt(p).sub(down.pos)
       update({
