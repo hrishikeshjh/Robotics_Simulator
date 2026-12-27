@@ -158,7 +158,7 @@ export function Account({
           <button className="cornerClose" aria-label="Close account" onClick={() => dialog.current?.close()}>
             <X size={18} />
           </button>
-          <img src="/bolt.svg" alt="" width="23" height="31" />
+          <img src="/sim-cube.svg" alt="" width="44" height="44" />
           <h2 id="account-heading">{user ? user.name : 'Sign in to Simtronix'}</h2>
           {user && <div className="identity">{user.email}</div>}
           <p>Circuits and sketches stay in this browser. Signing in doesn’t sync them across devices.</p>

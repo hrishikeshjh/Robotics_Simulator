@@ -1,4 +1,4 @@
-# Simtronix
+# <img src="public/sim-cube.svg" width="32" alt="" /> Simtronix
 
 A local WebGPU robotics and electronics workbench for Arduino Uno R3 and ESP32 DevKitC V4. Each board has a separate autosaved circuit and sketch.
 

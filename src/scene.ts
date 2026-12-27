@@ -309,6 +309,7 @@ export async function createScene(
   overlay.setAttribute('aria-hidden', 'true')
   el.appendChild(overlay)
   const ctx = overlay.getContext('2d')!
+  const selectionColor = getComputedStyle(overlay).getPropertyValue('--secondary').trim()
   type XY = { x: number; y: number }
   type Hit = { obj: T.Group; id: string; index?: number; points: XY[] }
   type Lead = Extract<Connection, { kind: 'module' }>
@@ -394,10 +395,10 @@ export async function createScene(
   function handles(hit: Hit) {
     const points = hit.points
     for (const p of hit.index === undefined ? [points[0], points.at(-1)!] : [points[0]]) {
-      ring(p, 8, 'white', '#ff6509', 2)
+      ring(p, 8, 'white', selectionColor, 2)
       ring(p, 3, 'white', '#fff', 1)
     }
-    ring(points[Math.floor(points.length / 2)], 5, '#fff', '#f96a15')
+    ring(points[Math.floor(points.length / 2)], 5, '#fff', selectionColor)
   }
   function groundAt(p: XY, y = 0) {
     ray.setFromCamera(new T.Vector2((p.x * 2) / el.clientWidth - 1, 1 - (p.y * 2) / el.clientHeight), camera)
@@ -478,7 +479,7 @@ export async function createScene(
       ctx.stroke()
       for (const pos of [project(a), project(b)]) ring(pos, 6, '#fff', lineColor)
       if (edit.kind === 'bend') {
-        ring(points[20], 6, '#fff', '#ff6500')
+        ring(points[20], 6, '#fff', selectionColor)
         tip('Reroute wire', p)
         return
       }
@@ -491,8 +492,9 @@ export async function createScene(
       snap &&
       (active || tool === 'wire' || tool === 'led' || tool === 'resistor' || (tool === 'select' && !wire))
     ) {
-      const tint = error ? '#cf382b' : active ? '#12804f' : '#ee6109'
-      if (holes[pin]) for (const id of strip(pin)) ring(sockets.get(id)!, 4, '#ff8a3699', '#ffa54655', 1)
+      const tint = error ? '#cf382b' : active ? '#12804f' : selectionColor
+      if (holes[pin])
+        for (const id of strip(pin)) ring(sockets.get(id)!, 4, selectionColor + '99', selectionColor + '55', 1)
       ring(snap, 8, 'white', tint, 2)
       ring(snap, 3, '#fff', '#fff', 1)
       tip(

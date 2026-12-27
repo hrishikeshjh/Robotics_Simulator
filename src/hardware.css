@@ -6,6 +6,9 @@
   height: 35px;
   padding-inline: 11px;
 }
+.boardBtn > svg:first-child {
+  color: var(--secondary);
+}
 .boardMenu {
   width: 240px;
   top: 45px;
@@ -53,22 +56,19 @@
   outline: none;
 }
 .search:focus-within {
-  border-color: #f39553;
+  border-color: var(--secondary);
 }
 .filters {
   display: flex;
   gap: 3px;
   align-items: center;
+  color: #59595b;
 }
 .filters button,
 .menu .filters button {
   padding: 6px 10px;
   font-size: 13px;
   font-weight: 560;
-  color: #59595b;
-}
-.filters button.active {
-  color: #b34206;
 }
 .choices {
   overflow-y: auto;
@@ -114,7 +114,7 @@
   justify-content: space-between;
 }
 .range input {
-  accent-color: var(--accent);
+  accent-color: var(--secondary);
   width: 100%;
   padding: 0;
   margin: 6px 0;
@@ -249,7 +249,7 @@
   font-size: 12px;
 }
 .modelBar button {
-  color: #ad4105;
+  color: var(--secondary-ink);
   gap: 5px;
   font-size: 12px;
 }
@@ -513,9 +513,9 @@ aside {
   touch-action: none;
 }
 .device .pressControl.active {
-  color: #ac3b04;
-  background: #ffeadc;
-  border-color: #eb965e;
+  color: var(--secondary-ink);
+  background: var(--secondary-soft);
+  border-color: var(--secondary-border);
 }
 .stickPad {
   position: relative;
@@ -533,7 +533,7 @@ aside {
 .stickPad span {
   width: 23px;
   height: 23px;
-  background: var(--accent);
+  background: var(--secondary);
   border: 2px solid #fff;
   position: absolute;
   border-radius: 50%;

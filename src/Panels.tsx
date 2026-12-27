@@ -209,7 +209,7 @@ export function Libraries({
   return (
     <div className="library">
       <div className="heading">
-        <Library className="orange" />
+        <Library className="panelIcon" />
         Libraries
         <div className="spacer" />
         <button title="Back to sketch" onClick={close}>

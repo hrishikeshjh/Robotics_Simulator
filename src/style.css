@@ -5,7 +5,11 @@
     sans-serif;
   color: #19191c;
   --border: #d6d5d4;
-  --accent: #f65d08;
+  --accent: #fa5c08;
+  --secondary: #2563eb;
+  --secondary-ink: #1748b5;
+  --secondary-soft: #eaf1ff;
+  --secondary-border: #abc5ff;
   --shadow: 0 4px 12px #37281c14, 0 1px 3px #33221112;
 }
 * {
@@ -53,13 +57,13 @@ button:disabled {
 }
 button.active,
 button.active:hover:not(:disabled) {
-  color: var(--accent);
-  background: #ffeadb;
+  color: var(--secondary-ink);
+  background: var(--secondary-soft);
 }
 button:focus-visible,
 input:focus-visible,
 select:focus-visible {
-  outline: 2px solid #fa883d;
+  outline: 2px solid var(--secondary);
 }
 header,
 footer,
@@ -83,13 +87,11 @@ header {
   background: white;
 }
 .brand {
-  gap: 8px;
-  font-size: 31px;
-  font-weight: 800;
-  letter-spacing: -1.35px;
+  flex: none;
 }
 .brand img {
-  height: 31px;
+  display: block;
+  height: 34px;
 }
 .spacer {
   flex: 1;
@@ -356,7 +358,7 @@ aside {
   touch-action: none;
 }
 .split:hover {
-  background: #ff640129;
+  background: var(--secondary-border);
 }
 .heading {
   height: 54px;
@@ -377,8 +379,8 @@ form svg {
   width: 19px;
   height: 19px;
 }
-.orange {
-  color: var(--accent);
+.panelIcon {
+  color: var(--secondary);
   width: 26px;
   height: 26px;
 }
@@ -463,7 +465,7 @@ form input:focus-visible {
   outline: none;
 }
 form:focus-within {
-  border-color: var(--accent);
+  border-color: var(--secondary);
 }
 form button {
   margin-right: 3px;
@@ -522,7 +524,7 @@ em.Paused {
   font-size: 14px;
 }
 .shade input {
-  accent-color: var(--accent);
+  accent-color: var(--secondary);
   width: 18px;
   height: 18px;
 }
@@ -570,8 +572,8 @@ em.Paused {
   .tools {
     gap: 2px;
   }
-  .brand {
-    font-size: 26px;
+  .brand img {
+    height: 30px;
   }
   .project {
     font-size: 16px;
@@ -604,12 +606,8 @@ em.Paused {
     gap: 2px;
     padding: 0 8px;
   }
-  .brand {
-    font-size: 22px;
-    gap: 2px;
-  }
   .brand img {
-    height: 23px;
+    height: 26px;
   }
   .project {
     font-size: 14px;
@@ -726,12 +724,8 @@ em.Paused {
   }
 }
 @media (min-width: 1100px) {
-  .brand {
-    font-size: 34px;
-    gap: 11px;
-  }
   .brand img {
-    height: 34px;
+    height: 36px;
   }
   header {
     height: clamp(56px, 6.55vh, 68px);

@@ -6,7 +6,7 @@
     <title>Simtronix — Robotics Simulator</title>
     <meta name="application-name" content="Simtronix" />
     <meta name="description" content="Build Arduino and ESP32 circuits, write sketches and test sensors and motors in the Simtronix 3D robotics workbench." />
-    <link rel="icon" href="/bolt.svg" />
+    <link rel="icon" type="image/svg+xml" href="/sim-cube.svg" />
     <style>
       body {
         margin: 0;
@@ -22,19 +22,14 @@
         font: 14px system-ui;
         color: #605f5c;
       }
-      #splash b {
-        font: bold 34px system-ui;
-        letter-spacing: -1px;
-        color: #141414;
-      }
       #splash img {
-        vertical-align: -4px;
-        height: 34px;
+        justify-self: center;
+        height: 44px;
       }
       #splash progress {
         width: 260px;
         margin: 24px auto 12px;
-        accent-color: #ff6000;
+        accent-color: var(--secondary, #2563eb);
         height: 8px;
       }
     </style>
@@ -42,8 +37,9 @@
   <body>
     <div id="root"></div>
     <div id="splash" role="status">
-      <b><img src="/bolt.svg" alt="" /> Simtronix</b><progress max="100" value="5"></progress
-      ><span>Loading workspace…</span>
+      <img src="/simtronix.svg" alt="Simtronix" />
+      <progress max="100" value="5"></progress>
+      <span>Loading workspace…</span>
     </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

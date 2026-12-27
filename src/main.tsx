@@ -649,10 +649,10 @@ function App() {
   return (
     <div className="app" style={{ '--ide': width + '%', '--mono': font + 'px' } as React.CSSProperties}>
       <header>
-        <div className="brand" title="Simtronix" aria-label="Simtronix" role="img">
-          <img src="/bolt.svg" alt="" />
-          <span>Simtronix</span>
-        </div>
+        <picture className="brand" title="Simtronix">
+          <source media="(max-width: 510px)" srcSet="/sim-cube.svg" />
+          <img src="/simtronix.svg" alt="Simtronix" />
+        </picture>
         <i />
         <div className="anchor">
           <Button title="Project menu" cls="project" onClick={() => toggle('project')}>
@@ -1001,7 +1001,7 @@ function App() {
               <Libraries target={target} devices={devices} code={code} close={() => showLibraries(false)} />
             )}
             <div className="heading sketchHead">
-              <CodeXml className="orange" />
+              <CodeXml className="panelIcon" />
               sketch.ino
               <div className="spacer" />
               <Button title="Libraries" cls="libraryLink" onClick={viewLibraries}>
