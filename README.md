@@ -8,6 +8,30 @@ Use Node 24 and run `npm ci` once, then `npm run webgpu` on this Linux laptop. I
 
 For other systems, use `npm run dev` and open the printed localhost URL. The footer identifies the actual renderer. The app requests WebGPU first and uses WebGL 2 if necessary. Loading includes the fonts, starter firmware, AVR worker, materials, shaders, and initial frame. No remote graphics assets are required.
 
+## First visit
+
+After the workbench loads, a six-step tour highlights the board picker, parts catalog, wiring tool, sketch editor, serial monitor and Run button. On a new workspace, **Run Blink** starts the included example. Use **Next**, **Back** or the arrow keys to navigate. **Skip tour** and Escape dismiss the tour. Return through **Settings → Replay guided tour**. Existing workspaces open directly on the bench.
+
+## Sign in
+
+**Sign in** supports Google and GitHub. Both are optional. Guest mode includes the full simulator. Circuits and sketches remain in the browser on this device, including after sign-out. On a shared computer, other people using the same browser profile can see that work. Export a project to move it between devices.
+
+### Configure the local server
+
+1. Use Node 24 and run `npm ci`. If `.env.local` does not exist, copy [.env.example](.env.example) to `.env.local` and set `BETTER_AUTH_SECRET` to the output of `openssl rand -hex 32`. Keep that value stable and private.
+2. Register either or both providers with the URLs below. Use `http://127.0.0.1:5173` as the homepage and `BETTER_AUTH_URL`. The scheme, host and port must match the URL used to open the app.
+3. Put each client ID and secret in its corresponding pair of server variables. Keep these in `.env.local` or a server secret store. Never use a `VITE_` prefix for secrets. Restart the local server, open **Sign in** and choose the configured provider. A provider without credentials shows setup help.
+4. After the provider returns you to the workbench, open the account menu to verify the identity and sign out. Automatic linking between providers is disabled. Use the original provider if both accounts share an email address.
+
+| Provider | Callback URL | Server variables |
+| --- | --- | --- |
+| [Google Web application](https://developers.google.com/identity/protocols/oauth2/web-server) | `http://127.0.0.1:5173/api/auth/callback/google` | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` |
+| [GitHub OAuth App](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app) | `http://127.0.0.1:5173/api/auth/callback/github` | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` |
+
+Better Auth stores accounts and seven-day sessions in SQLite under `$XDG_DATA_HOME/flux-simulator/auth` (by default `~/.local/share/flux-simulator/auth`). It encrypts provider tokens with the server secret. The browser uses an HTTP-only session cookie. The sign-in flow requests identity and email access only.
+
+The local dev and preview servers provide the authentication routes. For a hosted deployment, mount the Node auth middleware behind HTTPS, use persistent private storage and register the hosted origin and callbacks. A static build cannot handle OAuth callbacks. Keep the local compiler and Vite server off the public internet.
+
 ## Try it
 
 1. Press **Run simulation**. A2 acts as a digital output. The sketch toggles it every second, and the serial monitor prints each change. Pause, resume or stop with the header controls.

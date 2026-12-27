@@ -35,6 +35,7 @@ import {
   Box,
   ArrowLeftRight,
   CheckCheck,
+  Compass,
   Info,
 } from 'lucide-react'
 import '@fontsource-variable/inter'
@@ -61,6 +62,9 @@ import {
 import { Parts, Libraries, Inspector, api } from './Panels'
 import './hardware.css'
 import { Editor } from './Editor'
+import { Account } from './Account'
+import { Tour, firstVisit } from './Tour'
+import './onboarding.css'
 import SimulationWorker from './sim.worker?worker&inline'
 
 type Project = { name: string; code: string; circuit: Circuit }
@@ -210,6 +214,7 @@ function App() {
     { code, circuit, name } = project
   const target = circuit.target || 'uno',
     devices = circuit.devices || []
+  const [tour, setTour] = useState(firstVisit)
   const [libraries, showLibraries] = useState(false)
   const used = new Set([
     ...circuit.parts.flatMap((p) => [p.a, p.b]),
@@ -505,6 +510,7 @@ function App() {
   }, [serial])
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
+      if (document.querySelector('dialog[open]')) return
       if (e.key === 'Escape') {
         choose('select')
         return
@@ -644,7 +650,7 @@ function App() {
       <header>
         <div className="brand">
           <img src="/bolt.svg" alt="" />
-          Flux
+          <span>Flux</span>
         </div>
         <i />
         <div className="anchor">
@@ -771,6 +777,7 @@ function App() {
         <Button title="Settings" onClick={() => toggle('settings')}>
           <Settings />
         </Button>
+        <Account onOpen={() => choose('select')} running={inRun} saved={saved} />
       </header>
       <main>
         <section className="workspace">
@@ -798,6 +805,7 @@ function App() {
             </Button>
             <Button
               title="Connect wire"
+              cls="wireTool"
               active={tool === 'wire'}
               onClick={() => choose(tool === 'wire' ? 'select' : 'wire')}
             >
@@ -978,7 +986,7 @@ function App() {
             <Box size={27} />
           </Button>
         </section>
-        {showIDE && (
+        {(showIDE || tour) && (
           <aside>
             <div
               className="split"
@@ -1087,6 +1095,15 @@ function App() {
         <div className="spacer" />
         {backend}
       </footer>
+      {tour && backend && (
+        <Tour
+          canRunBlink={!inRun && project === demo && saved}
+          close={(start) => {
+            setTour(false)
+            if (start) void run()
+          }}
+        />
+      )}
       {popup === 'generate' && (
         <div className="shade" onClick={() => setPopup('')}>
           <section role="dialog" className="preview" onClick={(e) => e.stopPropagation()}>
@@ -1170,6 +1187,16 @@ function App() {
                   bend it. Drag empty space to orbit, hold Shift to pan, and scroll to zoom. Drag board edges
                   to move them. Press Escape to cancel a tool.
                 </p>
+                <button
+                  className="replayTour"
+                  onClick={() => {
+                    choose('select')
+                    showLibraries(false)
+                    setTour(true)
+                  }}
+                >
+                  <Compass size={18} /> Replay guided tour
+                </button>
                 <small>
                   {backend} · {boards[target]} · Local autosave
                 </small>

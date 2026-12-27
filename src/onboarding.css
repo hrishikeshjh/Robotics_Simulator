@@ -1,0 +1,355 @@
+.accountBtn {
+  height: 36px;
+  padding: 0 12px;
+  gap: 7px;
+  border: 1px solid #d8d7d5;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 590;
+}
+.accountBtn.signedIn {
+  width: 35px;
+  height: 35px;
+  border: 0;
+  border-radius: 50%;
+  background: #ffebdf;
+  color: #9a3900;
+}
+.accountBtn.signedIn:hover {
+  background: #ffdbc6;
+}
+dialog.accountDialog,
+dialog.tour {
+  color: inherit;
+  padding: 0;
+  border: none;
+  outline: none;
+}
+.accountDialog {
+  position: fixed;
+  margin: auto;
+  width: min(380px, 94vw);
+  max-height: 92dvh;
+  border-radius: 20px;
+  box-shadow: 0 10px 60px #21110533;
+}
+.accountDialog::backdrop {
+  background: #19181665;
+  backdrop-filter: blur(3px);
+}
+.accountDialog > div {
+  text-align: center;
+  padding: 34px 28px 24px;
+  position: relative;
+}
+.accountDialog .cornerClose {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  color: #5b5a57;
+}
+.accountDialog h2,
+.tour h2 {
+  font-size: 22px;
+  line-height: 1.25;
+  letter-spacing: -0.65px;
+  margin: 14px 0 8px;
+  overflow-wrap: anywhere;
+}
+.accountDialog p,
+.tour p {
+  font-size: 14px;
+  line-height: 1.56;
+  color: #555452;
+  margin: 0 0 21px;
+  font-weight: 420;
+}
+.accountDialog .accountError {
+  color: #ae391b;
+}
+.identity {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  color: #555452;
+  margin: 4px 0 16px;
+}
+.accountDialog .provider {
+  display: flex;
+  width: 100%;
+  border: 1px solid #d9d8d7;
+  background: white;
+  padding: 13px;
+  gap: 10px;
+  font-weight: 570;
+  font-size: 14px;
+  border-radius: 10px;
+  margin-top: 10px;
+  position: relative;
+}
+.accountDialog .provider:hover,
+.accountDialog .provider[aria-expanded='true'] {
+  background: #f8f7f5;
+}
+.provider > svg:nth-child(2) {
+  position: absolute;
+  right: 14px;
+  color: #888;
+}
+.provider[aria-expanded='true'] > svg:nth-child(2) {
+  transform: rotate(90deg);
+}
+.accountDialog .guest {
+  margin-top: 12px;
+  font-size: 14px;
+  color: #555;
+}
+.accountDialog small,
+.accountDialog .provider + p {
+  display: block;
+  margin: 15px 0 0;
+  color: #666360;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.setupDetails {
+  background: #f6f5f4;
+  border-radius: 8px;
+  text-align: left;
+  padding: 13px;
+  font-size: 13px;
+  line-height: 1.55;
+  margin-top: 12px;
+}
+.setupDetails code {
+  display: block;
+  font-size: 12px;
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}
+.setupDetails a {
+  color: #a63c00;
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+}
+.replayTour {
+  width: 100%;
+  border: 1px solid var(--border);
+  margin: 0 0 16px;
+  font-size: 14px;
+}
+dialog.tour {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  overflow: hidden;
+  background: transparent;
+}
+.tour::backdrop {
+  background: transparent;
+}
+.spotlight {
+  position: absolute;
+  pointer-events: none;
+  border: 2px solid #ff721d;
+  border-radius: 12px;
+  box-shadow:
+    0 0 0 3px #ffffffae,
+    0 0 0 200vmax #19171570;
+  transition:
+    width 0.19s ease,
+    height 0.19s ease,
+    top 0.19s ease,
+    left 0.19s ease;
+}
+.tourCard {
+  width: min(355px, 100vw - 24px);
+  position: absolute;
+  padding: 20px 21px 18px;
+  border-radius: 16px;
+  background: white;
+  box-shadow:
+    0 12px 42px #241c1640,
+    0 2px 6px #241c1612;
+}
+.tourCard::before {
+  content: '';
+  position: absolute;
+  transform: rotate(45deg);
+  width: 14px;
+  height: 14px;
+  border-radius: 2px;
+  left: calc(var(--pointer) - 7px);
+  background: white;
+}
+.tourCard[data-side='below']::before {
+  top: -6px;
+}
+.tourCard[data-side='above']::before {
+  bottom: -6px;
+}
+.tourCard[data-side='none']::before,
+.tourCard[data-side='left']::before {
+  display: none;
+}
+.tourTop,
+.tourActions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.tourTop button {
+  margin-right: -6px;
+  margin-left: auto;
+  color: #6c6a68;
+  padding: 6px;
+}
+.tourSymbol {
+  display: grid;
+  place-items: center;
+  background: #ffeee2;
+  color: #de5104;
+  width: 35px;
+  height: 35px;
+  border-radius: 10px;
+}
+.tourProgress {
+  display: flex;
+  gap: 4px;
+  margin-left: 3px;
+}
+.tourProgress span {
+  width: 15px;
+  height: 4px;
+  background: #e6e3e1;
+  border-radius: 3px;
+}
+.tourProgress .done {
+  background: var(--accent);
+}
+.tourCount {
+  font-size: 12px;
+  color: #656361;
+  font-variant-numeric: tabular-nums;
+}
+.tourActions {
+  gap: 4px;
+}
+.tourActions button {
+  font-size: 13px;
+  padding: 9px 11px;
+}
+.tourActions button:first-child {
+  color: #696867;
+  margin-left: -9px;
+}
+.tourActions .run {
+  height: 36px;
+  padding: 0 14px;
+  font-size: 14px;
+  gap: 7px;
+}
+.tourActions .run svg {
+  width: 16px;
+}
+@media (max-height: 470px) {
+  .tourCard {
+    padding: 12px 16px;
+    max-height: calc(100dvh - 24px);
+    overflow: auto;
+  }
+  .tour h2 {
+    margin: 6px 0;
+    font-size: 19px;
+  }
+  .tour p {
+    margin-bottom: 8px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 1200px) {
+  header {
+    gap: 7px;
+    padding: 0 12px;
+  }
+  .project span {
+    max-width: 17vw;
+  }
+}
+@media (max-width: 1040px) {
+  .accountBtn span {
+    display: none;
+  }
+  .accountBtn {
+    border: 0;
+    padding: 6px;
+  }
+  .history {
+    gap: 1px;
+  }
+}
+@media (max-width: 820px) {
+  header {
+    gap: 3px;
+    padding: 0 8px;
+  }
+  .run span {
+    display: none;
+  }
+  .run {
+    padding: 0 12px;
+  }
+}
+@media (max-width: 480px) {
+  header {
+    gap: 2px;
+    padding: 0 6px;
+  }
+  .project span {
+    max-width: 18vw;
+  }
+  .accountBtn {
+    padding: 4px;
+  }
+  .projectmenu {
+    left: -32px;
+  }
+}
+@media (max-width: 394px) {
+  .brand span {
+    display: none;
+  }
+  .project span {
+    max-width: 22vw;
+  }
+  .projectmenu {
+    left: -16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spotlight {
+    transition: none;
+  }
+}
+header .anchor:has(.project) {
+  min-width: 0;
+}
+header button.project {
+  max-width: 100%;
+}
+@media (max-width: 350px) {
+  header .project {
+    padding: 5px 2px;
+  }
+  header .run {
+    padding: 0 8px;
+  }
+  header {
+    padding: 0 4px;
+    gap: 1px;
+  }
+}
