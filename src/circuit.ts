@@ -1,3 +1,4 @@
+import type {Block} from './blocks.ts'
 import { espRows, type Target, type Device } from './hardware.ts'
 export type Kind = 'led' | 'wire' | 'resistor'
 export type Part = {
@@ -11,7 +12,7 @@ export type Part = {
 }
 export type Board = 'uno' | 'bread'
 export type Layout = Record<Board, [number, number]>
-export type Circuit = { layout: Layout; parts: Part[]; target?: Target; devices?: Device[] }
+export type Circuit = {blocks?: Block[]; layout: Layout; parts: Part[]; target?: Target; devices?: Device[] }
 export type Point = [number, number, number]
 export const start: Circuit = {
   layout: { uno: [-5, -14], bread: [12, 36] },
@@ -45,7 +46,8 @@ espRows.forEach((row, i) =>
   }),
 )
 export const boardPins = (t?: Target) => (t === 'esp32' ? espSockets : sockets)
-export function endpoint(id: string, layout: Layout, target?: Target): Point {
+export function endpoint(id: string, layout: Layout, target?: Target,extra?:Record<string,Point>): Point {
+  if(extra && Object.hasOwn(extra,id)) return extra[id]
   const map = boardPins(target)
   const [x, y, z] = map[id] || holes[id],
     [dx, dz] = layout[map[id] ? 'uno' : 'bread']
