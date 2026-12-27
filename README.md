@@ -1,6 +1,6 @@
-# Flux
+# Simtronix
 
-A local WebGPU electronics workbench for Arduino Uno R3 and ESP32 DevKitC V4. Each board has a separate autosaved circuit and sketch.
+A local WebGPU robotics and electronics workbench for Arduino Uno R3 and ESP32 DevKitC V4. Each board has a separate autosaved circuit and sketch.
 
 ## Run
 
@@ -57,7 +57,7 @@ Switch boards using the chip menu in the header. The first ESP32 project include
 - **Generate sketch** previews a new Arduino C++ example for the current module and pin assignments. It replaces the editor contents only after you select **Use sketch**. Save important edits before replacing the sketch. The generator covers modules and the starter LED circuit, not arbitrary breadboard networks.
 - **Libraries** in the IDE shows required and optional packages, versions, include lines, dependency names and installation status. The list reflects both attached hardware and recognized includes. DHT sensors need the Adafruit DHT sensor library and Adafruit Unified Sensor. SG90 uses Servo on Uno and ESP32Servo on ESP32. The stepper uses Stepper. The default ultrasonic, analog and DC motor examples use board core APIs. NewPing and MQUnifiedsensor are optional. MQTT, radios and other wireless APIs are outside the runtime model.
 - The **Install** actions use the local Arduino CLI and its package index, with pinned versions and explicit dependencies. The project keeps packages in `.flux/libraries`, shared between its two board workspaces. A network connection is needed for packages missing from the Arduino download cache. The compiler can read those packages, but it cannot download more while compiling.
-- **Verify sketch** uses the selected native board toolchain. For ESP32, Flux checks that the IDE produces an actual binary for `esp32:esp32:esp32`. This can take a minute or more. The compiled ESP32 binary is not flashed or executed.
+- **Verify sketch** uses the selected native board toolchain. For ESP32, Simtronix checks that the IDE produces an actual binary for `esp32:esp32:esp32`. This can take a minute or more. The compiled ESP32 binary is not flashed or executed.
 
 ## Simulation boundaries
 

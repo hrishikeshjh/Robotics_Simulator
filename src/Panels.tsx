@@ -54,7 +54,7 @@ export async function api(path: string, body = '', signal?: AbortSignal) {
     signal,
   })
   const text = await res.text()
-  if (!res.ok) throw Error(text.slice(0, 2400) || 'Start Flux with the local compiler to continue.')
+  if (!res.ok) throw Error(text.slice(0, 2400) || 'Start Simtronix with the local compiler to continue.')
   return text
 }
 export function Parts({
@@ -187,7 +187,7 @@ export function Libraries({
   useEffect(() => {
     api('libraries')
       .then((text) => setInstalled(JSON.parse(text)))
-      .catch(() => setError('Library status unavailable. Start the local Flux server.'))
+      .catch(() => setError('Library status unavailable. Start the local Simtronix server.'))
   }, [])
   async function install(names: string[]) {
     installing(names.join(' · '))
@@ -295,7 +295,7 @@ export function Libraries({
               : 'No matching libraries.'}
           </p>
         )}
-        <small>Installs stay in Flux on this computer. Your Arduino IDE library folder is unchanged.</small>
+        <small>Installs stay in Simtronix on this computer. Your Arduino IDE library folder is unchanged.</small>
       </div>
     </div>
   )

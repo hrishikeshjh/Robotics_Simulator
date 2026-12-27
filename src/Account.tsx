@@ -159,7 +159,7 @@ export function Account({
             <X size={18} />
           </button>
           <img src="/bolt.svg" alt="" width="23" height="31" />
-          <h2 id="account-heading">{user ? user.name : 'Sign in to Flux'}</h2>
+          <h2 id="account-heading">{user ? user.name : 'Sign in to Simtronix'}</h2>
           {user && <div className="identity">{user.email}</div>}
           <p>Circuits and sketches stay in this browser. Signing in doesn’t sync them across devices.</p>
           {error && (

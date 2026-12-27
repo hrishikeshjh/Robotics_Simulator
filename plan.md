@@ -1,8 +1,8 @@
-# Robotics Simulator — product and engineering plan
+# Simtronix — robotics simulator product and engineering plan
 
 Build a virtual electronics workbench where a user can place parts on a breadboard, wire a circuit, write Arduino C++ in a side-by-side IDE, and run the result. The same project should eventually drive a robot in a 3D world where motion changes sensor readings and those readings affect the next decision in code.
 
-**Available today.** Flux includes a WebGPU bench with a WebGL 2 fallback, Arduino Uno and ESP32 workspaces, 26 parts, a C++ editor, library management, generated sketches, serial I/O, local autosave and project import/export. Users can snap wires to sockets, move plugs, bend cables and undo edits. See the [current simulation limits](README.md#simulation-boundaries) and [six working experiments](ideas.md#try-these-on-the-bench-today).
+**Available today.** Simtronix includes a WebGPU bench with a WebGL 2 fallback, Arduino Uno and ESP32 workspaces, 26 parts, a C++ editor, library management, generated sketches, serial I/O, local autosave and project import/export. Users can snap wires to sockets, move plugs, bend cables and undo edits. See the [current simulation limits](README.md#simulation-boundaries) and [six working experiments](ideas.md#try-these-on-the-bench-today).
 
 **Next milestone.** A user builds a blinking LED from an empty bench, changes the timing in code, and diagnoses a missing ground by tracing the circuit and probing its voltage. The [five-phase roadmap](#6-feature-roadmap) starts with this task.
 

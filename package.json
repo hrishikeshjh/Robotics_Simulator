@@ -1,7 +1,7 @@
 {
-  "name": "robotics-simulator",
+  "name": "simtronix",
   "version": "1.0.0",
-  "description": "",
+  "description": "Simtronix — a 3D robotics and electronics workbench for Arduino Uno and ESP32.",
   "main": "index.js",
   "scripts": {
     "test": "node --experimental-strip-types --test tests/*.test.ts",

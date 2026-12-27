@@ -10,7 +10,7 @@ const url = 'http://127.0.0.1:' + port + '/'
 let server
 try {
   const res = await fetch(url, { signal: AbortSignal.timeout(900) })
-  if (!(await res.text()).includes('Flux — Robotics Simulator')) throw new Error('Port in use')
+  if (!(await res.text()).includes('Simtronix — Robotics Simulator')) throw new Error('Port in use')
 } catch {
   server = await createServer({ server: { host: '127.0.0.1', port, strictPort: true } })
   await server.listen()
@@ -26,8 +26,9 @@ if (
   // Hybrid Linux laptops may allocate the compositor and WebGPU surfaces on separate GPUs.
   env.VK_DRIVER_FILES = intel
 }
+// Preserve the existing Chrome profile and its autosaved projects.
 const profile = join(env.XDG_DATA_HOME || join(homedir(), '.local/share'), 'flux-simulator', 'browser')
-console.log('Opening Flux at ' + url + ' · Projects are saved in the dedicated Flux browser profile.')
+console.log('Opening Simtronix at ' + url + ' · Projects are saved in the dedicated Simtronix browser profile.')
 const browser = spawn(
   env.CHROME_BIN || 'google-chrome',
   [

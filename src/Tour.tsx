@@ -15,7 +15,7 @@ const steps = [
   {
     target: '.boardBtn',
     icon: CircuitBoard,
-    title: 'Welcome to Flux',
+    title: 'Welcome to Simtronix',
     copy: 'Start on the Arduino Uno or switch to ESP32 here. Each board keeps its own circuit and sketch in this browser.',
   },
   {

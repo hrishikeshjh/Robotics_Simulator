@@ -319,7 +319,7 @@ dialog.tour {
     left: -32px;
   }
 }
-@media (max-width: 394px) {
+@media (max-width: 510px) {
   .brand span {
     display: none;
   }

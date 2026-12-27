@@ -70,6 +70,7 @@ import SimulationWorker from './sim.worker?worker&inline'
 type Project = { name: string; code: string; circuit: Circuit }
 type Status = 'Ready' | 'Compiling' | 'Running' | 'Paused' | 'Error'
 const demo: Project = { name: 'Blink circuit', code: blink, circuit: start }
+// Retain the original storage keys so existing workspaces reopen after the Simtronix rename.
 const storeKey = 'flux.project.v1'
 const boardKey = (t: Target) => (t === 'uno' ? storeKey : storeKey + '.esp32')
 function starter(target: Target): Project {
@@ -648,9 +649,9 @@ function App() {
   return (
     <div className="app" style={{ '--ide': width + '%', '--mono': font + 'px' } as React.CSSProperties}>
       <header>
-        <div className="brand">
+        <div className="brand" title="Simtronix" aria-label="Simtronix" role="img">
           <img src="/bolt.svg" alt="" />
-          <span>Flux</span>
+          <span>Simtronix</span>
         </div>
         <i />
         <div className="anchor">
@@ -703,7 +704,7 @@ function App() {
             try {
               open(readProject(await f.text()))
             } catch {
-              toast('Invalid Flux project. Your circuit was kept.')
+              toast('Invalid Simtronix project. Your circuit was kept.')
             }
           }}
         />

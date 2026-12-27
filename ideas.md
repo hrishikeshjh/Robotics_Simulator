@@ -1,4 +1,4 @@
-# Robotics experiments and next builds
+# Simtronix robotics experiments and next builds
 
 ## Try these on the bench today
 

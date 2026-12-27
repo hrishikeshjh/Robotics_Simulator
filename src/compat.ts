@@ -121,7 +121,7 @@ export async function runModel(
   }
   const api = WebAssembly as unknown as JSPI
   if (!api.Suspending)
-    throw Error('This mode needs WebAssembly JSPI. Open Flux with the WebGPU Chrome launcher.')
+    throw Error('This mode needs WebAssembly JSPI. Open Simtronix with the WebGPU Chrome launcher.')
   const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
   let last = 0
   const wait = async (us: number) => {
