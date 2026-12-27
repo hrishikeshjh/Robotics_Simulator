@@ -1,3 +1,4 @@
+import {socketMap} from './blocks.ts'
 import { endpoint, type Circuit, type Part, type Point } from './circuit.ts'
 
 type Offset = [number, number]
@@ -12,7 +13,8 @@ export function wireOffset(pick: string, length: number, t: number, route?: Offs
 // Greedily minimize top-view overlap. Fixed routes go first and stay untouched.
 export function tidyWires(circuit: Circuit) {
   const occupied = new Set<string>()
-  const point = (id: string) => endpoint(id, circuit.layout, circuit.target)
+  const sockets=socketMap(circuit.blocks)
+  const point = (id: string) => endpoint(id, circuit.layout, circuit.target,sockets)
   function path(p: Part, a: Point, b: Point, bend?: Offset) {
     const dx = b[0] - a[0],
       dz = b[2] - a[2]
