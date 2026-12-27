@@ -1,4 +1,4 @@
-import { defineConfig, type Connect } from 'vite'
+import { defineConfig, loadEnv, type ViteDevServer, type PreviewServer } from 'vite'
 import react from '@vitejs/plugin-react'
 import { execFile } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
@@ -6,6 +6,7 @@ import { mkdir, readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { catalog, dependencies } from './src/hardware.ts'
+import { createAuthRoutes } from './server/auth.ts'
 const root = fileURLToPath(new URL('.', import.meta.url))
 const home = join(root, '.flux'),
   dir = join(home, 'libraries')
@@ -21,7 +22,14 @@ async function installed() {
   return names
 }
 let busy = false
-function compiler(server: { middlewares: Connect.Server }) {
+function compiler(server: ViteDevServer | PreviewServer) {
+  const auth = createAuthRoutes(
+    loadEnv(server.config.mode, root, ['BETTER_AUTH_', 'GOOGLE_CLIENT_', 'GITHUB_CLIENT_']),
+  )
+  server.middlewares.use(auth.middleware)
+  server.httpServer?.once('close', () => {
+    void auth.close().catch(() => {})
+  })
   server.middlewares.use('/api', async (req, res) => {
     const reply = (code: number, body: string) => {
       res.writeHead(code, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' })

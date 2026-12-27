@@ -24,6 +24,7 @@
     "@fontsource/jetbrains-mono": "^6.0.0",
     "@lezer/highlight": "^1.2.5",
     "avr8js": "^0.21.1",
+    "better-auth": "^1.7.32",
     "lucide-react": "^1.96.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
