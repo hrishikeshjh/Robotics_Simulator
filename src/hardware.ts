@@ -350,7 +350,7 @@ export function required(t: Target, devices: Device[], code = '') {
   }
   return dependencies(names)
 }
-export function sketch(t: Target, devices: Device[], indicator = false) {
+export function sketch(t: Target, devices: Device[], indicator = false,inputs:{pin:number;analog:boolean;pullup:boolean}[]=[]) {
   const headers = required(t, devices)
     .filter((n) => n !== 'Adafruit Unified Sensor')
     .map((n) => '#include <' + catalog.find((l) => l.name === n)!.header + '>')
@@ -456,11 +456,16 @@ export function sketch(t: Target, devices: Device[], indicator = false) {
       output('Stepper steps', '256')
     }
   }
-  if (distance && indicator && t === 'esp32' && !devices.some((d) => d.pins.includes(23))) {
+  if (distance && indicator && !inputs.some(i=>i.pin===23) && t === 'esp32' && !devices.some((d) => d.pins.includes(23))) {
     setup.push('pinMode(23, OUTPUT);')
     loop.push('digitalWrite(23, ' + distance + ' < 80 ? HIGH : LOW);')
   }
-  if (!devices.length) {
+  for(const input of inputs){
+    const pin=input.pin
+    setup.push('pinMode('+pin+', '+(input.pullup?'INPUT_PULLUP':'INPUT')+');')
+    output(gpio(pin,t)+(input.analog?' ADC':' level'),input.analog?read(pin):'digitalRead('+pin+')')
+  }
+  if (!devices.length && !inputs.length) {
     const pin = t === 'esp32' ? 23 : 'A2'
     setup.push('pinMode(' + pin + ', OUTPUT);')
     loop.push(
