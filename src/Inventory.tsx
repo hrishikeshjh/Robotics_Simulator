@@ -1,13 +1,14 @@
+import {family} from './blocks'
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowUpRight, Minus, Plus, Trash2 } from 'lucide-react'
+import { CircuitBoard, Cable, Plus, Zap, SlidersHorizontal } from 'lucide-react'
 import names from './parts-inventory.txt?raw'
 import {
-  adjustList,
+
   benchModel,
   fromPath,
   normalizePart,
   referenceKey,
-  type Planned,
+
   type Reference,
 } from './inventory'
 import type { Model } from './hardware'
@@ -23,22 +24,16 @@ const ledColors = new Map([
   ['LED Two Pin (Yellow)', '#efac15'],
 ])
 const pageSize = 30
-export function Inventory({
-  query,
-  planned,
-  change,
-  onlyList,
-  add,
-  choose,
-}: {
-  query: string
-  planned: Planned[]
-  change: (items: Planned[]) => void
-  onlyList: boolean
-  add: (model: Model) => void
-  choose: (kind: Kind, color?: string) => void
-}) {
-  const [docs, setDocs] = useState(false)
+const descriptions:Record<string,string>={
+  source:'Adjustable DC supply',bread:'Connected strips · 5 holes per net',digital:'Interactive digital signal',
+  analog:'Adjustable analog signal',driver:'Dual H-bridge · ideal digital control',motor:'Terminal voltage & direction',
+  relay:'Active-high relay contacts',switch:'Open or close contact',spdt:'Changeover switch',dip:'8 independent switches',
+  keypad:'Interactive row and column matrix',pairs:'Paired contacts',join:'Shared connection',lights:'Three light indicators',
+  load:'Terminal voltage monitor',note:'Editable bench label',io:'Editable pin I/O'
+}
+export function Inventory({query,place,docs,add,choose,saved}:{
+ query:string;place:(item:Reference)=>void;docs:boolean;add:(model:Model)=>void;choose:(kind:Kind,color?:string)=>void;saved?:Reference[]
+}){
   const [paths, setPaths] = useState<Reference[]>()
   const [failed, setFailed] = useState(false)
   const [limit, setLimit] = useState(pageSize)
@@ -48,8 +43,8 @@ export function Inventory({
       .then(({ default: raw }) => setPaths(raw.trim().split('\n').map(fromPath)))
       .catch(() => setFailed(true))
   }, [docs, paths, failed])
-  useEffect(() => setLimit(pageSize), [query, docs, onlyList])
-  const source = onlyList ? planned : docs ? paths : picker
+  useEffect(() => setLimit(pageSize), [query,docs,saved])
+  const source = saved??(docs ? paths : picker)
   const matches = useMemo(() => {
     const term = normalizePart(query)
     if (!term) return source ?? []
@@ -66,109 +61,22 @@ export function Inventory({
     }
     return first.concat(rest)
   }, [query, source])
-  const quantities = new Map(planned.map((p) => [referenceKey(p), p.quantity]))
-  return (
-    <>
-      {!onlyList && (
-        <select
-          className="inventorySource"
-          aria-label="Catalog source"
-          value={docs ? 'docs' : 'picker'}
-          onChange={(e) => setDocs(e.target.value === 'docs')}
-        >
-          <option value="picker">Cirkit · Simulation Parts ({picker.length})</option>
-          <option value="docs">Cirkit · Documentation index</option>
-        </select>
-      )}
-      <div className="inventoryInfo" aria-live="polite">
-        {!source ? (
-          failed ? (
-            'Index unavailable. Reload to try again.'
-          ) : (
-            'Loading index…'
-          )
-        ) : (
-          <>
-            {matches.length.toLocaleString('en-US')}{' '}
-            {onlyList ? 'planned items' : docs ? 'component links' : 'entries'} ·{' '}
-            {onlyList
-              ? 'Saved with this project'
-              : docs
-                ? 'Check exact specs at source'
-                : 'Use + to plan. Bench models are labeled.'}
-          </>
-        )}
-      </div>
-      <div className="choices inventoryRows" key={String(onlyList) + docs + query}>
-        {matches.slice(0, limit).map((item) => {
-          const key = referenceKey(item),
-            quantity = quantities.get(key) ?? 0,
-            model = benchModel(item),
-            accessibleName = item.name + (item.path ? ' ' + key.slice(0, 8) : '')
-          const color = !item.path && ledColors.get(item.name)
-          const label =
-            model || (color ? 'LED' : !item.path && item.name === 'Resistor' ? 'Resistor' : undefined)
-          return (
-            <div className="inventoryItem" key={key}>
-              <div>
-                {item.path ? (
-                  <a
-                    href={'https://docs.cirkitdesigner.com/component/' + item.path}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    {item.name} <ArrowUpRight />
-                  </a>
-                ) : (
-                  item.name
-                )}
-                {label ? (
-                  <button
-                    className="benchLink"
-                    onClick={() =>
-                      model ? add(model) : choose(color ? 'led' : 'resistor', color || undefined)
-                    }
-                  >
-                    Place {label} <ArrowUpRight />
-                  </button>
-                ) : (
-                  <small>{item.path ? 'ID ' + key.slice(0, 8) + ' · ' : ''}Reference only</small>
-                )}
-              </div>
-              {!!quantity && (
-                <>
-                  <button
-                    aria-label={'Remove one ' + accessibleName}
-                    onClick={() => change(adjustList(planned, item, -1))}
-                  >
-                    {quantity === 1 ? <Trash2 /> : <Minus />}
-                  </button>
-                  <span>{quantity}</span>
-                </>
-              )}
-              <button
-                aria-label={'Plan one ' + accessibleName}
-                disabled={quantity === 999 || (!quantity && planned.length >= 1000)}
-                onClick={() => change(adjustList(planned, item, 1))}
-              >
-                <Plus />
-              </button>
-            </div>
-          )
-        })}
-        {source && !matches.length && (
-          <p>
-            {onlyList && !planned.length
-              ? 'Use + in Catalog to plan parts for this project.'
-              : 'No matches. Try a shorter model number.'}
-          </p>
-        )}
-        {matches.length > limit && (
-          <button className="moreParts" onClick={() => setLimit(limit + pageSize)}>
-            Show {Math.min(pageSize, matches.length - limit)} more
-          </button>
-        )}
-      </div>
-    </>
-  )
+  return <>
+    <div className="inventoryInfo" aria-live="polite">{!source ? failed?'Index unavailable. Reload to try again.':'Loading parts…':
+      <>{matches.length.toLocaleString('en-US')} {docs?'names · Define pins after placement':'matches · Select a part to place it'}</>}</div>
+    <div className="choices inventoryRows" key={String(docs)+query}>
+      {matches.slice(0,limit).map(item=>{
+        const key=referenceKey(item),model=benchModel(item)
+        const color=!item.path?ledColors.get(item.name):undefined
+        const resistor=!item.path&&item.name==='Resistor'
+        const kind=family(item)
+        const Icon=model||color||resistor?CircuitBoard:kind==='source'?Zap:kind==='io'?SlidersHorizontal:Cable
+        return <button key={key} onClick={()=>model?add(model):color||resistor?choose(color?'led':'resistor',color):place({name:item.name,path:item.path})}>
+          <Icon/><span>{item.name}<small>{model?'Simulate · '+model:color||resistor?'Breadboard component':item.path?'Custom I/O · '+key.slice(0,8):descriptions[kind]}</small></span><Plus/>
+        </button>
+      })}
+      {source&&!matches.length&&<p>No matches. Try a shorter model number.</p>}
+      {matches.length>limit&&<button className="moreParts" onClick={()=>setLimit(limit+pageSize)}>Show {Math.min(pageSize,matches.length-limit)} more</button>}
+    </div>
+  </>
 }

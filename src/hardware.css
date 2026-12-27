@@ -600,13 +600,6 @@ aside {
   justify-content: center;
   flex: 1;
 }
-.inventorySource {
-  background: white;
-  padding: 7px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  font-size: 13px;
-}
 .inventoryInfo,
 .inventoryRows p {
   font-size: 12px;
@@ -614,61 +607,8 @@ aside {
   line-height: 1.5;
   padding: 1px 4px;
 }
-.inventoryItem {
-  display: flex;
-  padding: 10px 4px;
-  align-items: center;
-  gap: 5px;
-  font-size: 13px;
-  font-weight: 550;
-  line-height: 1.4;
-}
-.inventoryItem + .inventoryItem {
-  border-top: 1px solid #efeff1;
-}
-.inventoryItem > div {
-  flex: 1;
-  overflow-wrap: anywhere;
-  white-space: normal;
-}
-.inventoryItem a {
-  text-decoration: none;
-  color: inherit;
-}
-.inventoryItem a:hover {
-  text-decoration: underline;
-}
-.inventoryItem a svg,
-.catalog .choices .benchLink svg:last-child {
-  vertical-align: middle;
-  color: var(--secondary);
-  height: 13px;
-  width: 13px;
-}
-.catalog .inventoryItem > button {
-  min-width: 30px;
-  width: 30px;
-  min-height: 30px;
-  height: 30px;
-  padding: 0;
-  justify-content: center;
-  background: #f4f4f5;
-}
-.catalog .inventoryItem > button:last-child {
-  background: var(--secondary-soft);
-}
-.catalog .inventoryItem > button:last-child svg {
-  color: var(--secondary);
-}
-.catalog .inventoryItem .benchLink {
-  display: flex;
-  width: fit-content;
-  min-height: 22px;
-  padding: 2px 0;
-  font-size: 12px;
-  gap: 3px;
-  color: var(--secondary-ink);
-}
+.inventoryRows span {overflow-wrap:anywhere; min-width:0}
+.catalog .inventoryRows button > svg:last-child {color:var(--secondary)}
 .catalog .choices .moreParts {
   justify-content: center;
   color: var(--secondary-ink);

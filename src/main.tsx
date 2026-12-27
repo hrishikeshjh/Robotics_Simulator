@@ -52,6 +52,8 @@ import { pulseLab } from './pulseLab'
 import { SignalHistory } from './signals'
 import { d9 } from './d9'
 import { start, holes, boardPins, label, type Circuit, type Part } from './circuit'
+import { createBlock, removeBlock, socketMap, terminalName, type Block } from './blocks'
+import { blockInputs } from './blockSignals'
 import type { Engine, Tool } from './scene'
 import {
   boards,
@@ -64,7 +66,7 @@ import {
   type Model,
   type Motion,
 } from './hardware'
-import { Parts, Libraries, Inspector, api } from './Panels'
+import { Parts, Libraries, Inspector, BlockInspector, api } from './Panels'
 import './hardware.css'
 import { Editor } from './Editor'
 import { Account } from './Account'
@@ -197,7 +199,8 @@ function App() {
     timer = useRef(0)
   const part = circuit.parts.find((p) => p.id === selected)
   const device = devices.find((d) => d.id === selected)
-  const compat = target === 'esp32' || devices.length > 0
+  const block = circuit.blocks?.find((b) => b.id === selected)
+  const compat = target === 'esp32' || devices.length > 0 || !!circuit.blocks?.length
   const inRun = ['Running', 'Compiling', 'Paused'].includes(status)
   function toast(text: string) {
     clearTimeout(timer.current)
@@ -246,6 +249,22 @@ function App() {
             d.humidity === n.humidity &&
             d.pressed === n.pressed &&
             d.axisY === n.axisY)
+        )
+      }) &&
+      (circuit.blocks?.length ?? 0) === (next.blocks?.length ?? 0) &&
+      (circuit.blocks ?? []).every((b, i) => {
+        const n = next.blocks![i]
+        return (
+          b === n ||
+          (b.id === n.id &&
+            b.name === n.name &&
+            b.path === n.path &&
+            b.state === n.state &&
+            b.note === n.note &&
+            b.pins.length === n.pins.length &&
+            b.pins.every((p, j) => p === n.pins[j]) &&
+            b.drive.length === n.drive.length &&
+            b.drive.every((v, j) => v === n.drive[j]))
         )
       })
     // Only the guided passive load changes live. No peripheral model or sketch changes.
@@ -310,7 +329,42 @@ function App() {
     worker.current?.postMessage({ type: 'devices', devices: next })
     setProject({ ...project, circuit: { ...circuit, devices: next } })
   }
+  function place(item: { name: string; path?: string }) {
+    try {
+      const b = createBlock(circuit, item)
+      commit({ ...circuit, blocks: [...(circuit.blocks ?? []), b] })
+      choose('select')
+      setSelected(b.id)
+      requestAnimationFrame(() => scene.current?.fit())
+    } catch (e) {
+      setPopup('')
+      toast((e as Error).message)
+    }
+  }
+  function updateBlock(b: Block, live = false) {
+    const attached = (id: string) => {
+      if (!id.startsWith(b.id + ':')) return true
+      return Number(id.slice(b.id.length + 1)) <= b.pins.length
+    }
+    const next: Circuit = {
+      ...circuit,
+      blocks: (circuit.blocks ?? []).map((o) => (o.id === b.id ? b : o)),
+      parts: circuit.parts.filter((p) => attached(p.a) && attached(p.b)),
+    }
+    if (!live) {
+      commit(next)
+      return
+    }
+    worker.current?.postMessage({ type: 'circuit', circuit: next })
+    setProject((p) => ({ ...p, circuit: next }))
+  }
   function remove(id: string) {
+    if (circuit.blocks?.some((b) => b.id === id)) {
+      commit(removeBlock(circuit, id))
+      setSelected('')
+      requestAnimationFrame(() => scene.current?.fit())
+      return
+    }
     if (devices.some((d) => d.id === id)) {
       commit({ ...circuit, devices: devices.filter((d) => d.id !== id) })
       setSelected('')
@@ -476,7 +530,7 @@ function App() {
         undo(!e.shiftKey)
       }
       if (e.key === 'Delete' || e.key === 'Backspace') {
-        if (part || device) remove(selected)
+        if (part || device || block) remove(selected)
       }
     }
     window.addEventListener('keydown', keys)
@@ -551,7 +605,9 @@ function App() {
         setStatus('Error')
         setSerial('Firmware stopped unexpectedly.')
       }
-      w.postMessage(compat ? { type: 'model', binary: hex, target, devices } : { type: 'start', hex })
+      w.postMessage(
+        compat ? { type: 'model', binary: hex, target, devices, circuit } : { type: 'start', hex },
+      )
       setStatus('Running')
     } catch (e) {
       if (controller.signal.aborted) return
@@ -810,15 +866,15 @@ function App() {
               title="Delete tool"
               active={tool === 'delete'}
               onClick={() =>
-                part || device ? remove(selected) : choose(tool === 'delete' ? 'select' : 'delete')
+                part || device || block ? remove(selected) : choose(tool === 'delete' ? 'select' : 'delete')
               }
             >
               <Trash2 />
             </Button>
             {popup === 'parts' && (
               <Parts
-                planned={project.planned ?? []}
-                change={(planned) => setProject((p) => ({ ...p, planned }))}
+                saved={circuit.blocks}
+                place={place}
                 choose={(kind, color) => {
                   setLedColor(color ?? '#ff2414')
                   choose(kind)
@@ -893,7 +949,16 @@ function App() {
               rpm={rpm.current}
             />
           )}
-          {selected && !device && (
+          {block && (
+            <BlockInspector
+              block={block}
+              target={target}
+              change={updateBlock}
+              remove={() => remove(block.id)}
+              close={() => setSelected('')}
+            />
+          )}
+          {selected && !device && !block && (
             <div className="inspector menu">
               <div className="row">
                 <b>{part ? kinds[part.kind] : selected === 'uno' ? boards[target] : 'Mini breadboard'}</b>
@@ -925,17 +990,21 @@ function App() {
                               value={part[end]}
                               onChange={(e) => edit({ [end]: e.target.value })}
                             >
-                              {Object.entries({ Controller: boardPins(target), Breadboard: holes }).map(
-                                ([group, pins]) => (
-                                  <optgroup key={group} label={group}>
-                                    {Object.keys(pins)
-                                      .filter((pin) => pin === part[end] || !used.has(pin))
-                                      .map((pin) => (
-                                        <option key={pin}>{pin}</option>
-                                      ))}
-                                  </optgroup>
-                                ),
-                              )}
+                              {Object.entries({
+                                Controller: boardPins(target),
+                                Breadboard: holes,
+                                Modules: socketMap(circuit.blocks),
+                              }).map(([group, pins]) => (
+                                <optgroup key={group} label={group}>
+                                  {Object.keys(pins)
+                                    .filter((pin) => pin === part[end] || !used.has(pin))
+                                    .map((pin) => (
+                                      <option key={pin} value={pin}>
+                                        {terminalName(pin, circuit.blocks)}
+                                      </option>
+                                    ))}
+                                </optgroup>
+                              ))}
                             </select>
                           </label>
                         ))}
@@ -1161,6 +1230,7 @@ function App() {
                 target,
                 devices,
                 circuit.parts.some((p) => p.a === 'IO23' || p.b === 'IO23'),
+                blockInputs(circuit),
               )}
             </pre>
             <div className="row">
@@ -1176,6 +1246,7 @@ function App() {
                       target,
                       devices,
                       circuit.parts.some((p) => p.a === 'IO23' || p.b === 'IO23'),
+                      blockInputs(circuit),
                     ),
                   )
                   setPopup('')
@@ -1308,7 +1379,7 @@ function App() {
                     open(
                       popup === 'reset'
                         ? starter(target)
-                        : { ...project, circuit: { ...circuit, parts: [], devices: [] } },
+                        : { ...project, circuit: { ...circuit, parts: [], devices: [], blocks: [] } },
                     )
                   }
                 >

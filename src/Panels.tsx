@@ -1,5 +1,6 @@
 import { Inventory } from './Inventory'
-import { normalizePart, type Planned } from './inventory'
+import { family, type Block } from './blocks'
+import { normalizePart, type Reference } from './inventory'
 import { isLogic, logicLevel, pinout, type Logic } from './logic'
 import { useEffect, useState } from 'react'
 import {
@@ -116,15 +117,15 @@ function GateGuide({ model }: { model: Logic }) {
   )
 }
 export function Parts({
-  planned,
-  change,
+  saved,
+  place,
   add,
   choose,
   close,
 }: {
   add: (m: Model) => void
-  planned: Planned[]
-  change: (items: Planned[]) => void
+  saved?:Reference[]
+  place:(item:Reference)=>void
   choose: (m: Kind, color?: string) => void
   close: () => void
 }) {
@@ -169,17 +170,17 @@ export function Parts({
         </button>
       </div>
       <div className="inventoryTabs">
-        {['Bench', 'Catalog', 'List'].map((tab) => (
+        {['Bench','Catalog','Custom I/O',...(saved?.length?['Saved']:[])].map((tab) => (
           <button
             key={tab}
             aria-pressed={tab === view}
             onClick={() => {
               setView(tab)
-              if (tab === 'List') search('')
+              if (tab === 'Saved') search('')
             }}
           >
             {tab}
-            {tab === 'List' && planned.length > 0 ? ' (' + planned.length + ')' : ''}
+
           </button>
         ))}
       </div>
@@ -188,23 +189,15 @@ export function Parts({
         <input
           autoFocus
           aria-label="Search parts"
-          placeholder={
-            view === 'Bench'
-              ? `Search ${models.length + basic.length} bench parts`
-              : view === 'Catalog'
-                ? 'Search names or part numbers'
-                : 'Search planned parts'
-          }
+          placeholder={view==='Custom I/O'?'Search 14,131 source names or IDs':'Search parts or model numbers'}
           value={query}
           onChange={(e) => search(e.target.value)}
         />
       </label>
-      {view !== 'Bench' ? (
+      {view !== 'Bench'||(group==='All'&&query&&!list.length&&!base.length) ? (
         <Inventory
           query={query}
-          planned={planned}
-          change={change}
-          onlyList={view === 'List'}
+          place={place} docs={view==='Custom I/O'} saved={view==='Saved'?saved:undefined}
           add={add}
           choose={choose}
         />
@@ -679,6 +672,208 @@ export function Inspector({
         <Library />
         View libraries
       </button>
+      <button onClick={remove}>
+        <Trash2 />
+        Remove
+      </button>
+    </div>
+  )
+}
+
+export function BlockInspector({
+  block: b,
+  target,
+  change,
+  remove,
+  close,
+}: {
+  block: Block
+  target: Target
+  change: (b: Block, live: boolean) => void
+  remove: () => void
+  close: () => void
+}) {
+  const [pins, setPins] = useState(b.pins.join(' '))
+  const [note, setNote] = useState(b.note)
+  useEffect(() => setPins(b.pins.join(' ')), [b.pins])
+  useEffect(() => setNote(b.note), [b.note])
+  const kind = family(b)
+  const supply = target === 'uno' ? 5 : 3.3
+  const state = (value: number, live = true) => change({ ...b, state: value }, live)
+  const drive = b.drive[0] ?? 0
+  const analogVolts =
+    b.name.startsWith('Pressure Transducer') ? 0.5 + b.state * 0.04 : (supply * b.state) / 100
+  return (
+    <div className="menu inspector device">
+      <div className="row">
+        <b>{b.name}</b>
+        <button aria-label="Close inspector" onClick={close}>
+          <X />
+        </button>
+      </div>
+      <small>
+        {b.id} · {kind} · {b.pins.length} terminals
+      </small>
+      {kind === 'digital' && (
+        <>
+          <small>
+            {b.state ? 'HIGH' : 'LOW'} · {(b.state ? supply : 0).toFixed(1)} V
+          </small>
+          <button
+            className={'pressControl ' + (b.state ? 'active' : '')}
+            aria-pressed={!!b.state}
+            onClick={() => state(b.state ? 0 : 1)}
+          >
+            <SlidersHorizontal />
+            {b.state ? 'Drive LOW' : 'Drive HIGH'}
+          </button>
+        </>
+      )}
+      {kind === 'analog' && (
+        <>
+          <label className="range">
+            <span>
+              Signal level
+              <strong>
+                {b.state}% · {analogVolts.toFixed(2)} V
+              </strong>
+            </span>
+            <input
+              type="range"
+              aria-label="Signal level"
+              min={0}
+              max={100}
+              step={1}
+              value={b.state}
+              onChange={(e) => state(Number(e.target.value))}
+            />
+          </label>
+        </>
+      )}
+      {(kind === 'switch' || kind === 'spdt') && (
+        <button
+          className={'pressControl ' + (b.state ? 'active' : '')}
+          aria-pressed={!!b.state}
+          onClick={() => state(b.state ? 0 : 1)}
+        >
+          <FlipHorizontal />
+          {kind === 'spdt'
+            ? b.state
+              ? 'COM connected to B'
+              : 'COM connected to A'
+            : b.state
+              ? 'Contact closed'
+              : 'Contact open'}
+        </button>
+      )}
+      {kind === 'dip' && (
+        <div className="swatches">
+          {Array.from({ length: b.pins.length / 2 }, (_, i) => (
+            <button
+              key={i}
+              title={'Switch ' + (i + 1)}
+              aria-label={'Toggle switch ' + (i + 1)}
+              aria-pressed={!!(b.state & (1 << i))}
+              style={{ backgroundColor: b.state & (1 << i) ? '#2563eb' : '#d6d5d4' }}
+              onClick={() => state(b.state ^ (1 << i))}
+            />
+          ))}
+        </div>
+      )}
+      {kind === 'keypad' && (
+        <>
+          <small>
+            {b.state ? 'Key ' + b.state + ' pressed' : 'No key pressed'} · row{' '}
+            {b.state ? Math.floor((b.state - 1) / 4) + 1 : '—'} · column{' '}
+            {b.state ? ((b.state - 1) % 4) + 1 : '—'}
+          </small>
+          <div className="swatches">
+            {Array.from({ length: 16 }, (_, i) => (
+              <button
+                key={i}
+                aria-label={'Press key ' + (i + 1)}
+                aria-pressed={b.state === i + 1}
+                style={{ backgroundColor: b.state === i + 1 ? '#2563eb' : '#d6d5d4' }}
+                onClick={() => state(b.state === i + 1 ? 0 : i + 1)}
+              >
+                {i + 1}
+              </button>
+            ))}
+          </div>
+          <button className="pressControl" onClick={() => state(0)}>
+            <X />
+            Release key
+          </button>
+        </>
+      )}
+      {kind === 'source' && (
+        <label className="range">
+          <span>
+            Supply voltage
+            <strong>{drive.toFixed(1)} V</strong>
+          </span>
+          <input
+            type="range"
+            aria-label="Supply voltage"
+            min={0}
+            max={24}
+            step={0.1}
+            value={drive}
+            onChange={(e) =>
+              change(
+                {
+                  ...b,
+                  drive: b.drive.map((v, i) => (i === 0 ? Number(e.target.value) : v)),
+                },
+                true,
+              )
+            }
+          />
+        </label>
+      )}
+      {kind === 'io' && (
+        <label>
+          Terminal names
+          <input
+            aria-label="Terminal names"
+            value={pins}
+            onChange={(e) => setPins(e.target.value)}
+            onBlur={() => {
+              const next = pins.trim().split(/\s+/).filter(Boolean)
+              if (!next.length || next.length > 96 || next.some((name) => name.length > 20)) {
+                setPins(b.pins.join(' '))
+                return
+              }
+              if (next.join(' ') !== b.pins.join(' ')) change({ ...b, pins: next }, false)
+            }}
+          />
+        </label>
+      )}
+      {(kind === 'note' || kind === 'io') && (
+        <label>
+          {kind === 'note' ? 'Comment' : 'Note'}
+          <input
+            aria-label={kind === 'note' ? 'Comment' : 'Note'}
+            maxLength={160}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            onBlur={() => {
+              if (note !== b.note) change({ ...b, note }, false)
+            }}
+          />
+        </label>
+      )}
+      {kind === 'driver' && (
+        <small>Dual H-bridge outputs follow ENA/IN1/IN2 and ENB/IN3/IN4 relative to GND.</small>
+      )}
+      {kind === 'relay' && <small>Contacts switch when IN is driven HIGH (at least 2 V).</small>}
+      {kind === 'bread' && <small>Five-hole vertical strips share each terminal net.</small>}
+      {kind === 'note' && <small>Labels are placed on the bench and saved with the project.</small>}
+      {b.pins.length <= 20 && (
+        <small>
+          {b.pins.map((name, i) => i + 1 + '. ' + name).join(' · ')}
+        </small>
+      )}
       <button onClick={remove}>
         <Trash2 />
         Remove
