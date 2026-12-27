@@ -1,3 +1,4 @@
+import {socketMap,terminalName} from './blocks'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Activity, ChevronDown, ChevronUp, X, Unplug, Plug, Plus, ArrowLeftRight } from 'lucide-react'
 import { boardPins, holes, type Circuit, type Part } from './circuit'
@@ -88,14 +89,14 @@ export function Probe({
         : 'Ref. ' + ref.value
   const options = useMemo(
     () =>
-      Object.entries({ Controller: boardPins(circuit.target), Breadboard: holes }).map(([name, group]) => (
+      Object.entries({ Controller: boardPins(circuit.target), Breadboard: holes, Modules:socketMap(circuit.blocks) }).map(([name, group]) => (
         <optgroup key={name} label={name}>
           {Object.keys(group).map((id) => (
-            <option key={id}>{id}</option>
+            <option key={id} value={id}>{terminalName(id,circuit.blocks)}</option>
           ))}
         </optgroup>
       )),
-    [circuit.target],
+    [circuit.target,circuit.blocks],
   )
   const branches = circuit.parts.filter((p) => p.kind !== 'wire')
   const branch =
@@ -104,7 +105,7 @@ export function Probe({
   const guided =
     lab &&
     step <= 4 &&
-    !circuit.devices?.length &&
+    !circuit.devices?.length && !circuit.blocks?.length &&
     circuit.parts.every((p, i) => {
       const expected = d9.circuit.parts[i]
       return p.id === expected.id && p.kind === expected.kind && p.a === expected.a && p.b === expected.b
