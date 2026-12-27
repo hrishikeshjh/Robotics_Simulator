@@ -1,3 +1,5 @@
+import {solveBench} from './blockSignals.ts'
+import {socketMap,copper} from './blocks.ts'
 import { boardPins, connectivity, evaluate, holes, type Circuit, type PinModes } from './circuit.ts'
 import { gpio, digitalInput, analogFraction, isAnalog, signalNames } from './hardware.ts'
 
@@ -16,7 +18,7 @@ export function measure(circuit: Circuit, sample: Sample | null) {
       if (d.model === 'Joystick') pins[gpio(d.pins[1], target)] ??= analogFraction(d, target, 1) * supply
     }
   }
-  const solved = evaluate(parts, pins, target, sample?.modes)
+  const solved = solveBench(circuit, pins, sample?.modes)
   // A single commanded servo and a single SG90 make a pin mismatch unambiguous.
   const servos = devices.filter((d) => d.model === 'SG90')
   const commands = Object.keys(sample?.modes ?? {}).filter((id) => sample?.modes[id] === 'Servo')
@@ -34,7 +36,7 @@ export function measure(circuit: Circuit, sample: Sample | null) {
           '. Match the attach pin or move the signal lead.',
       })
   }
-  const terminals = Object.keys({ ...boardPins(target), ...holes })
+  const terminals = Object.keys({ ...boardPins(target), ...holes,...socketMap(circuit.blocks) })
   const modules = new Map<string, string>()
   for (const device of devices)
     device.pins.forEach((n, i) =>
@@ -72,7 +74,7 @@ export function measure(circuit: Circuit, sample: Sample | null) {
 // Drive the isolated passive network with 1 V and sum the test-source current.
 // Remap node IDs to prevent the board's powered rails entering this offline test.
 export function resistance(circuit: Circuit, from: string, to: string) {
-  const net = connectivity(circuit.parts)
+  const net = connectivity(copper(circuit))
   const a = net(from),
     b = net(to)
   if (a === b) return 0
