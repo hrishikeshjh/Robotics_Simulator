@@ -10,7 +10,9 @@ Build a virtual electronics workbench where a user can place parts on a breadboa
 
 **Instrument milestone.** Both boards support the [PWM and servo lab](README.md#oscilloscope-and-logic-analyzer). Compare pulse widths in the two-channel logic analyzer, pause and inspect a capture, or export its visible transitions. The [D9 lab](README.md#trace-and-measure) covers the DC probe and missing-ground diagnosis.
 
-**Next milestone.** Extend the ideal L293D, L298N and TB6612FNG models with realistic power constraints and a two-motor example. Test that opening the supply stops both motors while the microcontroller and trace keep running.
+**Motor power milestone.** The [dual motor lab](README.md#dual-motor-lab) demonstrates two independently controlled PWM channels, direction reversal and a live motor supply cutoff on both boards. L293D, L298N and TB6612FNG offer optional checks for supply voltage and common ground. [Regression tests](tests/motorLab.test.ts) cover relay switching, power faults, saved state and continued controller pulses during cutoff.
+
+**Next milestone.** Couple average motor voltage to a simple wheel speed and inertia model. Bind the two motors to a rover and verify forward motion, turning and coasting after power loss. Then derive line and distance readings from the scene and expose wheel encoder pulses.
 
 **First public release** — Support the Arduino Uno R3 and a clearly labeled ESP32-DevKitC V4 preview. Both must run interactive breadboard projects. Track the Uno milestone separately so ESP32 runtime work can start early without delaying the first usable build.
 

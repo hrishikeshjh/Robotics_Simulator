@@ -108,6 +108,22 @@ For a traffic light, wire R, Y and G directly to D8, D9 and D10 and connect GND 
 
 The index contains public identifiers only. It cannot establish the contents of private libraries, validate dimensions or imply simulation compatibility. To refresh it, download the public sitemap and run `node scripts/index-parts.mjs /path/to/sitemap.xml`. Compare the picker separately against `src/parts-inventory.txt` and review the mapping tests. Source labels, counts and URL coverage are snapshots.
 
+## Dual motor lab
+
+Export any work you want to keep, then choose **Project menu → Dual motor lab → Open motor lab** on Uno or ESP32. Run the supplied sketch. The rocker switch inspector shows the 6 V pack and both signed average motor voltages. Motor A receives 4 V. Motor B alternates between 2 V and −2 V every two seconds. Click **Contact closed** to cut power. Both motors show **No drive** while serial commands and PWM continue. Click **Contact open** to reconnect. Reopen the switch through **Add parts → On bench**.
+
+To inspect the commands, probe D5 and D6 on Uno or IO25 and IO26 on ESP32. Try changing the two analogWrite values in the sketch. The simulated motor voltage scales with duty cycle. A steady digital enable still uses a HIGH threshold.
+
+In a driver inspector, switch **Implicit logic power** to **Wired power required** to check the logic rail, motor supply and shared ground. The lab enables these checks. Other projects keep implicit logic power by default. With checks on, wire both supplies to board rails or catalog power sources and join driver GND and any source negatives to controller GND. Use **Locate** to find a missing or out-of-range supply.
+
+| Driver | Logic supply | Motor supply used by the wired model |
+| --- | --- | --- |
+| [TB6612FNG](https://toshiba.semicon-storage.com/info/docget.jsp?did=10660&prodName=TB6612FNG) | 2.7–5.5 V | 2.5–13.5 V. Drive STBY HIGH to enable the bridge. |
+| [L293D](https://www.ti.com/lit/ds/symlink/l293d.pdf) | 4.5–7 V | At least the logic voltage, up to 36 V. |
+| [L298N](https://www.st.com/resource/en/datasheet/l298.pdf) | 4.5–7 V | At least 2.5 V above the highest control HIGH, with a 4.8 V minimum and 46 V maximum. |
+
+These checks approximate IC operating ranges. Catalog sources are limited to 24 V. The lab uses ideal voltage sources and average drive voltages. It does not predict motor speed, current, battery life or whether a board can safely power a load.
+
 ## Simulation boundaries
 
 | Part | Model |
@@ -130,7 +146,7 @@ The index contains public identifiers only. It cannot establish the contents of 
 | DC gearmotor | A virtual PWM/direction driver with shaft load, inertia and a nominal no-load speed of 240 rpm. |
 | 28BYJ-48 | A virtual ULN2003 driver, 2,048 commanded steps per revolution in the example. No torque or missed-step simulation. |
 
-Dedicated module leads connect directly to the controller with implicit power and ground. Catalog terminals also support jumpers between modules and breadboard strips. Analog and digital signal controls, relay logic and driver logic use virtual power. Ideal H-bridge outputs require a motor supply and ground. The digital model omits current limiting, diode losses, transients, PWM switching and motor torque. All sources use a common voltage reference. The added breadboards model five-hole terminal strips without side rails. Check physical pin ordering, power, voltage conversion and protection against manufacturer documentation before building hardware.
+Dedicated module leads connect directly to the controller with implicit power and ground. Catalog terminals also support jumpers between modules and breadboard strips. Analog and digital signal controls and relay logic use virtual power. Ideal H-bridge outputs require a motor supply and ground. Driver logic power can be implicit or wired. The digital model omits current limiting, diode losses, transients, PWM switching and motor torque. All sources use a common voltage reference. The added breadboards model five-hole terminal strips without side rails. Check physical pin ordering, power, voltage conversion and protection against manufacturer documentation before building hardware.
 
 The Uno without modules runs compiled ATmega328P firmware via AVR8js. The bundled Blink firmware works without a compiler. The DC model samples GPIO output states every 20 simulated milliseconds and may miss rapid PWM edges. The probe distinguishes floating contacts, conflicting drivers and unsupported measurements from zero. Logic labels use approximate 25% and 75% supply thresholds. Pull-ups are modeled as 30 kΩ. This is a sampled DC view. The meter uses average PWM voltage in API mode. Use Scope or Logic for pulse timing.
 

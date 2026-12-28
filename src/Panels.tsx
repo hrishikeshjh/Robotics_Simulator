@@ -687,6 +687,56 @@ export function Inspector({
   )
 }
 
+function loadReading(b: Block, { meter, circuit }: WiringProps) {
+  const a = meter.read(terminal(b, 0)),
+    z = meter.read(terminal(b, 1))
+  if (a === 'Conflict' || z === 'Conflict') return 'Conflict'
+  if (typeof a !== 'number' || typeof z !== 'number') {
+    const wired = [0, 1].every((i) =>
+      circuit.parts.some((p) => p.a === terminal(b, i) || p.b === terminal(b, i)),
+    )
+    return wired ? 'No drive' : 'Connect both terminals'
+  }
+  const v = a - z,
+    volts = v.toFixed(2) + ' V'
+  if (family(b) !== 'motor') return volts
+  return volts + ' · ' + (Math.abs(v) < 0.01 ? 'Stopped' : v > 0 ? 'Forward' : 'Reverse')
+}
+
+function MotorReadings({ block, wiring }: { block: Block; wiring: WiringProps }) {
+  const { circuit, meter } = wiring
+  const blocks = circuit.blocks ?? []
+  const net = (b: Block, i: number) => meter.net(terminal(b, i))
+  const drivers =
+    family(block) === 'driver'
+      ? [block]
+      : blocks.filter((b) => family(b) === 'driver' && [0, 1].some((i) => net(block, i) === net(b, 0)))
+  return drivers.map((driver) => {
+    const vm = meter.read(terminal(driver, 0))
+    return (
+      <div className="motorReadings" key={driver.id}>
+        <b>
+          {driver.id} · Motor supply <span>{typeof vm === 'number' ? vm.toFixed(2) + ' V' : vm}</span>
+        </b>
+        {[5, 10].map((out) => {
+          const motor = blocks.find(
+            (b) =>
+              family(b) === 'motor' &&
+              [0, 1].some((i) => net(b, i) === net(driver, out) && net(b, 1 - i) === net(driver, out + 1)),
+          )
+          if (!motor) return null
+          return (
+            <div key={out}>
+              {motor.id} · Motor {out === 5 ? 'A' : 'B'}
+              <span>{loadReading(motor, wiring)}</span>
+            </div>
+          )
+        })}
+      </div>
+    )
+  })
+}
+
 export function BlockInspector({
   block: b,
   wiring,
@@ -714,9 +764,6 @@ export function BlockInspector({
   const state = (value: number, live = true) => change({ ...b, state: value }, live)
   const drive = b.drive[0] ?? 0
   const read = (i: number) => wiring.meter.read(terminal(b, i))
-  const a = read(0),
-    z = read(1)
-  const delta = typeof a === 'number' && typeof z === 'number' ? a - z : null
   const analogVolts = b.name.startsWith('Pressure Transducer')
     ? 0.5 + b.state * 0.04
     : (supply * b.state) / 100
@@ -754,21 +801,7 @@ export function BlockInspector({
           Check source pinout ↗
         </a>
       )}
-      {(kind === 'motor' || kind === 'load') && (
-        <strong className="reading">
-          {delta === null
-            ? 'Connect both terminals'
-            : delta.toFixed(2) +
-              ' V' +
-              (kind === 'motor'
-                ? Math.abs(delta) < 0.01
-                  ? ' · Stopped'
-                  : delta > 0
-                    ? ' · Forward'
-                    : ' · Reverse'
-                : '')}
-        </strong>
-      )}
+      {(kind === 'motor' || kind === 'load') && <strong className="reading">{loadReading(b, wiring)}</strong>}
       {kind === 'lights' && (
         <div className="lightStrip">
           {['Red', 'Yellow', 'Green'].map((name, i) => {
@@ -836,6 +869,16 @@ export function BlockInspector({
               : 'Contact open'}
         </button>
       )}
+      {kind === 'driver' && (
+        <button
+          className={'pressControl ' + (b.state ? 'active' : '')}
+          aria-pressed={!!b.state}
+          onClick={() => state(b.state ? 0 : 1)}
+        >
+          <Cable /> {b.state ? 'Wired power required' : 'Implicit logic power'}
+        </button>
+      )}
+      {(kind === 'switch' || kind === 'driver') && <MotorReadings block={b} wiring={wiring} />}
       {kind === 'dip' && (
         <div className="matrixKeys">
           {Array.from({ length: b.pins.length / 2 }, (_, i) => (
@@ -948,8 +991,10 @@ export function BlockInspector({
       )}
       {kind === 'driver' && (
         <small>
-          Connect motor power and GND. Drive enable and direction pins HIGH or LOW. Logic power is implicit.
-          The TB6612 also requires STBY HIGH.
+          {b.state
+            ? 'Wire both supplies and join all grounds to the controller.'
+            : 'Connect motor power and GND. Select wired power to check logic voltage and common ground.'}{' '}
+          PWM on enable sets average output voltage.{b.pins[13] === 'STBY' && ' Drive STBY HIGH to run.'}
         </small>
       )}
       {kind === 'relay' && <small>Contacts switch when IN is driven HIGH (at least 2 V).</small>}
