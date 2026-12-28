@@ -221,7 +221,8 @@ function App() {
   const [probePin, setProbePin] = useState('')
   const [sample, setSample] = useState<Sample | null>(null)
   const [dismissed, dismiss] = useState<string[]>([])
-  const meter = useMemo(() => measure(circuit, sample), [circuit, sample])
+  const packState = circuit.course?.pack ? rover : undefined
+  const meter = useMemo(() => measure(circuit, sample, packState), [circuit, sample, packState])
   const issue = sample && meter.faults.find((fault) => !dismissed.includes(fault.message))
   const warning = issue?.message ?? ''
   const [notice, setNotice] = useState(''),

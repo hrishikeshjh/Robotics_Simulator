@@ -1,3 +1,4 @@
+import { packVoltage, type PackState } from './pack.ts'
 import { allowed, type SketchPin } from './hardware.ts'
 import { boardPins, connectivity, evaluate, type Circuit, type Fault, type PinModes } from './circuit.ts'
 import { copper, sources, family, terminal, type Block } from './blocks.ts'
@@ -59,9 +60,18 @@ function powerFault(
   }
 }
 
-export function solveBench(c: Circuit, levels: Record<string, number>, modes: PinModes = {}) {
+export function solveBench(
+  c: Circuit,
+  levels: Record<string, number>,
+  modes: PinModes = {},
+  pack?: PackState,
+) {
   if (!c.blocks?.length) return evaluate(c.parts, levels, c.target, modes)
   const pins = { ...levels, ...sources(c) }
+  if (c.course?.pack) {
+    const volts = packVoltage(c, pack)
+    if (volts !== undefined) pins['U1:1'] = volts
+  }
   let parts = copper(c)
   let supply = evaluate(parts, pins, c.target, modes)
   // Resolve the contacts before sampling VM, GND or enable. The driver and

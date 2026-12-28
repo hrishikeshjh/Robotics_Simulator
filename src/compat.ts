@@ -1,3 +1,4 @@
+import { packChannels } from './pack.ts'
 import {Matrix,matrixName} from './matrix.ts'
 import {advanceStepper,stepperDriver} from './stepper.ts'
 import {Bus} from './bus.ts'
@@ -71,7 +72,7 @@ export class Hardware {
   }
   private network(){
     if(!this.circuit?.blocks?.length)return
-    return this.solved??=solveBench(this.circuit,this.pins,this.modes)
+    return this.solved??=solveBench(this.circuit,this.pins,this.modes,this.rover)
   }
   constructor(t: Target, devices: Device[], circuit?:Circuit) {
     this.circuit=circuit
@@ -253,7 +254,7 @@ export class Hardware {
         if(!id||['Output','PWM','Servo'].includes(this.modes[id]))return
         this.pins[id]=level*(this.target==='esp32'?3.3:5)
         this.capture.record(id,this.us+time,level)
-      })
+      }, c.course.pack ? packChannels(c,network.net) : undefined)
       this.sceneSensors()
       this.solved=undefined
     }

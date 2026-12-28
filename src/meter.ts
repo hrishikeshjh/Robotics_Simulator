@@ -1,3 +1,4 @@
+import type { PackState } from './pack.ts'
 import {solveBench} from './blockSignals.ts'
 import {socketMap,copper} from './blocks.ts'
 import { boardPins, connectivity, evaluate, holes, type Circuit, type PinModes } from './circuit.ts'
@@ -6,7 +7,7 @@ import { gpio, digitalInput, analogFraction, isAnalog, signalNames } from './har
 export type Sample = { pins: Record<string, number>; modes: PinModes }
 export type Reading = number | 'Conflict' | 'Floating' | 'Unsupported' | 'Stopped'
 
-export function measure(circuit: Circuit, sample: Sample | null) {
+export function measure(circuit: Circuit, sample: Sample | null, pack?: PackState) {
   const { parts, target = 'uno', devices = [] } = circuit
   const pins = { ...sample?.pins }
   const supply = target === 'uno' ? 5 : 3.3
@@ -18,7 +19,7 @@ export function measure(circuit: Circuit, sample: Sample | null) {
       if (d.model === 'Joystick') pins[gpio(d.pins[1], target)] ??= analogFraction(d, target, 1) * supply
     }
   }
-  const solved = solveBench(circuit, pins, sample?.modes)
+  const solved = solveBench(circuit, pins, sample?.modes, pack)
   // A single commanded servo and a single SG90 make a pin mismatch unambiguous.
   const servos = devices.filter((d) => d.model === 'SG90')
   const commands = Object.keys(sample?.modes ?? {}).filter((id) => sample?.modes[id] === 'Servo')

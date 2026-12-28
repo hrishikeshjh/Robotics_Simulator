@@ -1,3 +1,4 @@
+import { discharge, validPack, type Pack } from './pack.ts'
 import type { Circuit } from './circuit.ts'
 import { createDevice, gpio, type Target } from './hardware.ts'
 import { motorLab } from './motorLab.ts'
@@ -6,6 +7,7 @@ import type { Project } from './project.ts'
 
 export type XY = [number, number]
 export type Course = {
+  pack?: Pack
   start?: [number, number, number]
   rampX?: number
   rampHeight?: number
@@ -57,6 +59,7 @@ export function validCourse(o: Course) {
     a.every((p) => Array.isArray(p) && p.length === 2 && within(p[0], -110, 110) && within(p[1], -75, 75))
   return (
     !!o &&
+    (o.pack === undefined || validPack(o.pack)) &&
     (o.start === undefined ||
       (Array.isArray(o.start) &&
         o.start.length === 3 &&
@@ -142,7 +145,7 @@ export function pose(c?: Course) {
     blocked: false,
     lost: false,
     departures: 0,
-    charge: 100,
+    charge: c?.pack?.initial ?? 100,
     amps: 0,
   }
 }
@@ -175,6 +178,7 @@ export function advanceRover(
   volts: number[],
   us: number,
   edge?: (i: number, level: 0 | 1, elapsed: number) => void,
+  packFeeds: boolean[] = [true, true],
 ) {
   const boxes = walls(c)
   for (let elapsed = 0; elapsed < us;) {
@@ -188,10 +192,11 @@ export function advanceRover(
     const gravityRPM = (-981 * Math.sin(incline) * 60) / (Math.PI * 2 * c.radius)
     s.amps = 0
     for (let i = 0; i < 2; i++) {
-      const drive = s.charge > 0 ? clamp(volts[i] / 6, -1, 1) : 0
+      const drive = !packFeeds[i] || s.charge > 0 ? clamp(volts[i] / 6, -1, 1) : 0
       const load = i === 0 ? c.drag / 100 : 0
       const rpm = drive * 180 * (1 - load)
-      s.amps += Math.abs(drive) * (0.14 + 0.7 * load + 0.45 * Math.min(1, Math.abs(rpm - speed[i]) / 180))
+      if (packFeeds[i])
+        s.amps += Math.abs(drive) * (0.14 + 0.7 * load + 0.45 * Math.min(1, Math.abs(rpm - speed[i]) / 180))
       const tau = drive ? 0.105 : 0.23
       speed[i] += (rpm + gravityRPM * tau - speed[i]) * (1 - Math.exp(-dt / tau))
       const old = Math.floor(s.turns[i] * 40)
@@ -200,7 +205,7 @@ export function advanceRover(
       if (phase !== old) edge?.(i, Math.abs(phase % 2) as 0 | 1, elapsed)
       s.ticks[i] = Math.trunc(s.turns[i] * 20)
     }
-    s.charge = Math.max(0, s.charge - (s.amps * dt) / 72)
+    s.charge = discharge(s.charge, s.amps, dt, c.pack?.capacity ?? 2000)
     s.left = speed[0]
     s.right = speed[1]
     const factor = (dt * Math.PI * 2 * c.radius * c.grip) / 6000
