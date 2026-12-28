@@ -1,3 +1,5 @@
+import {boardPins} from './circuit.ts'
+import {advanceRover, pose, sampleWorld, wheelVoltage, type Pose} from './rover.ts'
 import {solveBench} from './blockSignals.ts'
 import type {Circuit} from './circuit.ts'
 import { isLogic, logicLevel, pinout } from './logic.ts'
@@ -30,11 +32,35 @@ export class Hardware {
   pulses: Motion = {}
   targets: Motion = {}
   velocities: Motion = {}
+  rover?: Pose
+  private sceneSensors(){
+    const c=this.circuit, s=this.rover
+    if (!c?.course || !s) return
+    sampleWorld(s,c.course)
+    if(c.course.manual)return
+    for (const d of this.devices){
+      if (d.id==='sonar'&&d.model==='HC-SR04')d.value=s.range
+      if (d.model==='IR line sensor' && ['line-left','line-right'].includes(d.id)){
+        d.value=s.ir[d.id==='line-left'?0:1]*100
+        const id=gpio(d.pins[0],this.target)
+        if(!['Output','PWM','Servo'].includes(this.modes[id]))this.pins[id]=d.value?(this.target==='uno'?5:3.3):0
+      }
+    }
+  }
   private circuit?:Circuit
   private solved?:ReturnType<typeof solveBench>
   setCircuit(c:Circuit){
     this.circuit=c
     this.solved=undefined
+    if(c.course){
+      this.rover??=pose()
+      this.devices=structuredClone(c.devices??[])
+      for(const d of this.devices)if(d.id.startsWith('line-')&&d.model==='IR line sensor'){
+        const id=gpio(d.pins[0],this.target)
+        if(!['Output','PWM','Servo'].includes(this.modes[id]))delete this.pins[id]
+      }
+      this.sceneSensors()
+    }
   }
   private network(){
     if(!this.circuit?.blocks?.length)return
@@ -44,6 +70,7 @@ export class Hardware {
     this.circuit=circuit
     this.target = t
     this.devices = devices
+    if(circuit?.course)this.setCircuit(circuit)
   }
   private updateLogic() {
     for (const { model, pins } of this.devices) {
@@ -146,7 +173,10 @@ export class Hardware {
       if (!d || !arg || d.model !== 'HC-SR04' || !(pin in this.pulses) || this.us - this.pulses[pin] > 30000)
         return 0
       delete this.pulses[pin]
-      return Math.round(58 * d.value)
+      const width = Math.round(58 * d.value)
+      this.capture.record(gpio(pin,this.target),this.us,1)
+      this.capture.record(gpio(pin,this.target),this.us+width,0)
+      return width
     }
     if (kind === 1) {
       const esp = this.target === 'esp32'
@@ -179,6 +209,21 @@ export class Hardware {
         const voltage=network.read(id)
         this.capture.record(id,this.us,typeof voltage==='number'?voltage>=(this.target==='uno'?2.5:1.65)?1:0:null)
       }
+    }
+    const c=this.circuit
+    if(c?.course&&this.rover&&network){
+      const enc=['U6','U7'].map(id=>{
+        if(!c.blocks?.some(b=>b.id===id&&b.name==='Rotary Encoder Knob with Push Button'))return
+        return Object.keys(boardPins(this.target)).find(pin=>/^(IO|D|A)\d+$/.test(pin)&&network.net(pin)===network.net(id+':1'))
+      })
+      advanceRover(this.rover,c.course,wheelVoltage(c,network.read),dt,(i,level,time)=>{
+        const id=enc[i]
+        if(!id||['Output','PWM','Servo'].includes(this.modes[id]))return
+        this.pins[id]=level*(this.target==='esp32'?3.3:5)
+        this.capture.record(id,this.us+time,level)
+      })
+      this.sceneSensors()
+      this.solved=undefined
     }
     this.generator.advance(this.us, this.us + dt)
     this.us += dt
@@ -237,6 +282,7 @@ export async function runModel(
           serial: hw.serial,
           motion: hw.motion,
           rpm: hw.velocities,
+          rover: hw.rover,
         })
         hw.serial = ''
         await sleep(elapsed)

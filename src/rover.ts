@@ -1,0 +1,266 @@
+import type { Circuit } from './circuit.ts'
+import { createDevice, gpio, type Target } from './hardware.ts'
+import { motorLab } from './motorLab.ts'
+import { createBlock } from './blocks.ts'
+import type { Project } from './project.ts'
+
+export type XY = [number, number]
+export type Course = {
+  wall: number
+  drag: number
+  radius: number
+  offset: number
+  grip: number
+  line: XY[]
+  obstacles: XY[]
+  manual: boolean
+}
+export const course = (): Course => ({
+  wall: 58,
+  drag: 0,
+  radius: 3.2,
+  offset: 8,
+  grip: 100,
+  manual: false,
+  line: [
+    [-103, 0],
+    [-48, 0],
+    [-14, -10],
+    [14, -10],
+    [48, 0],
+    [82, 0],
+    [105, 0],
+  ],
+  obstacles: [],
+})
+export function validCourse(o: Course) {
+  const within = (v: number, min: number, max: number) => Number.isFinite(v) && v >= min && v <= max
+  const points = (a: XY[], n: number) =>
+    Array.isArray(a) &&
+    a.length <= n &&
+    a.every((p) => Array.isArray(p) && p.length === 2 && within(p[0], -110, 110) && within(p[1], -75, 75))
+  return (
+    !!o &&
+    within(o.wall, -40, 115) &&
+    within(o.drag, 0, 90) &&
+    within(o.radius, 2, 5) &&
+    within(o.grip, 10, 100) &&
+    within(o.offset, 4, 12) &&
+    typeof o.manual === 'boolean' &&
+    points(o.line, 200) &&
+    points(o.obstacles, 24)
+  )
+}
+export type Box = { x: number; z: number; w: number; d: number }
+export function walls(c: Course): Box[] {
+  return [
+    { x: -111, z: 0, w: 2, d: 154 },
+    { x: 111, z: 0, w: 2, d: 154 },
+    { x: 0, z: -76, w: 220, d: 2 },
+    { x: 0, z: 76, w: 220, d: 2 },
+    ...(c.wall < 110 ? [{ x: c.wall, z: 0, w: 4, d: 58 }] : []),
+    ...c.obstacles.map(([x, z]) => ({ x, z, w: 16, d: 16 })),
+  ]
+}
+const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
+function hits(x: number, z: number, b: Box) {
+  return Math.hypot(Math.max(0, Math.abs(x - b.x) - b.w / 2), Math.max(0, Math.abs(z - b.z) - b.d / 2)) < 10
+}
+export function onLine(line: XY[], x: number, z: number) {
+  for (let i = 1; i < line.length; i++) {
+    const [a, b] = line[i - 1],
+      dx = line[i][0] - a,
+      dz = line[i][1] - b
+    const t = clamp(((x - a) * dx + (z - b) * dz) / (dx * dx + dz * dz || 1), 0, 1)
+    if ((x - a - t * dx) ** 2 + (z - b - t * dz) ** 2 <= 2.4 ** 2) return true
+  }
+  return false
+}
+function ray(x: number, z: number, dx: number, dz: number, b: Box) {
+  const nearX = (b.x - x - b.w / 2) / (dx || 1e-12),
+    farX = (b.x - x + b.w / 2) / (dx || 1e-12)
+  const nearZ = (b.z - z - b.d / 2) / (dz || 1e-12),
+    farZ = (b.z - z + b.d / 2) / (dz || 1e-12)
+  const entry = Math.max(0, Math.min(nearX, farX), Math.min(nearZ, farZ))
+  return entry <= Math.min(Math.max(nearX, farX), Math.max(nearZ, farZ)) ? entry : Infinity
+}
+export function pose() {
+  return {
+    x: -80,
+    z: 0,
+    yaw: 0,
+    left: 0,
+    right: 0,
+    turns: [0, 0],
+    ticks: [0, 0],
+    range: 0,
+    ir: [0, 0],
+    travel: 0,
+    hits: 0,
+    blocked: false,
+    lost: false,
+    departures: 0,
+    charge: 100,
+    amps: 0,
+  }
+}
+export type Pose = ReturnType<typeof pose>
+export function sampleWorld(s: Pose, c: Course, boxes = walls(c)) {
+  const dx = Math.cos(s.yaw),
+    dz = Math.sin(s.yaw)
+  s.range = clamp(Math.min(...boxes.map((b) => ray(s.x + dx * 9, s.z + dz * 9, dx, dz, b))), 2, 400)
+  s.ir = [-1.8, 1.8].map((k) =>
+    Number(onLine(c.line, s.x + dx * c.offset - dz * k, s.z + dz * c.offset + dx * k)),
+  )
+  const lost = !s.ir[0] && !s.ir[1]
+  if (lost && !s.lost) s.departures++
+  s.lost = lost
+  return s
+}
+// Centimetres, seconds and radians. Integrate differential drive in short
+// substeps so an Arduino delay cannot teleport the chassis through a wall.
+export function advanceRover(
+  s: Pose,
+  c: Course,
+  volts: number[],
+  us: number,
+  edge?: (i: number, level: 0 | 1, elapsed: number) => void,
+) {
+  const boxes = walls(c)
+  for (let elapsed = 0; elapsed < us;) {
+    const step = Math.min(2000, us - elapsed),
+      dt = step / 1e6
+    elapsed += step
+    const speed = [s.left, s.right]
+    s.amps = 0
+    for (let i = 0; i < 2; i++) {
+      const drive = s.charge > 0 ? clamp(volts[i] / 6, -1, 1) : 0
+      const load = i === 0 ? c.drag / 100 : 0
+      const rpm = drive * 180 * (1 - load)
+      s.amps += Math.abs(drive) * (0.14 + 0.7 * load + 0.45 * Math.min(1, Math.abs(rpm - speed[i]) / 180))
+      speed[i] += (rpm - speed[i]) * (1 - Math.exp(-dt / (drive ? 0.105 : 0.23)))
+      const old = Math.floor(s.turns[i] * 40)
+      s.turns[i] += (speed[i] * dt) / 60
+      const phase = Math.floor(s.turns[i] * 40)
+      if (phase !== old) edge?.(i, Math.abs(phase % 2) as 0 | 1, elapsed)
+      s.ticks[i] = Math.trunc(s.turns[i] * 20)
+    }
+    s.charge = Math.max(0, s.charge - (s.amps * dt) / 72)
+    s.left = speed[0]
+    s.right = speed[1]
+    const factor = (dt * Math.PI * 2 * c.radius * c.grip) / 6000
+    const move = ((s.left + s.right) * factor) / 2
+    const turn = ((s.left - s.right) * factor) / 15
+    const x = s.x + move * Math.cos(s.yaw + turn / 2),
+      z = s.z + move * Math.sin(s.yaw + turn / 2)
+    s.yaw += turn
+    const blocked = boxes.some((b) => hits(x, z, b))
+    if (blocked && !s.blocked) s.hits++
+    s.blocked = blocked
+    if (!blocked) {
+      s.x = x
+      s.z = z
+      s.travel += Math.abs(move)
+    }
+  }
+  sampleWorld(s, c, boxes)
+}
+export function wheelVoltage(c: Circuit, read: (pin: string) => unknown) {
+  return ['U4', 'U5'].map((id) => {
+    const motor = c.blocks?.find((b) => b.id === id && b.name === 'DC Gear Motor (3-6V)')
+    const a = read(id + ':1'),
+      b = read(id + ':2')
+    return motor && typeof a === 'number' && typeof b === 'number' ? a - b : 0
+  })
+}
+export function roverLab(target: Target): Project {
+  const p = motorLab(target),
+    c = p.circuit,
+    esp = target === 'esp32'
+  p.name = 'Rover course'
+  c.course = course()
+  const [trig, echo, left, right, encL, encR] = esp ? [16, 17, 32, 33, 34, 35] : [11, 12, 14, 15, 2, 3]
+  c.devices = [
+    ['sonar', [trig, echo]],
+    ['line-left', [left]],
+    ['line-right', [right]],
+  ].map(([id, pins], i) => ({
+    ...createDevice(i === 0 ? 'HC-SR04' : 'IR line sensor', target, new Set(), i),
+    id: String(id),
+    pins: pins as number[],
+    x: -47 + i * 49,
+    z: -70,
+  }))
+  for (const [i, n] of [encL, encR].entries()) {
+    const encoder = createBlock(c, { name: 'Rotary Encoder Knob with Push Button' })
+    encoder.x = -100
+    encoder.z = -32 + i * 37
+    encoder.note = i ? 'Right encoder' : 'Left encoder'
+    c.blocks!.push(encoder)
+    c.parts.push({
+      id: 'enc' + i,
+      kind: 'wire',
+      a: encoder.id + ':1',
+      b: gpio(n, target),
+      color: '#9756d4',
+      ohms: 0,
+    })
+  }
+  p.code =
+    p.code.slice(0, p.code.indexOf('void setup')) +
+    `const int trig = ${trig}, echo = ${echo};
+const int irL = ${left}, irR = ${right};
+const int encL = ${encL}, encR = ${encR};
+const int stopCm = 24;
+const int gain = 68;
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(standbyPin, OUTPUT);
+  pinMode(pwmA, OUTPUT);
+  pinMode(pwmB, OUTPUT);
+  pinMode(a1, OUTPUT);
+  pinMode(a2, OUTPUT);
+  pinMode(b1, OUTPUT);
+  pinMode(b2, OUTPUT);
+  pinMode(trig, OUTPUT);
+  pinMode(echo, INPUT);
+  pinMode(irL, INPUT);
+  pinMode(irR, INPUT);
+  pinMode(encL, INPUT);
+  pinMode(encR, INPUT);
+  digitalWrite(standbyPin, HIGH);
+}
+
+void wheels(int left, int right) {
+  digitalWrite(a1, left >= 0);
+  digitalWrite(a2, left < 0);
+  digitalWrite(b1, right >= 0);
+  digitalWrite(b2, right < 0);
+  analogWrite(pwmA, left < 0 ? -left : left);
+  analogWrite(pwmB, right < 0 ? -right : right);
+}
+
+void loop() {
+  digitalWrite(trig, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(trig, LOW);
+  int cm = pulseIn(echo, HIGH, 30000) / 58;
+  int error = digitalRead(irR) - digitalRead(irL);
+  Serial.print("cm:");
+  Serial.print(cm);
+  Serial.print(" error:");
+  Serial.println(error);
+  if (cm < stopCm) {
+    wheels(0, 0);
+    delay(240);
+    wheels(110, -110);
+    delay(430);
+  } else {
+    wheels(158 + gain * error, 158 - gain * error);
+  }
+  delay(30);
+}
+`
+  return p
+}

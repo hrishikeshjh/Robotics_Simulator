@@ -12,7 +12,7 @@ export type Part = {
 }
 export type Board = 'uno' | 'bread'
 export type Layout = Record<Board, [number, number]>
-export type Circuit = {blocks?: Block[]; layout: Layout; parts: Part[]; target?: Target; devices?: Device[] }
+export type Circuit = {course?: import('./rover.ts').Course; blocks?: Block[]; layout: Layout; parts: Part[]; target?: Target; devices?: Device[] }
 export type Point = [number, number, number]
 export const start: Circuit = {
   layout: { uno: [-5, -14], bread: [12, 36] },

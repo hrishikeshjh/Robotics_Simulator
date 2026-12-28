@@ -1,0 +1,71 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { advanceRover, course, pose, roverLab, sampleWorld } from '../src/rover.ts'
+import { Hardware } from '../src/compat.ts'
+import { encodeProject, readProject } from '../src/project.ts'
+
+test('range, reflectance and collisions use the saved course geometry', () => {
+  const s = pose(),
+    c = course()
+  assert.deepEqual(sampleWorld(s, c).ir, [1, 1])
+  assert.equal(s.range, 127)
+  c.wall = -20
+  assert.equal(sampleWorld(s, c).range, 49)
+  c.obstacles.push([-45, 0])
+  assert.equal(sampleWorld(s, c).range, 18)
+  advanceRover(s, c, [6, 6], 3000000)
+  assert.equal(s.hits, 1)
+  assert.ok(s.x <= -63)
+  const t = pose()
+  advanceRover(t, { ...c, drag: 50 }, [6, 6], 500000)
+  assert.ok(t.z < 0)
+  const speed = t.left
+  advanceRover(t, c, [0, 0], 200000)
+  assert.ok(t.left > 0 && t.left < speed)
+  const p = roverLab('uno')
+  p.circuit.course!.line = [[1200, 0]]
+  assert.throws(() => readProject(encodeProject(p)), /course/)
+})
+for (const board of ['uno', 'esp32'] as const)
+  test(board + ' rover reads the course, turns away from walls and emits encoder pulses', () => {
+    const project = roverLab(board)
+    const p = readProject(encodeProject(project))
+    assert.deepEqual(p, project)
+    const wasm = execFileSync('bash', ['simulator/simulate.sh', board.toUpperCase()], {
+      input: p.code,
+      encoding: 'utf8',
+    })
+    const mod = new WebAssembly.Module(new Uint8Array(Buffer.from(wasm, 'base64')))
+    function run(wall: number) {
+      const c = structuredClone(p.circuit)
+      c.course!.wall = wall
+      const hw = new Hardware(board, c.devices!, c)
+      const env = {
+        drive: hw.drive,
+        sense: hw.sense,
+        message: () => {},
+        number: () => {},
+        wait_us: (n: number) => hw.advance(n),
+        clock_us: () => hw.us,
+      }
+      const ex = new WebAssembly.Instance(mod, { env }).exports as Record<string, () => void>
+      ex.flux_setup()
+      while (hw.us < 1700000) ex.flux_loop()
+      const packet = hw.capture.flush()
+      assert.ok(packet[board === 'uno' ? 'D2' : 'IO34'].edges.length > 20)
+      assert.ok(packet[board === 'uno' ? 'D12' : 'IO17'].edges.length > 5)
+      const snapshot = structuredClone(hw.rover!)
+      c.blocks![1].state = 0
+      hw.setCircuit(c)
+      for (let i = 0; i < 45; i++) ex.flux_loop()
+      assert.ok(Math.abs(hw.rover!.left) < 1)
+      return snapshot
+    }
+    const a = run(58),
+      b = run(-20)
+    assert.deepEqual(run(58), a)
+    assert.ok(a.x > b.x)
+    assert.ok(Math.abs(b.yaw) > 0.4)
+    assert.equal(b.hits, 0)
+  })

@@ -1,3 +1,4 @@
+import { validCourse } from './rover.ts'
 import { breadStrip, validBlocks, socketMap } from './blocks.ts'
 import { validList, type Planned } from './inventory.ts'
 import { boardPins, holes, type Circuit, type Part } from './circuit.ts'
@@ -24,6 +25,7 @@ export function readProject(text: string): Project {
   if (data.version !== undefined && data.version !== 1) throw Error('Unsupported project version')
   const { layout, parts, target = 'uno', devices = [], blocks = [] } = data.circuit
   if (!['esp32', 'uno'].includes(target) || !Array.isArray(devices) || devices.length > 20) throw Error()
+  if (data.circuit.course !== undefined && !validCourse(data.circuit.course)) throw Error('Invalid rover course')
   if (!validBlocks(blocks)) throw Error('Invalid prototype terminals')
   const sockets = { ...boardPins(target), ...socketMap(blocks) }
   if (
