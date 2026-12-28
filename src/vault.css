@@ -77,3 +77,39 @@ footer .revisionStatus {
   white-space: nowrap;
   padding: 2px 5px;
 }
+.shade .vault input[type='search'] {
+  width: 100%;
+}
+.vault .examplesList {
+  margin: 12px 0;
+}
+.exampleRow {
+  display: flex;
+  gap: 4px;
+}
+.exampleRow button:first-child {
+  flex: 1;
+  text-align: left;
+}
+.exampleRow button span small {
+  display: block;
+  margin-top: 5px;
+}
+.vault summary {
+  cursor: pointer;
+  color: var(--secondary);
+  font-size: 14px;
+}
+.shade .exampleForm label {
+  gap: 8px;
+  justify-content: flex-start;
+}
+.shade .exampleForm input[type='checkbox'] {
+  flex: 0 0 18px;
+  min-width: 0;
+  height: 18px;
+}
+.exampleForm select {
+  min-width: 0;
+  max-width: 100%;
+}

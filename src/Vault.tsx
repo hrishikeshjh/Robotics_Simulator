@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { X, Copy, History, Cloud, Link } from 'lucide-react'
+import { X, Copy, History, Cloud, Link, Boxes } from 'lucide-react'
 import { encodeProject, readProject, type Project } from './project'
 import {
   snapshots,
@@ -11,27 +11,11 @@ import {
   type Snapshot,
 } from './snapshots'
 import { mergeProject } from './merge'
+import { Examples } from './Examples'
+import { request } from './projectApi'
+import type { Remote, Result } from './projectApi'
+export type { Remote } from './projectApi'
 import './vault.css'
-export type Remote = {
-  id: string
-  revision: number
-  token?: string
-  edit: boolean
-  owner: boolean
-  base?: string
-}
-type Result = Remote & { body?: string; items: { id: string; title: string; revision: number }[] }
-async function request(op: string, params: object = {}): Promise<Result> {
-  const res = await fetch('/api/auth/projects', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ op, ...params }),
-    cache: 'no-store',
-  })
-  const data = await res.json()
-  if (!res.ok) throw Error(data.error || 'Server project unavailable.')
-  return data
-}
 export function useRevision(remote?: Remote) {
   const [last, setLast] = useState<{ source: Remote; revision: number | null }>()
   useEffect(() => {
@@ -229,8 +213,8 @@ export function Vault({
           ) : (
             <>
               <div className="vaultTabs">
-                {['Device', 'Server', 'Share'].map((key, i) => {
-                  const Icon = [History, Cloud, Link][i]
+                {['Device', 'Server', 'Share', 'Examples'].map((key, i) => {
+                  const Icon = [History, Cloud, Link, Boxes][i]
                   return (
                     <button
                       key={key}
@@ -282,6 +266,8 @@ export function Vault({
                     ))}
                   </div>
                 </>
+              ) : tab === 'Examples' ? (
+                <Examples project={project} run={run} notify={notify} preview={(next) => show({ next })} />
               ) : tab === 'Server' ? (
                 <>
                   <p>
