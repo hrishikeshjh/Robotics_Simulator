@@ -1,3 +1,5 @@
+import {BusPanel} from './BusPanel'
+import {chip,type BusFrame} from './bus'
 import { Terminals, type WiringProps } from './Terminals'
 import { Inventory } from './Inventory'
 import { family, terminal, type Block } from './blocks'
@@ -738,6 +740,7 @@ function MotorReadings({ block, wiring }: { block: Block; wiring: WiringProps })
 }
 
 export function BlockInspector({
+  bus,
   block: b,
   wiring,
   example,
@@ -746,6 +749,7 @@ export function BlockInspector({
   remove,
   close,
 }: {
+  bus?: BusFrame
   block: Block
   wiring: WiringProps
   example: () => void
@@ -786,7 +790,8 @@ export function BlockInspector({
               : 'Pin model'}{' '}
         · {b.pins.length} terminals
       </small>
-      {kind === 'io' && (
+      {chip(b)&&<BusPanel block={b} wiring={wiring} bus={bus} change={change}/>}
+      {kind === 'io' && !chip(b) && (
         <small>
           Monitor signals or drive pins manually. Device firmware and bus protocols are not simulated.
         </small>

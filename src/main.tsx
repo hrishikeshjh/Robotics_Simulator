@@ -1,8 +1,11 @@
+import {lightLab} from './lightLab'
+import type {BusFrame} from './bus'
 import {CoursePanel} from './CoursePanel'
 import {roverLab,type Pose} from './rover'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
+  SlidersHorizontal,
   ChevronDown,
   Check,
   Undo2,
@@ -164,6 +167,8 @@ function App() {
   const target = circuit.target || 'uno',
     devices = circuit.devices || []
   const [world,setWorld]=useState(!!circuit.course)
+  const [bus,setBus]=useState<BusFrame>()
+  const [busView,showBus]=useState(false)
   const [rover,setRover]=useState<Pose>()
   const [tour, setTour] = useState(firstVisit)
   const [libraries, showLibraries] = useState(false)
@@ -231,6 +236,8 @@ function App() {
     dismiss([])
     setSample(null)
     setRover(undefined)
+    setBus(undefined)
+    showBus(false)
     scene.current?.light({})
     motion.current = {}
     rpm.current = {}
@@ -533,7 +540,7 @@ function App() {
   }, [project])
   useEffect(() => {
     if (monitor.current) monitor.current.scrollTop = monitor.current.scrollHeight
-  }, [serial])
+  }, [serial,bus,busView])
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
       if (document.querySelector('dialog[open]')) return
@@ -603,6 +610,7 @@ function App() {
           show(true)
           return
         }
+        if(data.bus)setBus(data.bus)
         if(data.rover)setRover(data.rover)
         if (data.motion) {
           motion.current = data.motion
@@ -736,6 +744,7 @@ function App() {
               <button onClick={() => toggle('motors')}>
                 <ArrowLeftRight /> Dual motor lab
               </button>
+              <button onClick={() => toggle('light')}><SlidersHorizontal/> I²C light meter</button>
               <button onClick={() => toggle('rover')}><Box/> Rover course</button>
               <button onClick={() => toggle('new')}>
                 <Plus /> Clear breadboard
@@ -983,7 +992,7 @@ function App() {
             />
           )}
           {block && (
-            <BlockInspector
+            <BlockInspector bus={bus}
               key={block.id}
               block={block}
               wiring={{ circuit, meter, rewire: commit, probe }}
@@ -1195,7 +1204,8 @@ function App() {
             <div className={'serial ' + (expanded ? 'expanded' : '')}>
               <div className="heading">
                 <Terminal />
-                Serial Monitor
+                {busView?'I²C log':'Serial Monitor'}
+                {bus&&<Button title="Toggle I²C log" active={busView} onClick={()=>showBus(!busView)}>I²C</Button>}
                 <div className="spacer" />
                 <Button title="Clear monitor" onClick={() => setSerial('')}>
                   <Trash2 />
@@ -1205,7 +1215,7 @@ function App() {
                 </Button>
               </div>
               <pre className={status === 'Error' ? 'error' : ''} ref={monitor}>
-                {serial ||
+                {busView&&bus ? bus.log.join('\n') : serial ||
                   (status === 'Ready'
                     ? 'Ready to simulate.'
                     : status === 'Compiling'
@@ -1299,14 +1309,14 @@ function App() {
           </section>
         </div>
       )}
-      {['settings', 'reset', 'new', 'lab', 'pulses', 'motors', 'rover'].includes(popup) && (
+      {['settings', 'reset', 'new', 'lab', 'pulses', 'motors', 'rover','light'].includes(popup) && (
         <div className="shade" onClick={() => setPopup('')}>
           <section role="dialog" onClick={(e) => e.stopPropagation()}>
             <div className="row">
               <b>
                 {popup === 'settings'
                   ? 'Workspace settings'
-                  : popup === 'rover' ? 'Rover course' : popup === 'pulses'
+                  : popup === 'light' ? 'I²C light meter' : popup === 'rover' ? 'Rover course' : popup === 'pulses'
                     ? 'PWM & servo lab'
                     : popup === 'motors'
                       ? 'Dual motor lab'
@@ -1355,6 +1365,12 @@ function App() {
                   {backend} · {boards[target]} · Local autosave
                 </small>
               </>
+            ) : popup === 'light' ? (
+            <>
+              <p>Read a BH1750 over Wire and update a 16×2 LCD. Select U1 to adjust light. Open the I²C log in the serial monitor to inspect bus traffic.</p>
+              <p>This replaces your circuit and sketch. Export first to keep a copy.</p>
+              <button className="run" onClick={()=>{open(lightLab(target));setSelected('U2')}}>Open light meter</button>
+            </>
             ) : popup === 'rover' ? (
               <>
                 <p>Run a two-wheel rover on a 3D track. Change the wall position, edit the line or open Circuit to inspect the wiring. Use Follow for a closer view.</p>

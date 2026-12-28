@@ -782,3 +782,17 @@ aside {
   line-height: 1.8;
   flex-wrap: wrap;
 }
+.lcdScreen,.oledScreen {
+  background:#0e2541;
+  color:#a4ebf4;
+  padding:10px;
+  margin:3px 8px 10px;
+  flex:none;
+  font: 16px/1.5 'JetBrains Mono',monospace;
+  white-space:pre;
+  border:5px solid #214468;
+  border-radius:7px;
+  image-rendering:pixelated;
+}
+.oledScreen {width:calc(100% - 16px)}
+.projectmenu {max-height:calc(100dvh - 76px);overflow-y:auto}
