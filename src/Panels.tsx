@@ -1,3 +1,4 @@
+import { compactDriver, autoBridge } from './blockSignals'
 import { matrixName } from './matrix'
 import { stepperDriver, stepperReady } from './stepper'
 import { BusPanel } from './BusPanel'
@@ -809,11 +810,22 @@ export function BlockInspector({
           </small>
         </>
       )}
-      {kind === 'io' && !chip(b) && b.name !== matrixName && !stepperDriver(b.name) && (
-        <small>
-          Monitor signals or drive pins manually. Device firmware and bus protocols are not simulated.
-        </small>
+      {compactDriver(b.name) && !b.path && (
+        <p>
+          {autoBridge(b)
+            ? 'Connect VM and shared GND. Drive each IN pair to control its OUT pair. PWM uses average voltage. Current limits and protection are omitted.'
+            : 'Manual I/O active. Restore the original pin labels and release all drives to simulate this bridge.'}
+        </p>
       )}
+      {kind === 'io' &&
+        (!compactDriver(b.name) || b.path) &&
+        !chip(b) &&
+        b.name !== matrixName &&
+        !stepperDriver(b.name) && (
+          <small>
+            Monitor signals or drive pins manually. Device firmware and bus protocols are not simulated.
+          </small>
+        )}
       {b.path && (
         <a
           className="blockDocs"

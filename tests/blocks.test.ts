@@ -150,3 +150,28 @@ test('keypad and relay contacts switch independently, and input-only ESP32 pins 
   assert.match(source, /pinMode\(18, OUTPUT\)/)
   assert.match(source, /pinMode\(34, INPUT\)/)
 })
+
+test('compact dual bridges honor PWM, independent directions, common return and I/O overrides', () => {
+  for (const name of ['DRV8833 Motor Driver', 'L9110S Dual Motor Driver (HG7881)', 'MX1508 Motor Driver']) {
+    let c = bench(name)
+    for (const [i, id] of ['5V', 'GND1', 'D5', 'D6', 'D7', 'D8'].entries()) c = wire(c, id, 'U1:' + (i + 1))
+    c = roundTrip(c)
+    const read = (c: Circuit) => {
+      const solved = solveBench(c, { D5: 2.5, D6: 0, D7: 0, D8: 5 }, { D5: 'PWM' })
+      return [7, 8, 9, 10].map((i) => solved.read('U1:' + i))
+    }
+    assert.deepEqual(read(c), [2.5, 0, 0, 5])
+    assert.deepEqual(
+      blockInputs(c)
+        .sort((a, b) => a.pin - b.pin)
+        .map((i) => i.pattern),
+      ['toggle', 'reverse', 'toggle', 'reverse'],
+    )
+    assert.equal(read({ ...c, parts: c.parts.filter((p) => p.b !== 'U1:2') })[0], 'Floating')
+    c.blocks![0].drive[6] = 3
+    assert.deepEqual(read(c), [3, 'Floating', 'Floating', 'Floating'])
+    c.blocks![0].drive[6] = null
+    c.blocks![0].pins[6] = 'CUSTOM'
+    assert.equal(read(c)[0], 'Floating')
+  }
+})

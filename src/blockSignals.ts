@@ -2,6 +2,14 @@ import { allowed, type SketchPin } from './hardware.ts'
 import { boardPins, connectivity, evaluate, type Circuit, type Fault, type PinModes } from './circuit.ts'
 import { copper, sources, family, terminal, type Block } from './blocks.ts'
 
+export const compactDriver = (name: string) =>
+  ['DRV8833 Motor Driver', 'L9110S Dual Motor Driver (HG7881)', 'MX1508 Motor Driver'].includes(name)
+export const autoBridge = (b: Block) =>
+  !b.path &&
+  compactDriver(b.name) &&
+  b.pins.join(' ') === 'VM GND AIN1 AIN2 BIN1 BIN2 AOUT1 AOUT2 BOUT1 BOUT2' &&
+  b.drive.every((v) => v === null)
+
 // Driver state 0 preserves the implicit logic supply in older projects.
 // State 1 checks the physical return paths as well as the solved voltages.
 function powerFault(
@@ -62,7 +70,7 @@ export function solveBench(c: Circuit, levels: Record<string, number>, modes: Pi
     parts = copper(c, supply.read)
     supply = evaluate(parts, pins, c.target, modes)
   }
-  const drivers = c.blocks.filter((b) => family(b) === 'driver')
+  const drivers = c.blocks.filter((b) => family(b) === 'driver' || autoBridge(b))
   if (!drivers.length) return supply
   const faults: Fault[] = []
   const rail = c.target === 'esp32' ? 3.3 : 5
@@ -72,6 +80,38 @@ export function solveBench(c: Circuit, levels: Record<string, number>, modes: Pi
       .map(supply.net),
   )
   for (const b of drivers) {
+    if (autoBridge(b)) {
+      // Average voltage model. A pair of undriven inputs never commands motion.
+      const vm = supply.read(terminal(b, 0))
+      const gnd = terminal(b, 1)
+      if (
+        typeof vm !== 'number' ||
+        vm <= 0 ||
+        supply.net(gnd) !== supply.net('GND') ||
+        supply.read(gnd) !== 0
+      ) {
+        faults.push({
+          pin: typeof vm !== 'number' || vm <= 0 ? terminal(b, 0) : gnd,
+          message: b.id + ' needs VM and a shared ground.',
+        })
+        continue
+      }
+      function duty(i: number) {
+        const pin = terminal(b, i)
+        const v = supply.read(pin)
+        if (typeof v !== 'number') return
+        return pwm.has(supply.net(pin)) ? Math.max(0, Math.min(1, v / rail)) : Number(v >= 2)
+      }
+      for (const i of [2, 4]) {
+        const a = duty(i),
+          d = duty(i + 1)
+        if (a === undefined || d === undefined) continue
+        if (!a && !d && b.name.startsWith('DRV8833')) continue
+        pins[terminal(b, i + 4)] = vm * a
+        pins[terminal(b, i + 5)] = vm * d
+      }
+      continue
+    }
     const issue = b.state && powerFault(c, b, supply, pwm, rail)
     if (issue) {
       faults.push(issue)
@@ -114,6 +154,7 @@ export function solveBench(c: Circuit, levels: Record<string, number>, modes: Pi
 // Only directly connected, known control inputs can turn a GPIO into an output.
 // A shared net, editable name or ambiguous signal always stays an input.
 function pattern(b: Block, i: number): SketchPin['pattern'] {
+  if (autoBridge(b) && i >= 2 && i < 6) return i % 2 ? 'reverse' : 'toggle'
   switch (family(b)) {
     case 'lights':
       return (['red', 'yellow', 'green'] as const)[i]

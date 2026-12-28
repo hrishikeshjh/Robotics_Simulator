@@ -1,3 +1,4 @@
+import { compactDriver } from './blockSignals'
 import { matrixName } from './matrix'
 import { stepperDriver } from './stepper'
 import { chip } from './bus'
@@ -138,13 +139,15 @@ export function Inventory({
                       ? 'Breadboard component'
                       : item.path
                         ? 'Custom I/O · ' + key.slice(0, 8)
-                        : item.name === matrixName
-                          ? 'SPI · 8 × 8 LED matrix'
-                          : stepperDriver(item.name)
-                            ? 'STEP / DIR · Commanded angle'
-                            : chip(item)
-                              ? 'I²C · Register or display model'
-                              : descriptions[kind]}
+                        : compactDriver(item.name)
+                          ? 'Dual H-bridge · Averaged PWM'
+                          : item.name === matrixName
+                            ? 'SPI · 8 × 8 LED matrix'
+                            : stepperDriver(item.name)
+                              ? 'STEP / DIR · Commanded angle'
+                              : chip(item)
+                                ? 'I²C · Register or display model'
+                                : descriptions[kind]}
                 </small>
               </span>
               {!existing && <Plus />}
