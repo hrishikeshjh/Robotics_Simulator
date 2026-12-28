@@ -687,6 +687,22 @@ export function Inspector({
   )
 }
 
+function loadReading(b: Block, { meter, circuit }: WiringProps) {
+  const a = meter.read(terminal(b, 0)),
+    z = meter.read(terminal(b, 1))
+  if (a === 'Conflict' || z === 'Conflict') return 'Conflict'
+  if (typeof a !== 'number' || typeof z !== 'number') {
+    const wired = [0, 1].every((i) =>
+      circuit.parts.some((p) => p.a === terminal(b, i) || p.b === terminal(b, i)),
+    )
+    return wired ? 'No drive' : 'Connect both terminals'
+  }
+  const v = a - z,
+    volts = v.toFixed(2) + ' V'
+  if (family(b) !== 'motor') return volts
+  return volts + ' · ' + (Math.abs(v) < 0.01 ? 'Stopped' : v > 0 ? 'Forward' : 'Reverse')
+}
+
 export function BlockInspector({
   block: b,
   wiring,
@@ -714,9 +730,6 @@ export function BlockInspector({
   const state = (value: number, live = true) => change({ ...b, state: value }, live)
   const drive = b.drive[0] ?? 0
   const read = (i: number) => wiring.meter.read(terminal(b, i))
-  const a = read(0),
-    z = read(1)
-  const delta = typeof a === 'number' && typeof z === 'number' ? a - z : null
   const analogVolts = b.name.startsWith('Pressure Transducer')
     ? 0.5 + b.state * 0.04
     : (supply * b.state) / 100
@@ -754,21 +767,7 @@ export function BlockInspector({
           Check source pinout ↗
         </a>
       )}
-      {(kind === 'motor' || kind === 'load') && (
-        <strong className="reading">
-          {delta === null
-            ? 'Connect both terminals'
-            : delta.toFixed(2) +
-              ' V' +
-              (kind === 'motor'
-                ? Math.abs(delta) < 0.01
-                  ? ' · Stopped'
-                  : delta > 0
-                    ? ' · Forward'
-                    : ' · Reverse'
-                : '')}
-        </strong>
-      )}
+      {(kind === 'motor' || kind === 'load') && <strong className="reading">{loadReading(b, wiring)}</strong>}
       {kind === 'lights' && (
         <div className="lightStrip">
           {['Red', 'Yellow', 'Green'].map((name, i) => {
