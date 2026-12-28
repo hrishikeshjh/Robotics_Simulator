@@ -159,3 +159,8 @@
     font-size: 11px;
   }
 }
+.courseEdit.finishResult {
+  color: #087552;
+  padding: 8px 14px;
+  font-weight: 600;
+}

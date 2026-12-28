@@ -3,7 +3,7 @@ import { Cable, SlidersHorizontal, Power, Undo2, MapPin, Route, RotateCcw } from
 import type { Circuit } from './circuit'
 import type { Engine } from './scene'
 import type { WorldView } from './world'
-import { course, pose, sampleWorld, type Course, type Pose } from './rover'
+import { course, timedCourse, pose, sampleWorld, type Course, type Pose } from './rover'
 import './course.css'
 
 export function CoursePanel({
@@ -137,6 +137,11 @@ export function CoursePanel({
           </button>
         )}
       </div>
+      {s.laps > 0 && !settings && !edit && (
+        <div className="courseEdit finishResult" role="status">
+          {s.cleanFinish ? 'Clean finish' : 'Finish'} · {s.finish.toFixed(2)} s · Run {s.laps}
+        </div>
+      )}
       {edit && (
         <div className="courseEdit">
           {edit === 'line' ? 'Tap to extend track' : 'Tap to place a block'}
@@ -159,7 +164,20 @@ export function CoursePanel({
       {settings && (
         <div className="courseSettings">
           <strong>Course settings</strong>
-          <span>Reach the green finish marker without hitting a wall or losing the line.</span>
+          <span>
+            Reach the green marker without hitting a wall or losing the line. The timed course replaces the
+            current track and removes the wall.
+          </span>
+          {!state && (
+            <button
+              onClick={() => {
+                update(timedCourse())
+                configure(false)
+              }}
+            >
+              Load timed course
+            </button>
+          )}
           <span>
             Finishes {s.laps} · {s.finish ? s.finish.toFixed(2) + ' s' : 'No finish yet'}
           </span>

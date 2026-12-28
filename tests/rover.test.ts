@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { advanceRover, course, pose, roverLab, sampleWorld } from '../src/rover.ts'
+import { advanceRover, course, pose, roverLab, sampleWorld, timedCourse } from '../src/rover.ts'
 import { Hardware } from '../src/compat.ts'
 import { encodeProject, readProject } from '../src/project.ts'
 
@@ -37,9 +37,10 @@ for (const board of ['uno', 'esp32'] as const)
       encoding: 'utf8',
     })
     const mod = new WebAssembly.Module(new Uint8Array(Buffer.from(wasm, 'base64')))
-    function run(wall: number) {
+    function run(wall: number, timed = false) {
       const c = structuredClone(p.circuit)
       c.course!.wall = wall
+      if (timed) c.course = timedCourse()
       const hw = new Hardware(board, c.devices!, c)
       const env = {
         drive: hw.drive,
@@ -51,7 +52,7 @@ for (const board of ['uno', 'esp32'] as const)
       }
       const ex = new WebAssembly.Instance(mod, { env }).exports as Record<string, () => void>
       ex.flux_setup()
-      while (hw.us < 1700000) ex.flux_loop()
+      while (hw.us < (timed ? 6500000 : 1700000) && !hw.rover!.laps) ex.flux_loop()
       const packet = hw.capture.flush()
       assert.ok(packet[board === 'uno' ? 'D2' : 'IO34'].edges.length > 20)
       assert.ok(packet[board === 'uno' ? 'D12' : 'IO17'].edges.length > 5)
@@ -68,6 +69,10 @@ for (const board of ['uno', 'esp32'] as const)
     assert.ok(a.x > b.x)
     assert.ok(Math.abs(b.yaw) > 0.4)
     assert.equal(b.hits, 0)
+    const result = run(110, true)
+    assert.equal(result.laps, 1)
+    assert.equal(result.cleanFinish, true)
+    assert.ok(result.finish > 2 && result.finish < 6.5)
   })
 test('saved start pose and finish crossing replay at the same virtual time', () => {
   const c = course()

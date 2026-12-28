@@ -43,6 +43,12 @@ export const course = (): Course => ({
   ],
   obstacles: [],
 })
+export function timedCourse(): Course {
+  const c = course()
+  c.wall = 110
+  c.line = c.line.slice(0, -2).concat([[67, 0]])
+  return c
+}
 export function validCourse(o: Course) {
   const within = (v: number, min: number, max: number) => Number.isFinite(v) && v >= min && v <= max
   const points = (a: XY[], n: number) =>
@@ -121,6 +127,9 @@ export function pose(c?: Course) {
     elapsed: 0,
     finish: 0,
     laps: 0,
+    lastGate: 0,
+    cleanFinish: false,
+    previousFaults: 0,
     gateReady: false,
     left: 0,
     right: 0,
@@ -214,7 +223,10 @@ export function advanceRover(
         if (distance > 25) s.gateReady = true
         if (s.gateReady && distance <= 10) {
           s.laps++
-          s.finish = s.elapsed / 1e6
+          s.finish = (s.elapsed - s.lastGate) / 1e6
+          s.lastGate = s.elapsed
+          s.cleanFinish = s.hits + s.departures === s.previousFaults
+          s.previousFaults = s.hits + s.departures
           s.gateReady = false
         }
       }
