@@ -22,6 +22,7 @@ export function CoursePanel({
   reset: () => void
 }) {
   const c = circuit.course!
+  const mounts = { ...c, sonarAngle: c.sonarAngle ?? 0, spacing: c.spacing ?? 3.6 }
   const s = state ?? sampleWorld(pose(c), c)
   const [camera, view] = useState<WorldView['camera']>('Arena')
   const [edit, tool] = useState(''),
@@ -42,7 +43,7 @@ export function CoursePanel({
     }
   }
   const range = (
-    key: 'wall' | 'drag' | 'grip' | 'radius' | 'offset',
+    key: 'wall' | 'drag' | 'grip' | 'radius' | 'offset' | 'spacing' | 'sonarAngle',
     label: string,
     min: number,
     max: number,
@@ -51,14 +52,14 @@ export function CoursePanel({
   ) => (
     <label>
       {label}
-      <b>{key === 'wall' && c.wall >= 110 ? 'Off' : c[key] + unit}</b>
+      <b>{key === 'wall' && c.wall >= 110 ? 'Off' : mounts[key] + unit}</b>
       <input
         aria-label={label}
         type="range"
         min={min}
         max={max}
         step={step}
-        value={c[key]}
+        value={mounts[key]}
         onChange={(e) => update({ [key]: Number(e.target.value) })}
       />
     </label>
@@ -186,6 +187,8 @@ export function CoursePanel({
           {range('drag', 'Left wheel drag', 0, 90, '%')}
           {range('grip', 'Traction', 10, 100, '%')}
           {range('radius', 'Wheel radius', 2, 5, ' cm', 0.1)}
+          {range('sonarAngle', 'Sonar angle', -90, 90, '°')}
+          {range('spacing', 'IR sensor spacing', 1, 10, ' cm', 0.1)}
           {range('offset', 'IR distance from axle', 4, 12, ' cm')}
           <label>
             <input

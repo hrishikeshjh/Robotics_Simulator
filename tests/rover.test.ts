@@ -85,3 +85,20 @@ test('saved start pose and finish crossing replay at the same virtual time', () 
   for (let i = 0; i < 50; i++) advanceRover(replay, c, [6, 6], 20000)
   assert.equal(replay.finish, s.finish)
 })
+
+test('sensor mounting angle and spacing change the scene samples and survive save and load', () => {
+  const p = roverLab('esp32')
+  const c = p.circuit.course!
+  c.sonarAngle = 90
+  c.spacing = 6
+  const loaded = readProject(encodeProject(p)).circuit.course!
+  const s = sampleWorld(pose(loaded), loaded)
+  assert.equal(s.range, 73)
+  assert.deepEqual(s.ir, [0, 0])
+  delete c.sonarAngle
+  delete c.spacing
+  assert.equal(sampleWorld(s, c).range, 127)
+  assert.deepEqual(s.ir, [1, 1])
+  c.sonarAngle = 91
+  assert.throws(() => readProject(encodeProject(p)), /course/)
+})

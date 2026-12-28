@@ -7,6 +7,8 @@ import type { Project } from './project.ts'
 export type XY = [number, number]
 export type Course = {
   start?: [number, number, number]
+  sonarAngle?: number
+  spacing?: number
   wall: number
   drag: number
   radius: number
@@ -18,6 +20,9 @@ export type Course = {
 }
 export const course = (): Course => ({
   wall: 58,
+  start: [-80, 0, 0],
+  sonarAngle: 0,
+  spacing: 3.6,
   drag: 0,
   radius: 3.2,
   offset: 8,
@@ -48,6 +53,8 @@ export function validCourse(o: Course) {
         within(o.start[0], -100, 100) &&
         within(o.start[1], -65, 65) &&
         within(o.start[2], -180, 180))) &&
+    (o.sonarAngle === undefined || within(o.sonarAngle, -90, 90)) &&
+    (o.spacing === undefined || within(o.spacing, 1, 10)) &&
     within(o.wall, -40, 115) &&
     within(o.drag, 0, 90) &&
     within(o.radius, 2, 5) &&
@@ -120,8 +127,16 @@ export type Pose = ReturnType<typeof pose>
 export function sampleWorld(s: Pose, c: Course, boxes = walls(c)) {
   const dx = Math.cos(s.yaw),
     dz = Math.sin(s.yaw)
-  s.range = clamp(Math.min(...boxes.map((b) => ray(s.x + dx * 9, s.z + dz * 9, dx, dz, b))), 2, 400)
-  s.ir = [-1.8, 1.8].map((k) =>
+  const bearing = s.yaw + ((c.sonarAngle ?? 0) * Math.PI) / 180
+  const sx = Math.cos(bearing),
+    sz = Math.sin(bearing)
+  s.range = clamp(
+    Math.min(...boxes.map((b) => ray(s.x + dx * 7 + sx * 2, s.z + dz * 7 + sz * 2, sx, sz, b))),
+    2,
+    400,
+  )
+  const half = (c.spacing ?? 3.6) / 2
+  s.ir = [-half, half].map((k) =>
     Number(onLine(c.line, s.x + dx * c.offset - dz * k, s.z + dz * c.offset + dx * k)),
   )
   const lost = !s.ir[0] && !s.ir[1]

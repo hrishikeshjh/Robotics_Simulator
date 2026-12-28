@@ -57,7 +57,10 @@ export function makeWorld(environment: T.Texture) {
     cell.rotation.z = Math.PI / 2
     shape(rover, silver, 2.6, 6.7, z, 1, 0.45, 1, true).rotation.z = Math.PI / 2
   }
-  shape(rover, blue, 7, 6, 0, 0.8, 5.4, 11)
+  const sonar = new T.Group()
+  sonar.position.x = 7
+  rover.add(sonar)
+  shape(sonar, blue, 0, 6, 0, 0.8, 5.4, 11)
   const wheels: T.Group[] = []
   for (const side of [-1, 1]) {
     const z = side * 7.5
@@ -72,11 +75,11 @@ export function makeWorld(environment: T.Texture) {
       const a = (Math.PI * j) / 7
       shape(wheel, 0x303b45, Math.cos(a) * 3.12, Math.sin(a) * 3.12, 0, 0.39, 0.64, 3.12).rotation.z = a
     }
-    shape(rover, silver, 8, 6, side * 2.8, 1.97, 2.2, 1.97, true).rotation.z = Math.PI / 2
-    shape(rover, black, 9.15, 6, side * 2.8, 1.56, 0.16, 1.56, true).rotation.z = Math.PI / 2
+    shape(sonar, silver, 1, 6, side * 2.8, 1.97, 2.2, 1.97, true).rotation.z = Math.PI / 2
+    shape(sonar, black, 2.15, 6, side * 2.8, 1.56, 0.16, 1.56, true).rotation.z = Math.PI / 2
     shape(rover, orange, -8.6, 4, side * 4, 0.5, 1.5, 2.1)
   }
-  const beam = shape(rover, 0xff6723, 9, 0.3, 0, 1, 0.13, 0.42)
+  const beam = shape(sonar, 0xff6723, 2, 0.3, 0, 1, 0.13, 0.42)
   beam.castShadow = false
   const sensors = [-1.8, 1.8].map((z) => shape(rover, 0x20b883, 8, 0.4, z, 1.25, 0.3, 1.25, true))
   const board = document.createElement('canvas')
@@ -164,10 +167,12 @@ export function makeWorld(environment: T.Texture) {
         wheel.scale.set(c.radius / 3.2, c.radius / 3.2, 1)
         wheel.position.y = c.radius
         sensors[i].position.x = c.offset
+        sensors[i].position.z = (i - 0.5) * (c.spacing ?? 3.6)
         sensors[i].material.color.setHex(p.ir[i] ? 0x14d693 : 0xe85e25)
       })
       beam.scale.x = p.range
-      beam.position.x = 9 + p.range / 2
+      sonar.rotation.y = (-(c.sonarAngle ?? 0) * Math.PI) / 180
+      beam.position.x = 2 + p.range / 2
       const top = view.camera === 'Top',
         follow = view.camera === 'Follow'
       const target = follow ? rover.position : new T.Vector3(0, 0, 0)
