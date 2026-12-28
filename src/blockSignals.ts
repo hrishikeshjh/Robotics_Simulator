@@ -2,17 +2,21 @@ import { allowed, type SketchPin } from './hardware.ts'
 import { boardPins, connectivity, evaluate, type Circuit, type PinModes } from './circuit.ts'
 import { copper, sources, family, terminal, type Block } from './blocks.ts'
 
-// A first pass samples the controls. The second closes relay contacts and applies
-// ideal H-bridge outputs. All supplies share the simulator's zero-volt reference.
 export function solveBench(c: Circuit, levels: Record<string, number>, modes: PinModes = {}) {
   if (!c.blocks?.length) return evaluate(c.parts, levels, c.target, modes)
   const pins = { ...levels, ...sources(c) }
-  const initial = evaluate(copper(c), pins, c.target, modes)
-  const active = c.blocks.filter((b) => family(b) === 'driver' || family(b) === 'relay')
-  if (!active.length) return initial
-  for (const b of active) {
-    if (family(b) !== 'driver') continue
-    const voltage = (i: number) => initial.read(terminal(b, i))
+  let parts = copper(c)
+  let supply = evaluate(parts, pins, c.target, modes)
+  // Resolve the contacts before sampling VM, GND or enable. The driver and
+  // the probes must see the same switched network.
+  if (c.blocks.some((b) => family(b) === 'relay')) {
+    parts = copper(c, supply.read)
+    supply = evaluate(parts, pins, c.target, modes)
+  }
+  const drivers = c.blocks.filter((b) => family(b) === 'driver')
+  if (!drivers.length) return supply
+  for (const b of drivers) {
+    const voltage = (i: number) => supply.read(terminal(b, i))
     const high = (i: number) => {
       const v = voltage(i)
       return typeof v === 'number' && v >= 2
@@ -33,7 +37,7 @@ export function solveBench(c: Circuit, levels: Record<string, number>, modes: Pi
       pins[terminal(b, i + 4)] = d && !brake ? vm : 0
     }
   }
-  return evaluate(copper(c, initial.read), pins, c.target, modes)
+  return evaluate(parts, pins, c.target, modes)
 }
 
 // Only directly connected, known control inputs can turn a GPIO into an output.
