@@ -1,3 +1,5 @@
+import {CoursePanel} from './CoursePanel'
+import {roverLab,type Pose} from './rover'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -161,6 +163,8 @@ function App() {
     { code, circuit, name } = project
   const target = circuit.target || 'uno',
     devices = circuit.devices || []
+  const [world,setWorld]=useState(!!circuit.course)
+  const [rover,setRover]=useState<Pose>()
   const [tour, setTour] = useState(firstVisit)
   const [libraries, showLibraries] = useState(false)
   const used = new Set([
@@ -226,6 +230,7 @@ function App() {
     setMs(0)
     dismiss([])
     setSample(null)
+    setRover(undefined)
     scene.current?.light({})
     motion.current = {}
     rpm.current = {}
@@ -598,6 +603,7 @@ function App() {
           show(true)
           return
         }
+        if(data.rover)setRover(data.rover)
         if (data.motion) {
           motion.current = data.motion
           rpm.current = data.rpm
@@ -635,6 +641,7 @@ function App() {
     history.current = []
     future.current = []
     setProject(next)
+    setWorld(!!next.circuit.course)
     showLibraries(false)
     setSerial('')
     requestAnimationFrame(() => scene.current?.fit())
@@ -729,6 +736,7 @@ function App() {
               <button onClick={() => toggle('motors')}>
                 <ArrowLeftRight /> Dual motor lab
               </button>
+              <button onClick={() => toggle('rover')}><Box/> Rover course</button>
               <button onClick={() => toggle('new')}>
                 <Plus /> Clear breadboard
               </button>
@@ -829,6 +837,12 @@ function App() {
       <main>
         <section className="workspace">
           <div className={'canvas ' + (grid ? 'grid' : '')} ref={bench} />
+          {circuit.course&&world&&scene.current?<CoursePanel engine={scene.current} circuit={circuit} state={rover}
+            exit={()=>setWorld(false)} reset={stop} change={next=>{
+              worker.current?.postMessage({type:'circuit',circuit:next})
+              setProject(p=>({...p,circuit:next}))
+            }}/> : <>
+          {circuit.course&&<button className="returnCourse" onClick={()=>{choose('select');setWorld(true)}}><Box/>Rover</button>}
           <div className="bar tools">
             <Button
               title="Add parts"
@@ -1116,6 +1130,7 @@ function App() {
           >
             <Box size={27} />
           </Button>
+          </>}
         </section>
         {(showIDE || tour) && (
           <aside>
@@ -1284,14 +1299,14 @@ function App() {
           </section>
         </div>
       )}
-      {['settings', 'reset', 'new', 'lab', 'pulses', 'motors'].includes(popup) && (
+      {['settings', 'reset', 'new', 'lab', 'pulses', 'motors', 'rover'].includes(popup) && (
         <div className="shade" onClick={() => setPopup('')}>
           <section role="dialog" onClick={(e) => e.stopPropagation()}>
             <div className="row">
               <b>
                 {popup === 'settings'
                   ? 'Workspace settings'
-                  : popup === 'pulses'
+                  : popup === 'rover' ? 'Rover course' : popup === 'pulses'
                     ? 'PWM & servo lab'
                     : popup === 'motors'
                       ? 'Dual motor lab'
@@ -1339,6 +1354,12 @@ function App() {
                 <small>
                   {backend} · {boards[target]} · Local autosave
                 </small>
+              </>
+            ) : popup === 'rover' ? (
+              <>
+                <p>Run a two-wheel rover on a 3D track. Change the wall position, edit the line or open Circuit to inspect the wiring. Use Follow for a closer view.</p>
+                <p>This replaces your current circuit and sketch. Export your project first to keep a copy.</p>
+                <button className="run" onClick={()=>open(roverLab(target))}>Open rover course</button>
               </>
             ) : popup === 'pulses' || popup === 'motors' ? (
               <>

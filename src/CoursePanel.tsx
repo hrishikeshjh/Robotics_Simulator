@@ -1,0 +1,190 @@
+import { useEffect, useState } from 'react'
+import { Cable, SlidersHorizontal, Power, Undo2, MapPin, Route, RotateCcw } from 'lucide-react'
+import type { Circuit } from './circuit'
+import type { Engine } from './scene'
+import type { WorldView } from './world'
+import { course, pose, sampleWorld, type Course, type Pose } from './rover'
+import './course.css'
+
+export function CoursePanel({
+  engine,
+  circuit,
+  state,
+  change,
+  exit,
+  reset,
+}: {
+  engine: Engine
+  circuit: Circuit
+  state?: Pose
+  change: (c: Circuit) => void
+  exit: () => void
+  reset: () => void
+}) {
+  const c = circuit.course!
+  const s = state ?? sampleWorld(pose(), c)
+  const [camera, view] = useState<WorldView['camera']>('Arena')
+  const [edit, tool] = useState(''),
+    [settings, configure] = useState(false)
+  const rocker = circuit.blocks?.find((b) => b.id === 'U2' && b.name.startsWith('3-Pin Illuminated'))
+  useEffect(() => {
+    engine.world({ pose: s, course: c, camera })
+  }, [s, c, camera, engine])
+  useEffect(() => () => engine.world(), [engine])
+  function update(patch: Partial<Course>) {
+    change({ ...circuit, course: { ...c, ...patch } })
+  }
+  function draw(mode: string) {
+    tool(edit === mode ? '' : mode)
+    if (edit !== mode) {
+      view('Top')
+      configure(false)
+    }
+  }
+  const range = (
+    key: 'wall' | 'drag' | 'grip' | 'radius' | 'offset',
+    label: string,
+    min: number,
+    max: number,
+    unit: string,
+    step = 1,
+  ) => (
+    <label>
+      {label}
+      <b>{key === 'wall' && c.wall >= 110 ? 'Off' : c[key] + unit}</b>
+      <input
+        aria-label={label}
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={c[key]}
+        onChange={(e) => update({ [key]: Number(e.target.value) })}
+      />
+    </label>
+  )
+  return (
+    <div className="coursePanel">
+      <div
+        className={'courseCanvas ' + (edit ? 'drawing' : '')}
+        aria-label="Rover arena"
+        onPointerDown={(e) => {
+          if (!edit) return
+          const rect = e.currentTarget.getBoundingClientRect()
+          const point = engine.pick(
+            (e.clientX - rect.left) / rect.width,
+            (e.clientY - rect.top) / rect.height,
+          )
+          if (!point) return
+          if (edit === 'line' && c.line.length < 200) update({ line: [...c.line, point] })
+          if (edit === 'box' && c.obstacles.length < 24) update({ obstacles: [...c.obstacles, point] })
+        }}
+      />
+      <div className="courseBar">
+        <button onClick={exit}>
+          <Cable />
+          Circuit
+        </button>
+        <select
+          aria-label="Course camera"
+          value={camera}
+          onChange={(e) => view(e.target.value as WorldView['camera'])}
+        >
+          <option>Arena</option>
+          <option>Follow</option>
+          <option>Top</option>
+        </select>
+        <button title="Draw track" aria-pressed={edit === 'line'} onClick={() => draw('line')}>
+          <Route />
+        </button>
+        <button title="Place obstacle" aria-pressed={edit === 'box'} onClick={() => draw('box')}>
+          <MapPin />
+        </button>
+        <button
+          title="Course settings"
+          aria-pressed={settings}
+          onClick={() => {
+            tool('')
+            configure(!settings)
+          }}
+        >
+          <SlidersHorizontal />
+        </button>
+        <button title="Reset rover" onClick={reset}>
+          <RotateCcw />
+        </button>
+        {rocker && (
+          <button
+            title="Motor power"
+            aria-label="Motor power"
+            aria-pressed={!!rocker.state}
+            onClick={() =>
+              change({
+                ...circuit,
+                blocks: circuit.blocks!.map((b) => (b === rocker ? { ...b, state: 1 - b.state } : b)),
+              })
+            }
+          >
+            <Power />
+            <span>{rocker.state ? 'Power on' : 'Power off'}</span>
+          </button>
+        )}
+      </div>
+      {edit && (
+        <div className="courseEdit">
+          {edit === 'line' ? 'Tap to extend track' : 'Tap to place a block'}
+          <button
+            title="Undo last point"
+            onClick={() =>
+              edit === 'line'
+                ? update({ line: c.line.slice(0, -1) })
+                : update({ obstacles: c.obstacles.slice(0, -1) })
+            }
+          >
+            <Undo2 />
+          </button>
+          <button onClick={() => (edit === 'line' ? update({ line: [] }) : update({ obstacles: [] }))}>
+            Clear
+          </button>
+          <button onClick={() => tool('')}>Done</button>
+        </div>
+      )}
+      {settings && (
+        <div className="courseSettings">
+          <strong>Course settings</strong>
+          {range('wall', 'Wall position', -40, 110, ' cm')}
+          {range('drag', 'Left wheel drag', 0, 90, '%')}
+          {range('grip', 'Traction', 10, 100, '%')}
+          {range('radius', 'Wheel radius', 2, 5, ' cm', 0.1)}
+          {range('offset', 'IR distance from axle', 4, 12, ' cm')}
+          <label>
+            <input
+              type="checkbox"
+              checked={c.manual}
+              onChange={(e) => update({ manual: e.target.checked })}
+            />
+            Use manual sensor inputs
+          </label>
+          <button onClick={() => update(course())}>Restore default course</button>
+        </div>
+      )}
+      <div className="telemetry">
+        {[
+          ['Sonar', c.manual ? 'Manual' : Math.round(s.range) + ' cm'],
+          ['Line L / R', c.manual ? 'Manual' : s.ir.join(' / ')],
+          ['RPM L / R', Math.round(s.left) + ' / ' + Math.round(s.right)],
+          ['Ticks L / R', s.ticks.join(' / ')],
+          ['Travel', Math.round(s.travel) + ' cm'],
+          ['Hits / exits', s.hits + ' / ' + s.departures],
+          ['Load', s.amps.toFixed(2) + ' A'],
+          ['Pack', s.charge.toFixed(2) + '%'],
+        ].map(([name, value]) => (
+          <div key={name}>
+            {name}
+            <strong>{value}</strong>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}

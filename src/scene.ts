@@ -1,3 +1,4 @@
+import {makeWorld,type WorldView} from './world'
 import { breadStrip, blockSize, copper, socketMap, terminal, terminalName } from './blocks'
 import * as T from 'three/webgpu'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
@@ -36,6 +37,8 @@ type Actions = {
 import { allowed, gpio, signalNames, type Motion, type Device } from './hardware'
 import { attached, connect, connectionError, strip, type Connection } from './wires'
 export type Engine = {
+  world: (view?: WorldView) => void
+  pick: (x:number,y:number) => [number,number]|undefined
   zoom: (by: number) => void
   fit: (top?: boolean) => void
   update: (c: Circuit) => void
@@ -123,11 +126,15 @@ export async function createScene(
     ground = new T.Plane(new T.Vector3(0, 1, 0), 0)
   let ready = false,
     frame = 0
+  let arena:ReturnType<typeof makeWorld>|undefined, worldView:WorldView|undefined
   function draw() {
     if (!ready || frame) return
     frame = requestAnimationFrame(() => {
       frame = 0
-      renderer.render(scene, camera)
+      if (worldView) {
+        arena??=makeWorld(environment.texture)
+        arena.render(renderer,worldView,el.clientWidth,el.clientHeight)
+      } else renderer.render(scene, camera)
     })
   }
   function view() {
@@ -989,6 +996,14 @@ export async function createScene(
   const observer = new ResizeObserver(resize)
   observer.observe(el)
   return {
+    world(view){
+      worldView=view
+      overlay.hidden=!!view
+      overlay.style.display=view?'none':''
+      tooltip.style.visibility=view?'hidden':''
+      draw()
+    },
+    pick:(x,y)=>arena?.pick(x,y),
     zoom,
     fit,
     update,
@@ -1006,6 +1021,7 @@ export async function createScene(
       paint(pointer)
     },
     destroy() {
+      arena?.dispose()
       ready = false
       observer.disconnect()
       cancelAnimationFrame(moveFrame)

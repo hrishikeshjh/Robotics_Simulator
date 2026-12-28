@@ -1,0 +1,198 @@
+import * as T from 'three/webgpu'
+import { walls, type Course, type Pose, type XY } from './rover'
+export type WorldView = { course: Course; pose: Pose; camera: 'Arena' | 'Follow' | 'Top' }
+export function makeWorld(environment: T.Texture) {
+  const scene = new T.Scene(),
+    camera = new T.OrthographicCamera(-125, 125, 90, -90, 0.1, 1000)
+  scene.environment = environment
+  scene.environmentIntensity = 0.47
+  scene.background = new T.Color(0xe4e8ee)
+  const light = new T.DirectionalLight(0xfff5e7, 2.05)
+  light.position.set(-70, 194, -94)
+  light.castShadow = true
+  Object.assign(light.shadow.camera, { near: 1, far: 420, left: -150, right: 150, top: 150, bottom: -150 })
+  light.shadow.camera.updateProjectionMatrix()
+  light.shadow.mapSize.set(2048, 2048)
+  light.shadow.bias = -0.0003
+  light.shadow.normalBias = 0.08
+  scene.add(light, new T.HemisphereLight(0xeef6ff, 0xb0bbca, 1.2))
+  const materials = new Map<number, T.MeshStandardMaterial>()
+  const cube = new T.BoxGeometry(),
+    round = new T.CylinderGeometry(1, 1, 1, 32)
+  function shape(
+    parent: T.Object3D,
+    color: number,
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    cylinder = false,
+  ) {
+    let mat = materials.get(color)
+    if (!mat) {
+      mat = new T.MeshStandardMaterial({ color, metalness: color === 0xadb9c7 ? 0.6 : 0.1, roughness: 0.53 })
+      materials.set(color, mat)
+    }
+    const obj = new T.Mesh(cylinder ? round : cube, mat)
+    obj.scale.set(w, h, d)
+    obj.castShadow = true
+    obj.receiveShadow = true
+    obj.position.set(x, y, z)
+    parent.add(obj)
+    return obj
+  }
+  const rover = new T.Group(),
+    obstacles = new T.Group()
+  scene.add(rover, obstacles)
+  const blue = 0x1252ed,
+    black = 0x18212d,
+    orange = 0xff6924,
+    silver = 0xadb9c7
+  shape(rover, blue, 0, 3.4, 0, 17, 1.3, 12)
+  shape(rover, black, -2, 5, 0, 10, 2.1, 8)
+  for (const z of [-2, 2]) {
+    const cell = shape(rover, 0x277dcc, -2, 6.7, z, 1.45, 9, 1.45, true)
+    cell.rotation.z = Math.PI / 2
+    shape(rover, silver, 2.6, 6.7, z, 1, 0.45, 1, true).rotation.z = Math.PI / 2
+  }
+  shape(rover, blue, 7, 6, 0, 0.8, 5.4, 11)
+  const wheels: T.Group[] = []
+  for (const side of [-1, 1]) {
+    const z = side * 7.5
+    const wheel = new T.Group()
+    wheel.position.set(0, 3.2, z)
+    rover.add(wheel)
+    wheels.push(wheel)
+    shape(wheel, black, 0, 0, 0, 3.2, 3, 3.2, true).rotation.x = Math.PI / 2
+    shape(wheel, orange, 0, 0, side * 1.55, 2.05, 0.3, 2.05, true).rotation.x = Math.PI / 2
+    shape(wheel, silver, 0, 0, side * 1.8, 0.7, 0.4, 0.7, true).rotation.x = Math.PI / 2
+    for (let j = 0; j < 14; j++) {
+      const a = (Math.PI * j) / 7
+      shape(wheel, 0x303b45, Math.cos(a) * 3.12, Math.sin(a) * 3.12, 0, 0.39, 0.64, 3.12).rotation.z = a
+    }
+    shape(rover, silver, 8, 6, side * 2.8, 1.97, 2.2, 1.97, true).rotation.z = Math.PI / 2
+    shape(rover, black, 9.15, 6, side * 2.8, 1.56, 0.16, 1.56, true).rotation.z = Math.PI / 2
+    shape(rover, orange, -8.6, 4, side * 4, 0.5, 1.5, 2.1)
+  }
+  const beam = shape(rover, 0xff6723, 9, 0.3, 0, 1, 0.13, 0.42)
+  beam.castShadow = false
+  const sensors = [-1.8, 1.8].map((z) => shape(rover, 0x20b883, 8, 0.4, z, 1.25, 0.3, 1.25, true))
+  const board = document.createElement('canvas')
+  board.width = 1760
+  board.height = 1200
+  const ctx = board.getContext('2d')!
+  const texture = new T.CanvasTexture(board)
+  texture.colorSpace = T.SRGBColorSpace
+  texture.anisotropy = 4
+  const surface = new T.Mesh(
+    new T.PlaneGeometry(220, 150),
+    new T.MeshStandardMaterial({ map: texture, color: 0xb4bbc1 }),
+  )
+  surface.rotation.x = -Math.PI / 2
+  surface.receiveShadow = true
+  scene.add(surface)
+  shape(scene, 0x96a4b5, 0, -2, 0, 224, 3.9, 154)
+  let geometry = ''
+  function updateCourse(c: Course) {
+    const key = JSON.stringify([c.wall, c.line, c.obstacles])
+    if (key === geometry) return
+    geometry = key
+    ctx.setTransform(8, 0, 0, 8, 880, 600)
+    ctx.fillStyle = '#fafbf9'
+    ctx.fillRect(-110, -75, 220, 150)
+    ctx.strokeStyle = '#dce4eb'
+    ctx.lineWidth = 0.13
+    for (let x = -110; x <= 110; x += 10) {
+      ctx.beginPath()
+      ctx.moveTo(x, -75)
+      ctx.lineTo(x, 75)
+      ctx.stroke()
+    }
+    for (let z = -70; z <= 70; z += 10) {
+      ctx.beginPath()
+      ctx.moveTo(-110, z)
+      ctx.lineTo(110, z)
+      ctx.stroke()
+    }
+    ctx.fillStyle = '#235ced'
+    ctx.font = 'bold 5px sans-serif'
+    ctx.fillText('SIMTRONIX   /   01', -99, -57)
+    ctx.font = 'bold 3px monospace'
+    ctx.fillText('220 × 150 CM', 72, 64)
+    ctx.fillStyle = '#e4ecff'
+    ctx.fillRect(-94, -15, 28, 30)
+    ctx.fillStyle = '#2155d0'
+    ctx.fillText('START', -85, 20)
+    ctx.lineWidth = 4.8
+    ctx.strokeStyle = '#222a35'
+    ctx.lineCap = 'round'
+    ctx.lineJoin = 'round'
+    ctx.beginPath()
+    for (const [x, z] of c.line) ctx.lineTo(x, z)
+    ctx.stroke()
+    texture.needsUpdate = true
+    obstacles.clear()
+    walls(c).forEach(({ x, z, w, d }, i) => {
+      const h = i < 4 ? 4 : 14
+      shape(obstacles, i < 4 ? 0x55627a : orange, x, h / 2, z, w, h, d)
+      if (i >= 4)
+        for (let k = -d / 2 + 3; k < d / 2; k += 6)
+          shape(obstacles, 0xffdfbb, x, h + 0.03, z + k, w, 0.1, 2.5)
+    })
+  }
+  const ray = new T.Raycaster(),
+    ground = new T.Plane(new T.Vector3(0, 1, 0), 0)
+  return {
+    render(renderer: T.WebGPURenderer, view: WorldView, w: number, h: number) {
+      const { pose: p, course: c } = view
+      updateCourse(c)
+      rover.position.set(p.x, 0, p.z)
+      rover.rotation.y = -p.yaw
+      wheels.forEach((wheel, i) => {
+        wheel.rotation.z = -p.turns[i] * Math.PI * 2
+        wheel.scale.set(c.radius / 3.2, c.radius / 3.2, 1)
+        wheel.position.y = c.radius
+        sensors[i].position.x = c.offset
+        sensors[i].material.color.setHex(p.ir[i] ? 0x14d693 : 0xe85e25)
+      })
+      beam.scale.x = p.range
+      beam.position.x = 9 + p.range / 2
+      const top = view.camera === 'Top',
+        follow = view.camera === 'Follow'
+      const target = follow ? rover.position : new T.Vector3(0, 0, 0)
+      const aspect = w / Math.max(h, 1)
+      const span = follow
+        ? Math.max(44, 52 / aspect)
+        : Math.max(top ? 96 : 89, (top ? 121 : 139) / aspect) * (h < 460 ? 1.17 : 1)
+      camera.left = -span * aspect
+      camera.right = span * aspect
+      camera.top = span
+      camera.bottom = -span
+      camera.position.copy(target).add(top ? new T.Vector3(0, 310, 0.01) : new T.Vector3(-46, 243, 180))
+      if (h < 460) {
+        camera.top -= span * 0.065
+        camera.bottom -= span * 0.065
+      }
+      camera.lookAt(target)
+      camera.updateProjectionMatrix()
+      camera.updateMatrixWorld()
+      renderer.render(scene, camera)
+    },
+    pick(x: number, y: number): XY | undefined {
+      ray.setFromCamera(new T.Vector2(x * 2 - 1, 1 - y * 2), camera)
+      const hit = ray.ray.intersectPlane(ground, new T.Vector3())
+      if (hit && Math.abs(hit.x) < 110 && Math.abs(hit.z) < 75) return [Math.round(hit.x), Math.round(hit.z)]
+    },
+    dispose() {
+      cube.dispose()
+      round.dispose()
+      texture.dispose()
+      surface.geometry.dispose()
+      surface.material.dispose()
+      materials.forEach((m) => m.dispose())
+      light.shadow.dispose()
+    },
+  }
+}

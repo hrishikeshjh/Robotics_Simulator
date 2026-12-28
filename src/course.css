@@ -1,0 +1,161 @@
+.coursePanel,
+.courseCanvas {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+}
+.coursePanel {
+  z-index: 4;
+  user-select: none;
+  container-type: inline-size;
+}
+.courseCanvas.drawing {
+  cursor: crosshair;
+}
+.courseBar,
+.courseSettings,
+.courseEdit,
+.telemetry,
+.returnCourse {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: #fffffff5;
+  border: 1px solid #d3d9e3;
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+  padding: 6px;
+  font-size: 13px;
+}
+.courseBar,
+.courseEdit,
+.telemetry {
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 96%;
+  top: 14px;
+}
+.courseBar button,
+.courseEdit button,
+.returnCourse,
+.courseSettings button {
+  height: 34px;
+  padding: 0 9px;
+  gap: 6px;
+}
+.courseBar svg,
+.courseEdit svg,
+.returnCourse svg {
+  width: 17px;
+}
+.courseBar button[aria-pressed='true'],
+.courseSettings button,
+.returnCourse {
+  color: var(--secondary-ink);
+  background: var(--secondary-soft);
+}
+.courseBar select {
+  font-size: 13px;
+  border: 0;
+  background: #f1f4f9;
+}
+.courseEdit {
+  top: 68px;
+  padding-left: 12px;
+}
+.courseSettings {
+  right: 12px;
+  top: 70px;
+  flex-direction: column;
+  align-items: stretch;
+  width: min(263px, 94%);
+  gap: 12px;
+  max-height: calc(100% - 84px);
+  overflow: auto;
+  padding: 16px;
+  z-index: 2;
+}
+.courseSettings label {
+  font-size: 12px;
+}
+.courseSettings b {
+  float: right;
+}
+.courseSettings input[type='range'] {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  accent-color: var(--secondary);
+}
+.telemetry {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  width: min(96%, 870px);
+  top: auto;
+  bottom: 14px;
+  gap: 5px;
+  padding: 12px;
+  color: #647189;
+  font-size: 11px;
+  text-align: center;
+}
+.telemetry strong {
+  display: block;
+  color: #1b2c46;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  margin-top: 4px;
+  white-space: nowrap;
+}
+.returnCourse {
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  background: white;
+}
+@container (max-width:790px) {
+  .telemetry {
+    grid-template-columns: repeat(4, 1fr);
+    padding: 7px;
+    bottom: 6px;
+  }
+  .telemetry strong {
+    margin-top: 0;
+    font-size: 12px;
+  }
+}
+@container (max-width:535px) {
+  .courseBar {
+    gap: 1px;
+    top: 6px;
+    padding: 3px;
+  }
+  .courseBar button,
+  .courseBar select {
+    padding: 0 6px;
+    font-size: 12px;
+  }
+  .courseBar span {
+    display: none;
+  }
+  .courseEdit {
+    top: 51px;
+    font-size: 11px;
+  }
+  .courseBar button {
+    min-width: 25px;
+  }
+  .courseSettings {
+    top: 54px;
+    max-height: calc(100% - 62px);
+  }
+  .telemetry {
+    font-size: 10px;
+  }
+  .telemetry strong {
+    font-size: 11px;
+  }
+}
