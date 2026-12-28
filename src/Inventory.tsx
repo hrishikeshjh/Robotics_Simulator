@@ -1,3 +1,4 @@
+import {stepperDriver} from './stepper'
 import {chip} from './bus'
 import { family, type Block } from './blocks'
 import { useEffect, useMemo, useState } from 'react'
@@ -136,7 +137,7 @@ export function Inventory({
                       ? 'Breadboard component'
                       : item.path
                         ? 'Custom I/O · ' + key.slice(0, 8)
-                        : chip(item) ? 'I²C · Register or display model' : descriptions[kind]}
+                        : stepperDriver(item.name) ? 'STEP / DIR · Commanded angle' : chip(item) ? 'I²C · Register or display model' : descriptions[kind]}
                 </small>
               </span>
               {!existing && <Plus />}

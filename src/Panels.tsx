@@ -1,3 +1,4 @@
+import {stepperDriver,stepperReady} from './stepper'
 import {BusPanel} from './BusPanel'
 import {chip,type BusFrame} from './bus'
 import { Terminals, type WiringProps } from './Terminals'
@@ -740,6 +741,7 @@ function MotorReadings({ block, wiring }: { block: Block; wiring: WiringProps })
 }
 
 export function BlockInspector({
+  steps,
   bus,
   block: b,
   wiring,
@@ -749,6 +751,7 @@ export function BlockInspector({
   remove,
   close,
 }: {
+  steps:number
   bus?: BusFrame
   block: Block
   wiring: WiringProps
@@ -791,7 +794,14 @@ export function BlockInspector({
         · {b.pins.length} terminals
       </small>
       {chip(b)&&<BusPanel block={b} wiring={wiring} bus={bus} change={change}/>}
-      {kind === 'io' && !chip(b) && (
+      {stepperDriver(b.name)&&!b.path&&<>
+        <div className="stepperReading">
+          <div style={{transform:'rotate('+steps*1.8+'deg)'}}/>
+          <span><strong>{(steps*1.8).toFixed(1)}°</strong> · {steps} full steps</span>
+        </div>
+        <small>{stepperReady(b,wiring.circuit,wiring.meter)} · 200 steps/rev. Simulated VIO and two mode pins. Commanded angle excludes missed steps.</small>
+      </>}
+      {kind === 'io' && !chip(b) && !stepperDriver(b.name) && (
         <small>
           Monitor signals or drive pins manually. Device firmware and bus protocols are not simulated.
         </small>

@@ -1,3 +1,4 @@
+import {driverLab} from './driverLab'
 import {Diagnostics} from './Diagnostics'
 import {Vault,type Remote} from './Vault'
 import { Plot } from './Plot'
@@ -185,6 +186,7 @@ function App() {
   const [world,setWorld]=useState(!!circuit.course)
   const [plot,showPlot]=useState(false)
   const [jump,setJump]=useState<{line:number}>()
+  const [steps,setSteps]=useState<Record<string,number>>({})
   const [bus,setBus]=useState<BusFrame>()
   const [busView,showBus]=useState(false)
   const [rover,setRover]=useState<Pose>()
@@ -258,6 +260,7 @@ function App() {
     setSample(null)
     setRover(undefined)
     setBus(undefined)
+    setSteps({})
     showBus(false)
     scene.current?.light({})
     motion.current = {}
@@ -634,6 +637,7 @@ function App() {
           return
         }
         if(data.breakpoint){setStatus('Paused');setJump({line:data.breakpoint})}
+        if(data.steps)setSteps(data.steps)
         if(data.bus)setBus(data.bus)
         if(data.rover)setRover(data.rover)
         if (data.motion) {
@@ -772,6 +776,7 @@ function App() {
               <button onClick={() => toggle('motors')}>
                 <ArrowLeftRight /> Dual motor lab
               </button>
+              <button onClick={() => toggle('stepper')}><RotateCcw/> Stepper lab</button>
               <button onClick={() => toggle('light')}><SlidersHorizontal/> I²C light meter</button>
               <button onClick={() => toggle('rover')}><Box/> Rover course</button>
               <button onClick={() => toggle('new')}>
@@ -1021,7 +1026,7 @@ function App() {
             />
           )}
           {block && (
-            <BlockInspector bus={bus}
+            <BlockInspector steps={steps[block.id]??0} bus={bus}
               key={block.id}
               block={block}
               wiring={{ circuit, meter, rewire: commit, probe }}
@@ -1348,14 +1353,14 @@ function App() {
           </section>
         </div>
       )}
-      {['settings', 'reset', 'new', 'lab', 'pulses', 'motors', 'rover','light'].includes(popup) && (
+      {['settings', 'reset', 'new', 'lab', 'pulses', 'motors', 'rover','light','stepper'].includes(popup) && (
         <div className="shade" onClick={() => setPopup('')}>
           <section role="dialog" onClick={(e) => e.stopPropagation()}>
             <div className="row">
               <b>
                 {popup === 'settings'
                   ? 'Workspace settings'
-                  : popup === 'light' ? 'I²C light meter' : popup === 'rover' ? 'Rover course' : popup === 'pulses'
+                  : popup === 'stepper' ? 'Stepper lab' : popup === 'light' ? 'I²C light meter' : popup === 'rover' ? 'Rover course' : popup === 'pulses'
                     ? 'PWM & servo lab'
                     : popup === 'motors'
                       ? 'Dual motor lab'
@@ -1403,6 +1408,12 @@ function App() {
                 <small>
                   {backend} · {boards[target]} · Local autosave
                 </small>
+              </>
+            ) : popup === 'stepper' ? (
+              <>
+                <p>Drive a 200-step bipolar motor from an A4988. Inspect the commanded shaft angle, change direction or disconnect a winding.</p>
+                <p>This replaces your circuit and sketch. Export first to keep a copy.</p>
+                <button className="run" onClick={()=>{open(driverLab(target));setSelected('U2')}}>Open stepper lab</button>
               </>
             ) : popup === 'light' ? (
             <>

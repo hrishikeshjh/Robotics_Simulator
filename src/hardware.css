@@ -801,3 +801,5 @@ aside {
 .serialPlot span {margin-right:12px;font-weight:600}
 .serialPlot small {color:#636a7a}
 .jumpError {color:#b22d16;padding-left:16px;font-size:13px}
+.stepperReading {display:flex;align-items:center;gap:14px;margin:8px;font-size:13px}
+.stepperReading div {width:54px;height:54px;border:5px solid #263957;border-radius:50%;background:radial-gradient(#576576 16%,transparent 17%),conic-gradient(#1564ec 6deg,#dce3ef 6deg 354deg,#1564ec 354deg)}
