@@ -1,3 +1,4 @@
+import { roverLab } from '../src/rover.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { suggest } from '../src/assist.ts'
@@ -31,3 +32,20 @@ test('pin inference ignores comments and skips ambiguous or occupied assignments
   assert.equal(next.circuit.devices![0].pins[0], 8)
   assert.equal(p.circuit.devices![0].pins[0], 9)
 })
+for (const target of ['uno', 'esp32'] as const)
+  test(target + ' rover repairs named sensor leads without swapping left and right', () => {
+    const p = roverLab(target)
+    const original = structuredClone(p.circuit)
+    p.circuit.devices![1].pins[0] = target === 'uno' ? 16 : 18
+    const next = suggest(p.circuit, p.code)
+    assert.equal(next.steps.length, 1)
+    assert.deepEqual(next.circuit, original)
+    assert.notDeepEqual(p.circuit, original)
+    assert.equal(suggest(original, p.code).steps.length, 0)
+    const occupied = suggest(original, p.code.replace(/irL = \d+/, target === 'uno' ? 'irL = 5' : 'irL = 25'))
+    assert.equal(occupied.steps.length, 0)
+    assert.match(occupied.warnings.join(), /cannot use/)
+    const duplicate = suggest(p.circuit, p.code + '\nconst int irL = 12;')
+    assert.equal(duplicate.steps.length, 0)
+    assert.match(duplicate.warnings.join(), /ambiguous/)
+  })

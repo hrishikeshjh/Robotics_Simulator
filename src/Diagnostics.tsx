@@ -82,7 +82,8 @@ export function Diagnostics({
         ))}
         <b>Wiring preview</b>
         <p>
-          Checks default I²C wiring and literal SG90 and DHT pin assignments. Existing jumpers stay in place.
+          Checks default I²C wiring, SG90 and DHT pins, and the rover’s trig, echo, irL and irR constants.
+          Existing jumpers stay in place.
         </p>
         {plan.warnings.map((warning, i) => (
           <p key={i}>{warning}</p>

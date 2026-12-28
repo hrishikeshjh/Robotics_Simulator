@@ -63,6 +63,44 @@ export function suggest(c: Circuit, code: string): Proposal {
   }
   // Only infer unambiguous literal pin arguments. Do not evaluate sketch text.
   const clean = code.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*|"(?:\\.|[^"\\])*"/g, '')
+  // Only use the named bindings in a rover project. The physical left
+  // and right sensors have the same model, so matching by model is unsafe.
+  if (c.course) {
+    const assignments = [
+      ['sonar', 'trig', 0],
+      ['sonar', 'echo', 1],
+      ['line-left', 'irL', 0],
+      ['line-right', 'irR', 0],
+    ] as const
+    const pins = new Map<string, number[]>()
+    for (const declaration of clean.matchAll(/\bconst\s+int\s+([^;{}]+);/g)) {
+      for (const entry of declaration[1].split(',')) {
+        const m = entry.match(/^\s*(trig|echo|irL|irR)\s*=\s*(\d+)\s*$/)
+        if (m) pins.set(m[1], [...(pins.get(m[1]) ?? []), Number(m[2])])
+      }
+    }
+    for (const [id, key, index] of assignments) {
+      const device = circuit.devices?.find(
+        (d) => d.id === id && d.model === (id === 'sonar' ? 'HC-SR04' : 'IR line sensor'),
+      )
+      const values = pins.get(key)
+      if (!device || !values) continue
+      const pin = values[0]
+      if (values.length !== 1 || [...pins.values()].filter((ns) => ns.includes(pin)).length !== 1) {
+        warnings.push(key + ' has ambiguous rover pin assignments.')
+        continue
+      }
+      if (device.pins[index] === pin) continue
+      const to = gpio(pin, target)
+      const next = connect(circuit, { kind: 'module', device, index }, to)
+      if (next === circuit)
+        warnings.push(id + ' · ' + key + ' cannot use ' + to + '. Check pin availability.')
+      else {
+        steps.push(id + ' · ' + key + ' · ' + gpio(device.pins[index], target) + ' → ' + to)
+        circuit = next
+      }
+    }
+  }
   const byModel = [
     ['SG90', /\.attach\s*\(\s*(\d+)\s*[,)]/g],
     ['DHT11', /\bDHT\s+\w+\s*\(\s*(\d+)\s*,\s*DHT11\s*\)/g],
