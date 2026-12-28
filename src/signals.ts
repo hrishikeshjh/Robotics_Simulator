@@ -2,7 +2,8 @@
 export type Level = 0 | 1 | null
 export type Edge = { us: number; level: Level }
 export type Packet = Record<string, { edges: Edge[]; truncated: boolean }>
-export const FRAME_LIMIT = 2048
+// A 16×2 LCD refresh can produce over 3,000 I²C clock transitions in one update.
+export const FRAME_LIMIT = 4096
 export const HISTORY_LIMIT = 16384
 export const HISTORY_US = 5_000_000
 
@@ -47,7 +48,7 @@ export class SignalHistory {
       if (truncated) {
         // Never draw a continuous pulse through a gap in the worker data.
         channel.length = 0
-        this.gaps.set(pin, now)
+        this.gaps.set(pin, edges[0]?.us ?? now)
       }
       for (const edge of edges) {
         const last = channel.at(-1)
@@ -70,6 +71,7 @@ export class SignalHistory {
   read(pin: string, now: number) {
     return {
       edges: this.channels.get(pin) ?? [],
+      availableFrom: this.gaps.get(pin) ?? -Infinity,
       clipped: (this.gaps.get(pin) ?? -Infinity) > now - HISTORY_US,
     }
   }

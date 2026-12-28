@@ -50,6 +50,7 @@ test('capture preserves the latest edges and flags overflow without bridging a g
   assert.equal(packet.D5.edges[0].us, 6)
   history.append(packet, 3000)
   assert.equal(history.read('D5', 3000).clipped, true)
+  assert.equal(history.read('D5', 3000).availableFrom, 6)
   assert.equal(levelAt(history.read('D5', 3000).edges, 2), null)
   for (let i = 0; i < 10; i++) {
     for (let j = 0; j < FRAME_LIMIT; j++) input.record('D5', 3001 + i * FRAME_LIMIT + j, j % 2 ? 1 : 0)

@@ -121,8 +121,13 @@ export function Scope({
   const maxBack = Math.max(0, Math.min(HISTORY_US, now) - span)
   const offset = paused ? Math.min(maxBack, back) : 0
   const end = now - offset
+  const truncated = rows.some((row) => row.availableFrom > end - span)
   const words =
-    logic && decoder ? decode(decoder, rows[0].edges, rows[1].edges, end - span, end, baud).slice(-30) : []
+    logic && decoder
+      ? decode(decoder, rows[0].edges, rows[1].edges, end - span, end, baud).slice(
+          decoder === 'I²C' ? -160 : -30,
+        )
+      : []
   useEffect(() => {
     if (!paused) setBack(0)
   }, [paused])
@@ -235,8 +240,8 @@ export function Scope({
           )}
           {decoder && (
             <div className="decoded">
-              {rows.some((r) => r.clipped)
-                ? 'Capture truncated. Narrow the trace and retry.'
+              {truncated
+                ? 'Capture truncated. Choose a shorter window.'
                 : words.length
                   ? words.map((w) => (
                       <span key={w.us} title={time(w.us)}>
@@ -289,7 +294,7 @@ export function Scope({
         </tbody>
       </table>
       <p>
-        {rows.some((r) => r.clipped)
+        {truncated
           ? 'Buffer limit reached. Only the latest edges are available.'
           : !ms
             ? 'Choose a GPIO and run the sketch to inspect pulses.'

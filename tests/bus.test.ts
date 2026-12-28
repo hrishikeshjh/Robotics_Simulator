@@ -1,3 +1,4 @@
+import { SignalHistory } from '../src/signals.ts'
 import { decode } from '../src/decode.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -36,7 +37,23 @@ for (const target of ['uno', 'esp32'] as const)
       hw.us,
     )
     assert.ok(stream.some((w) => w.text === '0x23 W ACK'))
+    const history = new SignalHistory()
+    const start = hw.us
+    history.append(captured, start)
     ex.flux_loop()
+    const burst = hw.capture.flush()
+    const clk = burst[target === 'uno' ? 'A5' : 'IO22']
+    assert.equal(clk.truncated, false)
+    history.append(burst, hw.us)
+    const frames = decode(
+      'I²C',
+      history.read(target === 'uno' ? 'A4' : 'IO21', hw.us).edges,
+      history.read(target === 'uno' ? 'A5' : 'IO22', hw.us).edges,
+      start,
+      hw.us,
+    )
+    assert.equal(frames[0]?.text, '0x23 R ACK')
+    assert.equal(frames.at(-1)?.text, '0x09 ACK')
     assert.match(hw.bus.frame.lcd.U2, /Ambient light   \n720 lx/)
     c.blocks![0].input = 1080
     hw.setCircuit(c)
