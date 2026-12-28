@@ -1,5 +1,6 @@
+import { Terminals, type WiringProps } from './Terminals'
 import { Inventory } from './Inventory'
-import { family, type Block } from './blocks'
+import { family, terminal, type Block } from './blocks'
 import { normalizePart, type Reference } from './inventory'
 import { isLogic, logicLevel, pinout, type Logic } from './logic'
 import { useEffect, useState } from 'react'
@@ -118,14 +119,16 @@ function GateGuide({ model }: { model: Logic }) {
 }
 export function Parts({
   saved,
+  inspect,
   place,
   add,
   choose,
   close,
 }: {
   add: (m: Model) => void
-  saved?:Reference[]
-  place:(item:Reference)=>void
+  saved?: Block[]
+  inspect: (id: string) => void
+  place: (item: Reference) => void
   choose: (m: Kind, color?: string) => void
   close: () => void
 }) {
@@ -170,17 +173,16 @@ export function Parts({
         </button>
       </div>
       <div className="inventoryTabs">
-        {['Bench','Catalog','Custom I/O',...(saved?.length?['Saved']:[])].map((tab) => (
+        {['Bench', 'Catalog', 'Custom I/O', ...(saved?.length ? ['On bench'] : [])].map((tab) => (
           <button
             key={tab}
             aria-pressed={tab === view}
             onClick={() => {
               setView(tab)
-              if (tab === 'Saved') search('')
+              if (tab === 'On bench') search('')
             }}
           >
             {tab}
-
           </button>
         ))}
       </div>
@@ -189,15 +191,20 @@ export function Parts({
         <input
           autoFocus
           aria-label="Search parts"
-          placeholder={view==='Custom I/O'?'Search 14,131 source names or IDs':'Search parts or model numbers'}
+          placeholder={
+            view === 'Custom I/O' ? 'Search 14,131 source names or IDs' : 'Search parts or model numbers'
+          }
           value={query}
           onChange={(e) => search(e.target.value)}
         />
       </label>
-      {view !== 'Bench'||(group==='All'&&query&&!list.length&&!base.length) ? (
+      {view !== 'Bench' || (group === 'All' && query && !list.length && !base.length) ? (
         <Inventory
           query={query}
-          place={place} docs={view==='Custom I/O'} saved={view==='Saved'?saved:undefined}
+          place={place}
+          docs={view === 'Custom I/O'}
+          saved={view === 'On bench' ? saved : undefined}
+          inspect={inspect}
           add={add}
           choose={choose}
         />
@@ -682,17 +689,22 @@ export function Inspector({
 
 export function BlockInspector({
   block: b,
+  wiring,
+  example,
   target,
   change,
   remove,
   close,
 }: {
   block: Block
+  wiring: WiringProps
+  example: () => void
   target: Target
   change: (b: Block, live: boolean) => void
   remove: () => void
   close: () => void
 }) {
+  const [pinError, setPinError] = useState('')
   const [pins, setPins] = useState(b.pins.join(' '))
   const [note, setNote] = useState(b.note)
   useEffect(() => setPins(b.pins.join(' ')), [b.pins])
@@ -701,10 +713,15 @@ export function BlockInspector({
   const supply = target === 'uno' ? 5 : 3.3
   const state = (value: number, live = true) => change({ ...b, state: value }, live)
   const drive = b.drive[0] ?? 0
-  const analogVolts =
-    b.name.startsWith('Pressure Transducer') ? 0.5 + b.state * 0.04 : (supply * b.state) / 100
+  const read = (i: number) => wiring.meter.read(terminal(b, i))
+  const a = read(0),
+    z = read(1)
+  const delta = typeof a === 'number' && typeof z === 'number' ? a - z : null
+  const analogVolts = b.name.startsWith('Pressure Transducer')
+    ? 0.5 + b.state * 0.04
+    : (supply * b.state) / 100
   return (
-    <div className="menu inspector device">
+    <div className="menu inspector device blockInspector">
       <div className="row">
         <b>{b.name}</b>
         <button aria-label="Close inspector" onClick={close}>
@@ -712,8 +729,61 @@ export function BlockInspector({
         </button>
       </div>
       <small>
-        {b.id} · {kind} · {b.pins.length} terminals
+        {b.id} ·{' '}
+        {kind === 'io'
+          ? 'Editable I/O'
+          : kind === 'bread'
+            ? 'Breadboard'
+            : kind === 'note'
+              ? 'Label'
+              : 'Pin model'}{' '}
+        · {b.pins.length} terminals
       </small>
+      {kind === 'io' && (
+        <small>
+          Monitor signals or drive pins manually. Device firmware and bus protocols are not simulated.
+        </small>
+      )}
+      {b.path && (
+        <a
+          className="blockDocs"
+          href={'https://docs.cirkitdesigner.com/component/' + b.path}
+          target="_blank"
+          rel="noreferrer"
+        >
+          Check source pinout ↗
+        </a>
+      )}
+      {(kind === 'motor' || kind === 'load') && (
+        <strong className="reading">
+          {delta === null
+            ? 'Connect both terminals'
+            : delta.toFixed(2) +
+              ' V' +
+              (kind === 'motor'
+                ? Math.abs(delta) < 0.01
+                  ? ' · Stopped'
+                  : delta > 0
+                    ? ' · Forward'
+                    : ' · Reverse'
+                : '')}
+        </strong>
+      )}
+      {kind === 'lights' && (
+        <div className="lightStrip">
+          {['Red', 'Yellow', 'Green'].map((name, i) => {
+            const v = read(i),
+              g = read(3),
+              on = typeof v === 'number' && typeof g === 'number' && v - g >= 2
+            return (
+              <span key={name}>
+                <i style={{ background: on ? ['#ed362d', '#ffc107', '#21b35b'][i] : '#dadbdc' }} />
+                {name} {on ? 'on' : 'off'}
+              </span>
+            )
+          })}
+        </div>
+      )}
       {kind === 'digital' && (
         <>
           <small>
@@ -767,7 +837,7 @@ export function BlockInspector({
         </button>
       )}
       {kind === 'dip' && (
-        <div className="swatches">
+        <div className="matrixKeys">
           {Array.from({ length: b.pins.length / 2 }, (_, i) => (
             <button
               key={i}
@@ -776,7 +846,9 @@ export function BlockInspector({
               aria-pressed={!!(b.state & (1 << i))}
               style={{ backgroundColor: b.state & (1 << i) ? '#2563eb' : '#d6d5d4' }}
               onClick={() => state(b.state ^ (1 << i))}
-            />
+            >
+              {i + 1}
+            </button>
           ))}
         </div>
       )}
@@ -787,7 +859,7 @@ export function BlockInspector({
             {b.state ? Math.floor((b.state - 1) / 4) + 1 : '—'} · column{' '}
             {b.state ? ((b.state - 1) % 4) + 1 : '—'}
           </small>
-          <div className="swatches">
+          <div className="matrixKeys">
             {Array.from({ length: 16 }, (_, i) => (
               <button
                 key={i}
@@ -831,6 +903,7 @@ export function BlockInspector({
           />
         </label>
       )}
+      {b.pins.length > 0 && <Terminals block={b} change={change} {...wiring} />}
       {kind === 'io' && (
         <label>
           Terminal names
@@ -840,15 +913,25 @@ export function BlockInspector({
             onChange={(e) => setPins(e.target.value)}
             onBlur={() => {
               const next = pins.trim().split(/\s+/).filter(Boolean)
+              setPinError('')
               if (!next.length || next.length > 96 || next.some((name) => name.length > 20)) {
+                setPinError('Enter 1–96 pin names, up to 20 characters each.')
                 setPins(b.pins.join(' '))
                 return
               }
-              if (next.join(' ') !== b.pins.join(' ')) change({ ...b, pins: next }, false)
+              const removed = new Set(b.pins.map((_, i) => terminal(b, i)).slice(next.length))
+              if (wiring.circuit.parts.some((p) => removed.has(p.a) || removed.has(p.b))) {
+                setPinError('Disconnect the affected terminals before removing them.')
+                setPins(b.pins.join(' '))
+                return
+              }
+              if (next.join(' ') !== b.pins.join(' '))
+                change({ ...b, pins: next, drive: next.map((_, i) => b.drive[i] ?? null) }, false)
             }}
           />
         </label>
       )}
+      {pinError && <small role="alert">{pinError}</small>}
       {(kind === 'note' || kind === 'io') && (
         <label>
           {kind === 'note' ? 'Comment' : 'Note'}
@@ -864,15 +947,19 @@ export function BlockInspector({
         </label>
       )}
       {kind === 'driver' && (
-        <small>Dual H-bridge outputs follow ENA/IN1/IN2 and ENB/IN3/IN4 relative to GND.</small>
+        <small>
+          Connect motor power and GND. Drive enable and direction pins HIGH or LOW. Logic power is implicit.
+          The TB6612 also requires STBY HIGH.
+        </small>
       )}
       {kind === 'relay' && <small>Contacts switch when IN is driven HIGH (at least 2 V).</small>}
       {kind === 'bread' && <small>Five-hole vertical strips share each terminal net.</small>}
       {kind === 'note' && <small>Labels are placed on the bench and saved with the project.</small>}
-      {b.pins.length <= 20 && (
-        <small>
-          {b.pins.map((name, i) => i + 1 + '. ' + name).join(' · ')}
-        </small>
+      {b.pins.length > 0 && (
+        <button onClick={example}>
+          <FileCode2 />
+          Generate project sketch
+        </button>
       )}
       <button onClick={remove}>
         <Trash2 />

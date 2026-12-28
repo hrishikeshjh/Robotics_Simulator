@@ -350,7 +350,13 @@ export function required(t: Target, devices: Device[], code = '') {
   }
   return dependencies(names)
 }
-export function sketch(t: Target, devices: Device[], indicator = false,inputs:{pin:number;analog:boolean;pullup:boolean}[]=[]) {
+export type SketchPin = {
+  pin: number
+  analog: boolean
+  pullup: boolean
+  pattern?: 'enable' | 'toggle' | 'reverse' | 'red' | 'yellow' | 'green'
+}
+export function sketch(t: Target, devices: Device[], indicator = false, inputs: SketchPin[] = []) {
   const headers = required(t, devices)
     .filter((n) => n !== 'Adafruit Unified Sensor')
     .map((n) => '#include <' + catalog.find((l) => l.name === n)!.header + '>')
@@ -456,14 +462,37 @@ export function sketch(t: Target, devices: Device[], indicator = false,inputs:{p
       output('Stepper steps', '256')
     }
   }
-  if (distance && indicator && !inputs.some(i=>i.pin===23) && t === 'esp32' && !devices.some((d) => d.pins.includes(23))) {
+  if (
+    distance &&
+    indicator &&
+    !inputs.some((i) => i.pin === 23) &&
+    t === 'esp32' &&
+    !devices.some((d) => d.pins.includes(23))
+  ) {
     setup.push('pinMode(23, OUTPUT);')
     loop.push('digitalWrite(23, ' + distance + ' < 80 ? HIGH : LOW);')
   }
-  for(const input of inputs){
-    const pin=input.pin
-    setup.push('pinMode('+pin+', '+(input.pullup?'INPUT_PULLUP':'INPUT')+');')
-    output(gpio(pin,t)+(input.analog?' ADC':' level'),input.analog?read(pin):'digitalRead('+pin+')')
+  const patterns = {
+    enable: 'HIGH',
+    toggle: '(millis() / 1000) % 2',
+    reverse: '1 - (millis() / 1000) % 2',
+    red: '(millis() / 1000) % 3 == 0',
+    green: '(millis() / 1000) % 3 == 1',
+    yellow: '(millis() / 1000) % 3 == 2',
+  }
+  for (const input of inputs) {
+    const pin = input.pin
+    if (input.pattern) {
+      setup.push('pinMode(' + pin + ', OUTPUT);')
+      loop.push('digitalWrite(' + pin + ', ' + patterns[input.pattern] + ');')
+      output(gpio(pin, t) + ' level', 'digitalRead(' + pin + ')')
+      continue
+    }
+    setup.push('pinMode(' + pin + ', ' + (input.pullup ? 'INPUT_PULLUP' : 'INPUT') + ');')
+    output(
+      gpio(pin, t) + (input.analog ? ' ADC' : ' level'),
+      input.analog ? read(pin) : 'digitalRead(' + pin + ')',
+    )
   }
   if (!devices.length && !inputs.length) {
     const pin = t === 'esp32' ? 23 : 'A2'

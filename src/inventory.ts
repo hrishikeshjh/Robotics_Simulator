@@ -31,14 +31,6 @@ export function validList(items: unknown): items is Planned[] {
   }
   return true
 }
-export function adjustList(list: Planned[], item: Reference, delta: 1 | -1) {
-  const key = referenceKey(item)
-  const existing = list.find((p) => referenceKey(p) === key)
-  if (!existing) return delta === 1 && list.length < 1000 ? [...list, { ...item, quantity: 1 }] : list
-  if (existing.quantity === 1 && delta < 0) return list.filter((p) => p !== existing)
-  return list.map((p) => (p === existing ? { ...p, quantity: Math.min(999, p.quantity + delta) } : p))
-}
-
 // Only map exact picker entries. URL slugs can lose decimal points, package data and polarity.
 const equivalents = new Map<string, Model>([
   ['74HC00 Quad NAND', '74HC00'],

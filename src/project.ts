@@ -1,4 +1,4 @@
-import {validBlocks,socketMap} from './blocks.ts'
+import { breadStrip, validBlocks, socketMap } from './blocks.ts'
 import { validList, type Planned } from './inventory.ts'
 import { boardPins, holes, type Circuit, type Part } from './circuit.ts'
 import { allowed, gpio, models, signalNames } from './hardware.ts'
@@ -22,10 +22,10 @@ export function readProject(text: string): Project {
   const data = JSON.parse(text)
   // Existing saves predate version tags but have the same shape.
   if (data.version !== undefined && data.version !== 1) throw Error('Unsupported project version')
-  const { layout, parts, target = 'uno', devices = [], blocks=[] } = data.circuit
+  const { layout, parts, target = 'uno', devices = [], blocks = [] } = data.circuit
   if (!['esp32', 'uno'].includes(target) || !Array.isArray(devices) || devices.length > 20) throw Error()
-  if(!validBlocks(blocks))throw Error('Invalid prototype terminals')
-  const sockets = {...boardPins(target),...socketMap(blocks)}
+  if (!validBlocks(blocks)) throw Error('Invalid prototype terminals')
+  const sockets = { ...boardPins(target), ...socketMap(blocks) }
   if (
     (data.planned !== undefined && !validList(data.planned)) ||
     (data.lab !== undefined && data.lab !== 'd9' && data.lab !== 'pulses') ||
@@ -57,7 +57,9 @@ export function readProject(text: string): Project {
     for (const pin of [p.a, p.b]) {
       if (
         typeof pin !== 'string' ||
-        (!Object.hasOwn(holes, pin) && !(p.kind === 'wire' && Object.hasOwn(sockets, pin))) ||
+        (!Object.hasOwn(holes, pin) &&
+          !breadStrip(pin, blocks).length &&
+          !(p.kind === 'wire' && Object.hasOwn(sockets, pin))) ||
         used.has(pin)
       )
         throw Error()
@@ -65,7 +67,10 @@ export function readProject(text: string): Project {
     }
   }
   const ids = new Set(parts.map((p: Part) => p.id))
-  for(const b of blocks){if(ids.has(b.id))throw Error();ids.add(b.id)}
+  for (const b of blocks) {
+    if (ids.has(b.id)) throw Error()
+    ids.add(b.id)
+  }
   for (const d of devices) {
     if (
       !models.includes(d.model) ||

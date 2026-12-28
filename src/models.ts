@@ -1,4 +1,4 @@
-import {blockSize,localPin,family,type Block} from './blocks'
+import { blockSize, localPin, family, type Block } from './blocks'
 import { isLogic, packagePin } from './logic'
 import { isBasic, espRows, gpio, signalNames, isDHT, isMQ, type Device, type Target } from './hardware'
 import * as T from 'three/webgpu'
@@ -106,7 +106,7 @@ function print(
     transparent: true,
     depthWrite: false,
   })
-  m.userData.dynamic=true
+  m.userData.dynamic = true
   const o = mesh(g, new T.PlaneGeometry(w, d), m, x, y, z)
   o.rotation.x = -pi / 2
   o.castShadow = false
@@ -451,10 +451,16 @@ export function wireCurve(
     b,
   ])
 }
-export function partModel(p: Part, layout: Layout, target?: Target, deviceEnd?: T.Vector3,extra?:Record<string,Point>) {
+export function partModel(
+  p: Part,
+  layout: Layout,
+  target?: Target,
+  deviceEnd?: T.Vector3,
+  extra?: Record<string, Point>,
+) {
   const g = group()
-  const a = new T.Vector3(...endpoint(p.a, layout, target,extra)),
-    b = deviceEnd ?? new T.Vector3(...endpoint(p.b, layout, target,extra))
+  const a = new T.Vector3(...endpoint(p.a, layout, target, extra)),
+    b = deviceEnd ?? new T.Vector3(...endpoint(p.b, layout, target, extra))
   const v = (x: number, y: number, z: number) => new T.Vector3(x, y, z)
   function tube(path: T.Vector3[], r: number, m: T.Material) {
     mesh(g, new T.TubeGeometry(new T.CatmullRomCurve3(path), 48, r, 12, false), m, 0, 0, 0)
@@ -1003,43 +1009,96 @@ export function signalCable(d: Device, index: number, layout: Layout, t: Target,
 }
 
 // Schematic breakout carriers keep simulated terminals distinct from a physical footprint.
-export function blockModel(b:Block){
-  const g=group(),[w,d]=blockSize(b),kind=family(b)
-  if(kind==='bread'){
-    box(g,white,0,1.5,0,w,3,d,0.7)
-    box(g,cream,0,3.05,0,w-2,0.1,3)
-    b.pins.forEach((_,i)=>{
-      const [x,y,z]=localPin(b,i)
-      box(g,chip,x,y-0.1,z,1.25,0.2,1.25)
+export function blockModel(b: Block) {
+  const g = group(),
+    [w, d] = blockSize(b),
+    kind = family(b)
+  if (kind === 'bread') {
+    box(g, white, 0, 1.5, 0, w, 3, d, 0.7)
+    box(g, cream, 0, 3.05, 0, w - 2, 0.1, 3)
+    b.pins.forEach((_, i) => {
+      const [x, y, z] = localPin(b, i)
+      box(g, chip, x, y - 0.1, z, 1.25, 0.2, 1.25)
     })
-    print(g,0,3.23,0,w,3,c=>{
-      for(let col=0;col<b.pins.length/10;col+=1)text(c,String(col+1),localPin(b,col*10)[0],0,1.05,'#494745')
-    },12)
-  }else{
-    const source=kind==='source',isNote=kind==='note'
-    box(g,isNote?cream:source?black:blue,0,1.4,0,w,2.6,d,0.75)
-    if(!isNote){
-      for(const side of [-1,1])screw(g,(w/2-2)*side,2.78,0,0.95)
-      box(g,source?red:chip,0,3.05,0,w-8,0.7,8,0.32)
-      b.pins.forEach((_,i)=>{
-        const [x,y,z]=localPin(b,i)
-        box(g,black,x,y-0.95,z,3.5,1.8,3.5,0.2)
-        cyl(g,gold,x,y,z,1.04,0.25)
-        cyl(g,voidMat,x,y+0.15,z,0.62,0.16)
+    print(
+      g,
+      0,
+      3.23,
+      0,
+      w,
+      3,
+      (c) => {
+        for (let col = 0; col < b.pins.length / 10; col += 1)
+          text(c, String(col + 1), localPin(b, col * 10)[0], 0, 1.05, '#494745')
+      },
+      12,
+    )
+  } else {
+    const source = kind === 'source',
+      isNote = kind === 'note'
+    box(g, isNote ? cream : source ? black : blue, 0, 1.4, 0, w, 2.6, d, 0.75)
+    if (!isNote) {
+      for (const side of [-1, 1]) screw(g, (w / 2 - 2) * side, 2.78, 0, 0.95)
+      box(g, source ? red : chip, 0, 3.05, 0, w - 8, 0.7, 8, 0.32)
+      if (kind === 'lights') {
+        g.userData.lamps = ['#ff2214', '#ffc000', '#05ef48'].map((color, i) => {
+          const lens = mat('#302829')
+          lens.userData.dynamic = true
+          lens.emissive.set(color)
+          lens.emissiveIntensity = 0
+          cyl(g, black, (i - 1) * 7, 3.8, 0, 3.15, 1)
+          cyl(g, lens, (i - 1) * 7, 4.42, 0, 2.65, 0.8)
+          return lens
+        })
+      }
+      b.pins.forEach((_, i) => {
+        const [x, y, z] = localPin(b, i)
+        box(g, black, x, y - 0.95, z, 3.5, 1.8, 3.5, 0.2)
+        cyl(g, gold, x, y, z, 1.04, 0.25)
+        cyl(g, voidMat, x, y + 0.15, z, 0.62, 0.16)
       })
     }
-    print(g,0,isNote?2.75:3.46,0,w,d,c=>{
-      const title=isNote?b.note||'Comment':b.name
-      const max=Math.floor((w-9)/1.16)
-      const lines=isNote?title.match(/.{1,22}/g)?.slice(0,7)??[]:[title.length>max?title.slice(0,max-1)+'…':title]
-      lines.forEach((line,i)=>text(c,line,0,isNote?(i-(lines.length-1)/2)*2.5:-1.2,1.68,isNote?'#252526':'#fafafa'))
-      if(!isNote) text(c,b.id+'   /   '+kind.toUpperCase(),0,1.63,1.14,source?'#ffffff':'#86ccff')
-      b.pins.forEach((name,i)=>{
-        const [x,,z]=localPin(b,i)
-        text(c,name.slice(0,6),x,Math.sign(z)*5.66,Math.min(1.36,6/Math.max(1,name.length)), '#fff')
-      })
-    },16)
+    print(
+      g,
+      0,
+      isNote ? 2.75 : 3.46,
+      0,
+      w,
+      d,
+      (c) => {
+        const title = isNote ? b.note || 'Comment' : b.name
+        const max = Math.floor((w - 9) / 1.16)
+        const lines = isNote
+          ? (title.match(/.{1,22}/g)?.slice(0, 7) ?? [])
+          : [title.length > max ? title.slice(0, max - 1) + '…' : title]
+        if (kind !== 'lights')
+          lines.forEach((line, i) =>
+            text(
+              c,
+              line,
+              0,
+              isNote ? (i - (lines.length - 1) / 2) * 2.5 : -1.2,
+              1.68,
+              isNote ? '#252526' : '#fafafa',
+            ),
+          )
+        if (!isNote && kind !== 'lights')
+          text(c, b.id + '   /   ' + kind.toUpperCase(), 0, 1.63, 1.14, source ? '#ffffff' : '#86ccff')
+        b.pins.forEach((name, i) => {
+          const [x, , z] = localPin(b, i)
+          text(
+            c,
+            name.slice(0, 6),
+            x,
+            Math.sign(z) * 5.66,
+            Math.min(1.36, 6 / Math.max(1, name.length)),
+            '#fff',
+          )
+        })
+      },
+      16,
+    )
   }
-  g.add(contact(w,d))
+  g.add(contact(w, d))
   return batch(g)
 }

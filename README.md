@@ -91,12 +91,20 @@ Switch boards using the chip menu in the header. The first ESP32 project include
 
 ## Component catalog
 
-Open **Add parts** to choose a working model or plan a build.
+**Add parts → Catalog** opens the 242 entries observed in [Cirkit Designer’s public Simulation Parts picker](https://app.cirkitdesigner.com/project) with beta parts off. Select a row to place the component or start breadboard placement. The catalog includes the comment tool and board choices. The board picker sets the active Uno or ESP32 runtime. Additional controllers placed from the catalog are editable I/O modules.
 
-- **Bench** places simulated parts. **Logic** contains ten DIP-14 models. Pick a chip, open **Truth table & datasheet**, then **Generate project sketch → Use sketch → Run**. Compare the row number and each Y output in Serial Monitor. Each chip reserves twelve GPIOs. Pins 7 and 14 use virtual power.
-- **Catalog** starts with 242 distinct entries observed in [Cirkit Designer’s Simulation Parts picker](https://app.cirkitdesigner.com/project) on 27 December 2026 with beta parts off. This includes the board choices and the comment tool. **Place** names the available Simtronix equivalent. There are 33 module links, four LED colors and a resistor. Other entries are references. The Uno and ESP32 workspaces are available through the board picker.
-- **Documentation index** searches 14,131 public component paths from the [Cirkit sitemap](https://docs.cirkitdesigner.com/sitemap.xml). This separate index overlaps the picker and loads on demand. Search by model or the first eight characters of a record ID. Open a result to check the original documentation. URL labels can omit decimals or units. Ten paths have no label. Unique IDs keep same-name variants separate.
-- **List** stores planned quantities. Use **+** and **−** to update them. The list follows project autosave and JSON export/import. Planning a part leaves the bench, running sketch and assigned pins unchanged.
+- **Bench** offers dedicated models. For example, add a 74HC86, open its truth table and generate a sketch to test every gate.
+- **Catalog** offers 38 existing models or variants, 90 electrical or interactive pin models, 113 editable I/O modules and a comment tool. A pin model uses schematic terminal positions. It can have simplified behavior such as a manually adjustable sensor signal, ideal power source or relay contact.
+- **Custom I/O** searches 14,131 public [component identifiers](https://docs.cirkitdesigner.com/sitemap.xml) on demand. These overlap the catalog. A source record opens a configurable breakout with four initial terminals. Check the source pinout and replace the terminal names with a space-separated list. Select a terminal to monitor it, drive LOW or HIGH, or set a voltage. These controls emulate signals manually. They do not implement a device’s internal firmware, timing or bus protocol.
+- **On bench** reopens an existing catalog module, including its wiring and settings. Drag between sockets or pick a terminal and use **Connect to**. Green dots indicate occupied sockets. **Trace** opens the meter. Moves, controls, terminal definitions and wires persist with project saves and exports. Existing projects retain any legacy planning data.
+
+### Try a working prototype
+
+1. On the Uno, add **PIR Motion Sensor** from **Catalog**. Choose **OUT** and connect it to **D8**.
+2. Choose **Generate project sketch → Use sketch → Run simulation**. The sketch prints the input level.
+3. Open **Add parts → On bench → PIR Motion Sensor** and click **Drive HIGH**. The serial reading changes from 0 to 1. Use **Drive LOW** to reset it.
+
+For a traffic light, wire R, Y and G directly to D8, D9 and D10 and connect GND to a free ground socket. Generate a fresh sketch and run to cycle the lamps. With a different controller, use free output-capable GPIOs. On the L298N, connect VS and GND to the motor supply, ENA, IN1 and IN2 directly to separate GPIOs, and OUT1 and OUT2 to the motor. The generated sketch reverses direction. The motor inspector reports terminal voltage and polarity.
 
 The index contains public identifiers only. It cannot establish the contents of private libraries, validate dimensions or imply simulation compatibility. To refresh it, download the public sitemap and run `node scripts/index-parts.mjs /path/to/sitemap.xml`. Compare the picker separately against `src/parts-inventory.txt` and review the mapping tests. Source labels, counts and URL coverage are snapshots.
 
@@ -122,7 +130,7 @@ The index contains public identifiers only. It cannot establish the contents of 
 | DC gearmotor | A virtual PWM/direction driver with shaft load, inertia and a nominal no-load speed of 240 rpm. |
 | 28BYJ-48 | A virtual ULN2003 driver, 2,048 commanded steps per revolution in the example. No torque or missed-step simulation. |
 
-Module signal leads connect directly to the controller. Reassign them by dragging the board plug or using the inspector. Power, common ground, motor drivers and required 3.3 V level conversion are implicit. Real hardware needs those circuits. The scene is not a complete physical wiring guide. Only the breadboard LED, resistor and jumper network participates in the DC solver. Do not use this model to determine safe electrical limits or gas exposure.
+Dedicated module leads connect directly to the controller with implicit power and ground. Catalog terminals also support jumpers between modules and breadboard strips. Analog and digital signal controls, relay logic and driver logic use virtual power. Ideal H-bridge outputs require a motor supply and ground. The digital model omits current limiting, diode losses, transients, PWM switching and motor torque. All sources use a common voltage reference. The added breadboards model five-hole terminal strips without side rails. Check physical pin ordering, power, voltage conversion and protection against manufacturer documentation before building hardware.
 
 The Uno without modules runs compiled ATmega328P firmware via AVR8js. The bundled Blink firmware works without a compiler. The DC model samples GPIO output states every 20 simulated milliseconds and may miss rapid PWM edges. The probe distinguishes floating contacts, conflicting drivers and unsupported measurements from zero. Logic labels use approximate 25% and 75% supply thresholds. Pull-ups are modeled as 30 kΩ. This is a sampled DC view. The meter uses average PWM voltage in API mode. Use Scope or Logic for pulse timing.
 

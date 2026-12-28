@@ -52,7 +52,15 @@ import { pulseLab } from './pulseLab'
 import { SignalHistory } from './signals'
 import { d9 } from './d9'
 import { start, holes, boardPins, label, type Circuit, type Part } from './circuit'
-import { createBlock, removeBlock, socketMap, terminalName, type Block } from './blocks'
+import {
+  breadStrip,
+  blockSize,
+  createBlock,
+  removeBlock,
+  socketMap,
+  terminalName,
+  type Block,
+} from './blocks'
 import { blockInputs } from './blockSignals'
 import type { Engine, Tool } from './scene'
 import {
@@ -308,9 +316,16 @@ function App() {
       if (devices.length >= 20) throw Error('This project has reached the 20-module limit.')
       let index = 0
       let d = createDevice(m, target, new Set(used), index)
-      while (index < 28 && devices.some((o) => Math.abs(o.x - d.x) < 35 && Math.abs(o.z - d.z) < 28))
+      while (
+        devices.some((o) => Math.abs(o.x - d.x) < 35 && Math.abs(o.z - d.z) < 28) ||
+        circuit.blocks?.some((b) => {
+          const [w, h] = blockSize(b)
+          return Math.abs(b.x - d.x) < w / 2 + 22 && Math.abs(b.z - d.z) < h / 2 + 18
+        })
+      ) {
         d = createDevice(m, target, new Set(used), ++index)
-      if (target === 'uno' && index === 1) d.x = 54
+        if (target === 'uno' && index === 1) d.x = 54
+      }
       commit({ ...circuit, devices: [...devices, d] })
       choose('select')
       setSelected(d.id)
@@ -342,14 +357,9 @@ function App() {
     }
   }
   function updateBlock(b: Block, live = false) {
-    const attached = (id: string) => {
-      if (!id.startsWith(b.id + ':')) return true
-      return Number(id.slice(b.id.length + 1)) <= b.pins.length
-    }
     const next: Circuit = {
       ...circuit,
       blocks: (circuit.blocks ?? []).map((o) => (o.id === b.id ? b : o)),
-      parts: circuit.parts.filter((p) => attached(p.a) && attached(p.b)),
     }
     if (!live) {
       commit(next)
@@ -402,7 +412,7 @@ function App() {
       toast('This project has reached the 100-part limit.')
       return
     }
-    if (!pin || (!holes[pin] && tool !== 'wire')) {
+    if (!pin || (!holes[pin] && !breadStrip(pin, circuit.blocks).length && tool !== 'wire')) {
       toast(tool === 'wire' ? 'Choose a header pin or breadboard hole.' : 'Select a hole on the breadboard.')
       return
     }
@@ -503,7 +513,7 @@ function App() {
     scene.current?.tool(tool, tool === 'probe' ? probePin : selected, wireColor)
   }, [tool, selected, wireColor, probePin, backend])
   useEffect(() => {
-    scene.current?.light(sample ? meter.currents : {})
+    scene.current?.light(sample ? meter.currents : {}, meter.read, meter.net)
   }, [meter, sample, backend])
   useEffect(() => {
     try {
@@ -874,6 +884,10 @@ function App() {
             {popup === 'parts' && (
               <Parts
                 saved={circuit.blocks}
+                inspect={(id) => {
+                  choose('select')
+                  setSelected(id)
+                }}
                 place={place}
                 choose={(kind, color) => {
                   setLedColor(color ?? '#ff2414')
@@ -951,7 +965,10 @@ function App() {
           )}
           {block && (
             <BlockInspector
+              key={block.id}
               block={block}
+              wiring={{ circuit, meter, rewire: commit, probe }}
+              example={() => setPopup('generate')}
               target={target}
               change={updateBlock}
               remove={() => remove(block.id)}
@@ -969,7 +986,8 @@ function App() {
               {part ? (
                 <>
                   <small>
-                    {label(part.a)} → {label(part.b)}{' '}
+                    {terminalName(label(part.a), circuit.blocks)} →{' '}
+                    {terminalName(label(part.b), circuit.blocks)}{' '}
                     {sample &&
                       part.kind !== 'wire' &&
                       (meter.unsafe.has(part.id)
@@ -1222,8 +1240,8 @@ function App() {
               </button>
             </div>
             <p>
-              {boards[target]} · {devices.length} modules. Replace the current sketch with an example for the
-              assigned pins. Undo in the editor to recover the previous code.
+              {boards[target]} · {devices.length + (circuit.blocks?.length ?? 0)} modules. Replace the current
+              sketch with an example for the assigned pins. Undo in the editor to recover the previous code.
             </p>
             <pre>
               {sketch(

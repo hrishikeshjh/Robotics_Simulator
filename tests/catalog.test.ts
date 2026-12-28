@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
-import { adjustList, benchModel, fromPath, normalizePart, referenceKey, validPath } from '../src/inventory.ts'
+import { benchModel, fromPath, normalizePart, referenceKey, validPath } from '../src/inventory.ts'
 import { start } from '../src/circuit.ts'
 import { readProject, encodeProject } from '../src/project.ts'
 import { createDevice, gpio, models, ntcOhms, signalNames, sketch, switches } from '../src/hardware.ts'
@@ -32,17 +32,11 @@ test('stable picker inventory and documentation URLs stay distinct from runnable
   assert.equal(benchModel(fromPath(paths.find((p) => p.endsWith('/74hc00'))!)), undefined)
 })
 
-test('planned quantities survive project round trips without conflating duplicate slugs or changing circuits', () => {
+test('legacy planned quantities survive project round trips without conflating duplicate slugs or changing circuits', () => {
   const duplicates = paths.filter((p) => p.endsWith('/esp32')).map(fromPath)
   assert.ok(duplicates.length >= 2)
-  const a = adjustList([], duplicates[0], 1)
-  const b = adjustList(adjustList(a, duplicates[0], 1), duplicates[1], 1)
-  const planned = adjustList(b, { name: 'Raspberry Pi Pico' }, 1)
-  assert.deepEqual(
-    planned.map((p) => p.quantity),
-    [2, 1, 1],
-  )
-  assert.deepEqual(adjustList(adjustList(b, duplicates[0], -1), duplicates[1], -1), a)
+  const a = [{ ...duplicates[0], quantity: 2 }]
+  const planned = [...a, { ...duplicates[1], quantity: 1 }, { name: 'Raspberry Pi Pico', quantity: 1 }]
   const project = { name: 'Inventory', circuit: start, code: '', planned }
   assert.deepEqual(readProject(encodeProject(project)), project)
   for (const invalid of [

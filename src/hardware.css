@@ -607,8 +607,13 @@ aside {
   line-height: 1.5;
   padding: 1px 4px;
 }
-.inventoryRows span {overflow-wrap:anywhere; min-width:0}
-.catalog .inventoryRows button > svg:last-child {color:var(--secondary)}
+.inventoryRows span {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.catalog .inventoryRows button > svg:last-child {
+  color: var(--secondary);
+}
 .catalog .choices .moreParts {
   justify-content: center;
   color: var(--secondary-ink);
@@ -638,4 +643,122 @@ aside {
   color: var(--secondary-ink);
   background: var(--secondary-soft);
   font-weight: 600;
+}
+.inspector.blockInspector {
+  width: min(306px, calc(100vw - 22px));
+  overflow-wrap: anywhere;
+}
+.blockInspector .row b {
+  line-height: 1.25;
+  min-width: 0;
+  white-space: normal;
+}
+.blockInspector .row button {
+  flex: none;
+}
+.blockInspector small {
+  line-height: 1.45;
+  color: #60616a;
+  white-space: normal;
+}
+.blockInspector .blockDocs {
+  margin: 0 8px 8px;
+  color: var(--secondary-ink);
+  font-size: 13px;
+}
+.terminals {
+  background: #f6f8fb;
+  border: 1px solid #dfe4eb;
+  border-radius: 10px;
+  margin: 4px;
+  padding: 10px;
+  display: grid;
+  gap: 10px;
+  font-size: 13px;
+}
+.terminalHeader,
+.driveModes,
+.lightStrip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 560;
+}
+.terminalHeader output {
+  margin-left: auto;
+  color: var(--secondary-ink);
+  font-variant-numeric: tabular-nums;
+}
+.terminalKeys,
+.matrixKeys {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(58px, 1fr));
+  gap: 5px;
+}
+.matrixKeys {
+  grid-template-columns: repeat(4, 1fr);
+  margin: 3px 7px;
+}
+.matrixKeys button[aria-pressed='true'] {
+  color: white;
+}
+.device .terminals button,
+.matrixKeys button {
+  font-size: 12px;
+  justify-content: center;
+  padding: 7px 4px;
+  min-width: 0;
+  gap: 4px;
+  line-height: 1.35;
+  white-space: normal;
+  border: 1px solid #dde1e7;
+  background: white;
+}
+.device .terminals button.active {
+  border-color: var(--secondary-border);
+  background: var(--secondary-soft);
+}
+.terminalKeys i {
+  display: block;
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #c1c6cd;
+}
+.terminalKeys .wired {
+  background: #159866;
+}
+.blockInspector .terminals label {
+  padding: 0;
+  gap: 5px;
+}
+.blockInspector .terminals select {
+  width: 100%;
+}
+.driveModes button {
+  flex: 1;
+}
+.device .terminals .testTerminal {
+  color: var(--secondary-ink);
+  padding: 3px;
+  border: 0;
+  background: transparent;
+}
+.lightStrip {
+  margin: 4px 4px 12px;
+  justify-content: space-around;
+  font-size: 12px;
+}
+.lightStrip i {
+  display: block;
+  width: 22px;
+  height: 22px;
+  margin: 0 auto 6px;
+  border-radius: 50%;
+}
+.catalog .inventoryTabs button {
+  font-size: 12px;
+  padding-inline: 2px;
+  min-width: 0;
 }
