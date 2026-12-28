@@ -1,3 +1,4 @@
+import {Diagnostics} from './Diagnostics'
 import {Vault,type Remote} from './Vault'
 import { Plot } from './Plot'
 import {lightLab} from './lightLab'
@@ -741,6 +742,7 @@ function App() {
               >
                 <Download /> Export project
               </button>
+              <button onClick={()=>toggle('diagnostics')}><Activity/> Check circuit</button>
               <button onClick={()=>toggle('vault')}><FolderOpen/> Projects &amp; history</button>
               <button onClick={() => file.current?.click()}>
                 <FolderOpen /> Open project
@@ -1292,6 +1294,7 @@ function App() {
           }}
         />
       )}
+      {popup==='diagnostics'&&<Diagnostics code={py?'':code} meter={meter} circuit={circuit} close={()=>setPopup('')} locate={pin=>{setWorld(false);probe(pin)}} apply={next=>{commit(next);choose('select');setWorld(false);scene.current?.fit()}}/>}
       {popup==='vault'&&<Vault project={project} open={open} remote={remote} connect={connectRemote} incoming={incoming} close={()=>{
         if(incoming){window.history.replaceState(null,'',location.pathname+location.search);setIncoming('')}
         setPopup('')
