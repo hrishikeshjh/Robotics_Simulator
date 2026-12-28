@@ -48,6 +48,7 @@ import firmware from './blink.hex?raw'
 import { Probe } from './Probe'
 import { measure, type Sample } from './meter'
 import { tidyWires } from './routing'
+import { motorLab } from './motorLab'
 import { pulseLab } from './pulseLab'
 import { SignalHistory } from './signals'
 import { d9 } from './d9'
@@ -56,6 +57,7 @@ import {
   breadStrip,
   blockSize,
   createBlock,
+  family,
   removeBlock,
   socketMap,
   terminalName,
@@ -724,6 +726,9 @@ function App() {
               <button onClick={() => toggle('pulses')}>
                 <Activity /> PWM &amp; servo lab
               </button>
+              <button onClick={() => toggle('motors')}>
+                <ArrowLeftRight /> Dual motor lab
+              </button>
               <button onClick={() => toggle('new')}>
                 <Plus /> Clear breadboard
               </button>
@@ -1279,7 +1284,7 @@ function App() {
           </section>
         </div>
       )}
-      {['settings', 'reset', 'new', 'lab', 'pulses'].includes(popup) && (
+      {['settings', 'reset', 'new', 'lab', 'pulses', 'motors'].includes(popup) && (
         <div className="shade" onClick={() => setPopup('')}>
           <section role="dialog" onClick={(e) => e.stopPropagation()}>
             <div className="row">
@@ -1288,11 +1293,13 @@ function App() {
                   ? 'Workspace settings'
                   : popup === 'pulses'
                     ? 'PWM & servo lab'
-                    : popup === 'lab'
-                      ? 'D9 LED lab'
-                      : popup === 'reset'
-                        ? 'Restore ' + (target === 'uno' ? 'Blink' : 'ESP32') + ' example?'
-                        : 'Clear breadboard?'}
+                    : popup === 'motors'
+                      ? 'Dual motor lab'
+                      : popup === 'lab'
+                        ? 'D9 LED lab'
+                        : popup === 'reset'
+                          ? 'Restore ' + (target === 'uno' ? 'Blink' : 'ESP32') + ' example?'
+                          : 'Clear breadboard?'}
               </b>
               <button aria-label="Close" onClick={() => setPopup('')}>
                 <X />
@@ -1333,11 +1340,12 @@ function App() {
                   {backend} · {boards[target]} · Local autosave
                 </small>
               </>
-            ) : popup === 'pulses' ? (
+            ) : popup === 'pulses' || popup === 'motors' ? (
               <>
                 <p>
-                  Compare LED brightness control with a servo signal. Run the example, pause the logic
-                  analyzer and change the duty cycle or pulse width in the sketch.
+                  {popup === 'motors'
+                    ? 'Run the sketch to drive two gear motors at different duty cycles. Motor B reverses every two seconds. Open the U2 rocker switch to cut motor power while the controller keeps running.'
+                    : 'Compare LED brightness control with a servo signal. Run the example, pause the logic analyzer and change the duty cycle or pulse width in the sketch.'}
                 </p>
                 <p>
                   This replaces the current {target === 'uno' ? 'Uno' : 'ESP32'} circuit and sketch. Export
@@ -1347,11 +1355,17 @@ function App() {
                   <button
                     className="run"
                     onClick={() => {
-                      open(pulseLab(target))
-                      probe(target === 'uno' ? 'D5' : 'IO18')
+                      if (popup === 'motors') {
+                        const lab = motorLab(target)
+                        open(lab)
+                        setSelected(lab.circuit.blocks?.find((b) => family(b) === 'switch')?.id ?? '')
+                      } else {
+                        open(pulseLab(target))
+                        probe(target === 'uno' ? 'D5' : 'IO18')
+                      }
                     }}
                   >
-                    Open pulse lab
+                    {popup === 'motors' ? 'Open motor lab' : 'Open pulse lab'}
                   </button>
                 </div>
               </>
