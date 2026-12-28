@@ -2,8 +2,16 @@ import { useEffect, useState } from 'react'
 import { X, Copy, History, Cloud, Link } from 'lucide-react'
 import { encodeProject, readProject, type Project } from './project'
 import { snapshots, saveSnapshot, compare, portable, unpack, type Snapshot } from './snapshots'
+import { mergeProject } from './merge'
 import './vault.css'
-export type Remote = { id: string; revision: number; token?: string; edit: boolean; owner: boolean }
+export type Remote = {
+  id: string
+  revision: number
+  token?: string
+  edit: boolean
+  owner: boolean
+  base?: string
+}
 type Result = Remote & { body?: string; items: { id: string; title: string; revision: number }[] }
 async function request(op: string, params: object = {}): Promise<Result> {
   const res = await fetch('/api/auth/projects', {
@@ -53,13 +61,14 @@ export function Vault({
     }
   }
   async function load(params: { id?: string; token?: string }) {
-    const data = await request('open', params)
+    const data = await request('open', { id: params.id, token: params.token })
     show({
       next: readProject(data.body!),
       remote: {
         id: data.id,
         revision: data.revision,
         token: params.token,
+        base: data.body,
         owner: data.owner,
         edit: data.edit,
       },
@@ -91,7 +100,7 @@ export function Vault({
     if (!remote) return
     let active = true
     const timer = setInterval(() => {
-      request('open', remote)
+      request('open', { id: remote.id, token: remote.token, revision: remote.revision })
         .then((data) => {
           if (active) setNewer(data.revision !== remote.revision)
         })
@@ -104,13 +113,14 @@ export function Vault({
   }, [remote])
   async function save(create: boolean) {
     const data = await request(create ? 'create' : 'save', {
-      ...(!create ? remote : {}),
+      ...(!create ? { id: remote?.id, token: remote?.token, revision: remote?.revision } : {}),
       body: encodeProject(project),
     })
     connect({
       id: data.id,
       revision: data.revision,
       owner: create || !!remote?.owner,
+      base: encodeProject(project),
       edit: true,
       token: create ? undefined : remote?.token,
     })
@@ -127,9 +137,22 @@ export function Vault({
         : 'Anyone with this link can open a copy.',
     )
   }
+  const merge =
+    remote?.base &&
+    preview?.remote?.edit &&
+    preview.remote.id === remote.id &&
+    preview.remote.revision > remote.revision
+      ? mergeProject(readProject(remote.base), project, preview.next)
+      : undefined
+  async function switchTo(next: Project) {
+    await saveSnapshot('Before opening ' + next.name, project)
+    open(next)
+    connect(preview?.remote?.edit ? preview.remote : undefined)
+    close()
+  }
   const diff = preview && compare(project, preview.next)
   return (
-    <div className="shade" onClick={close}>
+    <div className="shade" onClick={pending ? undefined : close}>
       <section
         className="vault"
         role="dialog"
@@ -138,7 +161,7 @@ export function Vault({
       >
         <div className="row">
           <b>Projects &amp; history</b>
-          <button aria-label="Close" onClick={close}>
+          <button aria-label="Close" disabled={pending} onClick={close}>
             <X />
           </button>
         </div>
@@ -158,18 +181,25 @@ export function Vault({
                 Your current work will be saved as a local snapshot before switching. Review shared code
                 before running it.
               </p>
+              {merge && (
+                <p role="status">
+                  {merge.project
+                    ? 'Edits are independent. Open the merged draft to review both sets of changes before saving a new revision.'
+                    : 'Overlapping edits to ' +
+                      merge.conflicts.join(', ') +
+                      '. Your local work will be kept in a snapshot if you open the server version.'}
+                </p>
+              )}
               <div className="vaultActions">
                 <button onClick={() => show(undefined)}>Back</button>
+                {merge?.project && (
+                  <button className="primary" onClick={() => run(() => switchTo(merge.project!))}>
+                    Open merged draft
+                  </button>
+                )}
                 <button
-                  className="primary"
-                  onClick={() =>
-                    run(async () => {
-                      await saveSnapshot('Before opening ' + preview.next.name, project)
-                      open(preview.next)
-                      connect(preview.remote)
-                      close()
-                    })
-                  }
+                  className={merge?.project ? '' : 'primary'}
+                  onClick={() => run(() => switchTo(preview.next))}
                 >
                   {preview.remote?.edit ? 'Open for editing' : 'Open local copy'}
                 </button>
