@@ -64,9 +64,9 @@ Open **Project menu → PWM & servo lab** on either board. Export the current pr
 - In **Probe → Logic**, compare two GPIO channels. Change `analogWrite(led, 128)` to `analogWrite(led, 64)`, then rerun. The measured duty cycle falls from 50.2% to 25.1%. Change `writeMicroseconds(1500)` to `writeMicroseconds(2000)` to move the servo and lengthen the high pulse from 1.5 to 2 ms.
 - **Scope** plots one digital channel at its modeled voltage relative to ground. Choose a GPIO or tap a connected jumper. Use **Meter** for two-point DC readings. A disconnected output leaves a gap. Measurements use the latest complete rising-to-rising cycle, so steady levels have no frequency.
 - Select a time window from 100 µs to 5 s. Pause freezes the simulation and lets you scrub its recent history. Download the visible window as CSV with timestamps in simulated microseconds, pin names and levels. Each channel includes its initial state. Z indicates a released or unobserved signal. Stopping or restarting clears the trace.
-- The buffers hold at most 2,048 transitions per pin per worker update and 16,384 per pin over five seconds. The instrument flags overflow and discards discontinuous history.
+- The buffers hold at most 4,096 transitions per pin per worker update and 16,384 per pin over five seconds. The instrument flags overflow and discards discontinuous history.
 
-**Timing model.** Bare Uno sketches use AVR8js port transitions timestamped by the emulated 16 MHz CPU. For Uno projects with modules and all ESP32 projects, digital writes use simulated sketch time. The API model synthesizes 8-bit PWM with a 1,000 µs ESP32 period, a 1,024 µs Uno period on D5/D6 and 2,040 µs elsewhere on Uno. Servo commands repeat every 20 ms and respect the configured attachment range. Digital buttons and the IR line sensor update at runtime steps. Bus decoding, analog transients, physical jitter and exact ESP32 peripheral timing remain outside this model.
+**Timing model.** Bare Uno sketches use AVR8js port transitions timestamped by the emulated 16 MHz CPU. For Uno projects with modules and all ESP32 projects, digital writes use simulated sketch time. The API model synthesizes 8-bit PWM with a 1,000 µs ESP32 period, a 1,024 µs Uno period on D5/D6 and 2,040 µs elsewhere on Uno. Servo commands repeat every 20 ms and respect the configured attachment range. Digital buttons and the IR line sensor update at runtime steps. The analyzer decodes supported digital edge sequences. Analog transients, physical jitter and exact ESP32 peripheral timing remain outside this model.
 
 ## Wiring shortcuts
 
@@ -107,6 +107,46 @@ Switch boards using the chip menu in the header. The first ESP32 project include
 For a traffic light, wire R, Y and G directly to D8, D9 and D10 and connect GND to a free ground socket. Generate a fresh sketch and run to cycle the lamps. With a different controller, use free output-capable GPIOs. On the L298N, connect VS and GND to the motor supply, ENA, IN1 and IN2 directly to separate GPIOs, and OUT1 and OUT2 to the motor. The generated sketch reverses direction. The motor inspector reports terminal voltage and polarity.
 
 The index contains public identifiers only. It cannot establish the contents of private libraries, validate dimensions or imply simulation compatibility. To refresh it, download the public sitemap and run `node scripts/index-parts.mjs /path/to/sitemap.xml`. Compare the picker separately against `src/parts-inventory.txt` and review the mapping tests. Source labels, counts and URL coverage are snapshots.
+
+## Rover course
+
+Open **Project menu → Projects & history → Device → Save snapshot** before replacing your circuit. Choose **Project menu → Rover course → Open rover course** on Uno or ESP32.
+
+1. With the rover stopped, open **Course settings → Load timed course**, then **Run simulation**. The supplied sketch follows the line to the green marker. A clean finish requires no hits or line departures before crossing. The clock measures simulated time. **Restore default course** brings back the obstacle-avoidance experiment.
+2. Change the camera to **Follow**. Use **Serial plotter → Wheel RPM** or **Position (cm)**. The plot holds up to 200 samples and uses the simulation clock. Stop, adjust the starting pose, then run again to compare.
+3. Draw a track or place obstacles from the toolbar. Set the wall position, ramp height and location, wheel radius, drag, traction, sonar angle or IR sensor spacing. Try turning motor power off on a slope. **Circuit** opens the linked bench. Use **Rover** to return.
+4. In the sketch, change `kp`, `ki`, `kd` or `stopCm`. The serial output includes line error and counts from polling the two encoder signals. Short pulses can be missed during a delay. The telemetry counts signed wheel rotation directly.
+
+The template binds two motors (U4/U5), a rocker (U2), two encoder outputs (U6/U7), sonar and two line sensors by stable ID. Moving the associated leads changes what the sketch can read. **Use manual sensor inputs** overrides the course for bench checks. The solver uses averaged motor voltage, first-order wheel inertia, a 15 cm axle, a traction factor and a smooth full-width ramp. Gravity acts along the heading. The sonar uses a single horizontal ray against obstacle footprints. Collision checks use a circular body. Charge and current are estimates. The model omits suspension, lateral slide, motor stall, load-dependent supply sag and detailed acoustic effects.
+
+## Devices and instruments
+
+| Project menu | Experiment | Scope |
+| --- | --- | --- |
+| I²C light meter | Change the BH1750 light setting, watch the LCD and open the I²C log. Unplug SDA to see a missing acknowledgement. | Wire transfers and a simplified LCD backpack. SDA/SCL use A4/A5 on Uno and IO21/IO22 on ESP32. |
+| Stepper lab | Watch the A4988 turn a bipolar motor and reverse. Remove a coil lead to stop the commanded motion. | STEP/DIR, enable, two mode bits, power and coil checks. DRV8825, TMC2208 and TMC2209 use simplified carrier models. |
+| SPI matrix | Watch a diagonal move through the MAX7219 matrix. Inspect data and clock on D11/D13 or IO23/IO18. | Mode 0, MSB first, one device and latched row data. |
+
+**Trace and probe → Logic → Decode protocol** reads CH1 data and CH2 clock for I²C or SPI. For UART, select CH1 and a matching 8N1 baud rate. SPI assumes byte alignment. Serial monitor text alone does not generate UART pin edges. Pause and shorten the capture window if the buffer fills.
+
+Of the 113 editable I/O entries, 17 now also have device behaviors. The nine I²C models include the light sensor and LCD, two monochrome OLED page displays, MPU6050 tilt, BMP280 identity and simulated temperature registers, two RTCs and in-run 24LC32 memory. The other eight are the four stepper carriers, MAX7219 and three two-channel motor drivers (DRV8833, L9110S and MX1508). These implement selected operations. Check the inspector for required labels and manual overrides. Device-specific tests cover [I²C](tests/bus.test.ts), [SPI](tests/matrix.test.ts), [steppers](tests/stepper.test.ts) and [motor drivers](tests/blocks.test.ts).
+
+## Code and diagnostics
+
+- Press **Ctrl+Space** for completions and **Ctrl+F** to search. Recognized compiler locations link back to the editor. Print numbers or labeled fields such as `lux:720` for **Serial plotter**.
+- Insert `simBreak();` in an API-mode C++ sketch to pause at a source line. **Step 20 ms** advances virtual time at supported yield points. Remove simulation-only calls before compiling for real hardware.
+- On ESP32, switch **sketch.ino** to **main.py**. The browser loads MicroPython WebAssembly on demand. The two files save together. The simulator provides a subset of `machine.Pin`, `ADC` and `PWM`. Use `from simtronix import sleep_ms` and `await sleep_ms(50)` to yield, exchange GPIO updates and refresh inputs. This is a cooperative simulator API.
+- **Project menu → Check circuit** previews default I²C connections and selected literal pin assignments, including rover sensor constants. Apply the proposal as one undoable edit. Ambiguous assignments require review.
+- **Explain with local AI** optionally sends a bounded sample of Arduino code, pin measurements, connections and recent output to the local server, which queries Ollama at loopback with `llama3.2:3b`. It runs only on request. The model can confuse pin names and voltages. Check every suggestion with the probe. The text cannot apply edits.
+
+## Projects, examples and collaboration
+
+**Project menu → Projects & history** provides four tabs.
+
+- **Device** saves named IndexedDB snapshots. Select one to compare code, wiring and course changes before restoring. Opening a preview preserves the displaced project in device history. Clearing browser data removes these copies.
+- **Server** uses the optional sign-in setup above. Server saves are explicit. Each project keeps 20 revisions in the server SQLite database. Active editors check for new revisions every five seconds. Compare a newer version and open a merged draft for independent edits. Overlapping edits to a single part or program require manual resolution. Save the reviewed draft to publish a new revision.
+- **Share** creates a compressed snapshot in the URL fragment, including the code. Anyone with the link can read it. For server projects the owner can issue a read-only link or explicitly invite signed-in editors. Revoking links prevents future access through those links. It cannot erase copies. Localhost links require access to that same server.
+- **Examples** includes built-in labs for the selected board. On a configured server, signed-in authors can contribute a versioned example with a component, author and license, or withdraw it. Published examples contain the complete project. Anyone on that server can browse them. Board and component checks do not guarantee code quality. Review untrusted examples before running them. Opening a copy never runs it automatically.
 
 ## Dual motor lab
 
@@ -150,10 +190,10 @@ Dedicated module leads connect directly to the controller with implicit power an
 
 The Uno without modules runs compiled ATmega328P firmware via AVR8js. The bundled Blink firmware works without a compiler. The DC model samples GPIO output states every 20 simulated milliseconds and may miss rapid PWM edges. The probe distinguishes floating contacts, conflicting drivers and unsupported measurements from zero. Logic labels use approximate 25% and 75% supply thresholds. Pull-ups are modeled as 30 kΩ. This is a sampled DC view. The meter uses average PWM voltage in API mode. Use Scope or Logic for pulse timing.
 
-ESP32 projects and Uno projects with modules run in **API simulation**. A sandboxed Zig C++ compiler targets WebAssembly. A worker implements GPIO, timing, serial, analog, pulse and selected library APIs. It requires WebAssembly JSPI support in the browser. This is a C++ subset with no Arduino prototype generation, hardware registers, native ESP32 instruction execution, Wi-Fi, Bluetooth or FreeRTOS scheduling. Unmodeled libraries such as MQUnifiedsensor are available for native verification only. Use **Stop** to terminate a non-yielding sketch.
+Arduino C++ projects for ESP32 and Uno projects with modules run in **API simulation**. A sandboxed Zig C++ compiler targets WebAssembly. A worker implements GPIO, timing, serial, analog, pulse and selected library APIs. It requires WebAssembly JSPI support in the browser. This is a C++ subset with no Arduino prototype generation, hardware registers, native ESP32 instruction execution, Wi-Fi, Bluetooth or FreeRTOS scheduling. Unmodeled libraries such as MQUnifiedsensor are available for native verification only. Use **Stop** to terminate a non-yielding sketch.
 
 The local compiler and installer are for trusted use on this Linux x86-64 workstation. Run the loopback Vite server with Bash, Bubblewrap, unprivileged user namespaces and Arduino CLI with the required board cores installed at the standard paths. A static deployment alone cannot compile sketches or install packages.
 
 ## Checks
 
-Use `npm test`, `npm run build`, then `npm run preview`. Regenerate the packaged example after editing the sketch with `bash compile.sh < src/blink.ino > src/blink.hex`. See [plan.md](plan.md) for the broader roadmap.
+Use `npm test`, `npm run build`, then `npm run preview`. With the server running, run `APP=http://127.0.0.1:4173/ npm run test:ui` using the printed preview address. The Playwright check uses an in-memory project database. Set `CHROME_BIN` to a compatible Chromium executable or install Playwright Chromium. Set `HEADED=1` for a visible test window. Regenerate the packaged example after editing the sketch with `bash compile.sh < src/blink.ino > src/blink.hex`. See [plan.md](plan.md) for the broader roadmap.

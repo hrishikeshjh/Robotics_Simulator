@@ -1,18 +1,20 @@
 # Simtronix — robotics simulator product and engineering plan
 
-Build a virtual electronics workbench where a user can place parts on a breadboard, wire a circuit, write Arduino C++ in a side-by-side IDE, and run the result. The same project should eventually drive a robot in a 3D world where motion changes sensor readings and those readings affect the next decision in code.
+Build a virtual electronics workbench where a user can place parts on a breadboard, wire a circuit, write Arduino C++ in a side-by-side IDE, and run the result. The rover template closes the loop between the circuit, the running program and a 3D course.
 
 **Available today.** Simtronix includes a WebGPU bench with a WebGL 2 fallback, Arduino Uno and ESP32 workspaces, 42 bench parts, a C++ editor, library management, generated sketches, serial I/O, local autosave and project import/export. Users can route jumpers, trace electrical connections, inspect modeled GPIO levels, and measure voltage, current and passive resistance. The Uno project menu includes an interactive D9 LED lab. See the [current simulation limits](README.md#simulation-boundaries) and [working experiments](ideas.md#try-these-on-the-bench-today).
 
 **Component coverage.** All 242 observed entries in the [catalog](README.md#component-catalog) now have a placement action. They include 38 existing models or variants, 90 pin models, 113 editable I/O modules and a comment tool. The separate documentation index offers configurable I/O under 14,131 public source IDs. Users can connect catalog terminals, apply signals, probe nets, run generated sketches and save their wiring. The [prototype tests](tests/blocks.test.ts) exercise placement, persistence, breadboards, GPIO readings and an ideal motor driver.
 
-**Remaining catalog work.** Replace manual pin models with device-specific behavior in stages. Start with I²C peripherals and display controllers, then stepper drivers and encoders. Keep each device usable for wiring throughout. Validate the exact variant, physical footprint, signal range, timing and library support against manufacturer documentation. Test generated sketches on each supported board. Track beta components and diagramming-only parts separately.
+**Remaining catalog work.** Replace manual pin models with device-specific behavior in stages. Seventeen editable entries now include [selected device behaviors](README.md#devices-and-instruments). Extend the remaining I/O models and validate the modeled subsets. Keep each device usable for wiring throughout. Validate the exact variant, physical footprint, signal range, timing and library support against manufacturer documentation. Test generated sketches on each supported board. Track beta components and diagramming-only parts separately.
 
 **Instrument milestone.** Both boards support the [PWM and servo lab](README.md#oscilloscope-and-logic-analyzer). Compare pulse widths in the two-channel logic analyzer, pause and inspect a capture, or export its visible transitions. The [D9 lab](README.md#trace-and-measure) covers the DC probe and missing-ground diagnosis.
 
 **Motor power milestone.** The [dual motor lab](README.md#dual-motor-lab) demonstrates two independently controlled PWM channels, direction reversal and a live motor supply cutoff on both boards. L293D, L298N and TB6612FNG offer optional checks for supply voltage and common ground. [Regression tests](tests/motorLab.test.ts) cover relay switching, power faults, saved state and continued controller pulses during cutoff.
 
-**Next milestone.** Couple average motor voltage to a simple wheel speed and inertia model. Bind the two motors to a rover and verify forward motion, turning and coasting after power loss. Then derive line and distance readings from the scene and expose wheel encoder pulses.
+**Rover milestone.** The [rover course](README.md#rover-course) connects both motors, encoders and three scene sensors to the Uno or ESP32 sketch. [Rover tests](tests/rover.test.ts) exercise motor cutoff, turns, slopes, sensor mounts, timed finishes and save/load.
+
+**Next validation work.** Compare motor speed, supply current and sensor readings with physical reference circuits. Expand controller runtimes and peripheral support using the Phase 2 table. The current [device limits](README.md#devices-and-instruments) apply to all examples.
 
 **First public release** — Support the Arduino Uno R3 and a clearly labeled ESP32-DevKitC V4 preview. Both must run interactive breadboard projects. Track the Uno milestone separately so ESP32 runtime work can start early without delaying the first usable build.
 
@@ -90,10 +92,10 @@ Keep the project data independent of the graphics and emulator. A headless test 
 | --- | --- | --- |
 | Workspace | TypeScript, React, Vite, CodeMirror | Layout, project commands, code, diagnostics, serial monitor |
 | Graphics | Three.js with procedural models, WebGPU and a WebGL 2 fallback | Cameras, picking, snapping, wire paths, material and light changes |
-| Project model | Validated JSON and localStorage today, versioned snapshots in IndexedDB planned | Stable part and terminal IDs, placements, connections, files, board profile, dependency versions |
+| Project model | Validated JSON, localStorage, IndexedDB snapshots and optional SQLite revisions | Stable part and terminal IDs, placements, connections, files, board profile, dependency versions |
 | Build service | Isolated Arduino CLI jobs with pinned board cores and libraries | Compile sketches, return firmware and source locations, cache identical builds |
 | Simulation | TypeScript Web Worker with a board adapter and circuit solver | Virtual clock, firmware execution, pin states, electrical calculations, event traces |
-| Robot world | Rapier 3D physics in a later phase | Rigid bodies, joints, wheel contact, obstacles, sensor queries |
+| Robot world | Three.js with differential drive and a height profile | Wheel inertia, slope, collisions, track and obstacle sampling |
 
 ### Data flow
 
@@ -150,16 +152,16 @@ Build one **two-wheel rover** before offering a general robot designer. Use the 
 - [x] **Add a virtual multimeter.** Measure voltage between two probes, current magnitude through a resistor or LED, and resistance across an unpowered resistor network.
 - [x] **Plot slow signals.** The probe displays two simulated seconds of differential voltage samples. Short pulses may be missed.
 - [x] **Add an oscilloscope and logic analyzer.** Plot digital GPIO voltage, compare two channels, inspect PWM duty cycle and servo high time, and export timestamped edges. Distinguish AVR clock capture from modeled API timing.
-- [ ] **Decode buses.** Add I²C, SPI and UART decoding as bus models become available.
+- [x] **Decode buses.** Read I²C addresses and ACKs, mode 0 MSB-first SPI bytes and UART 8N1 from sampled pin transitions.
 - [x] **Locate modeled circuit faults.** Trace conflicting drivers, missing LED returns, reversed LEDs, unsafe branch currents and 5 V signals on ESP32 GPIO. Each warning points to an affected contact.
 - [x] **Locate a servo pin mismatch.** When one commanded servo pin and one SG90 differ, show both pins and locate the physical signal lead.
-- [ ] **Extend pin diagnostics.** Detect mismatches for other devices and multiple instances when the sketch provides enough evidence.
+- [x] **Extend pin diagnostics.** Check DHT and servo literal assignments, I²C routing and named rover sonar and left/right IR leads. Flag ambiguous cases for review.
 
 **Acceptance test.** Run the [D9 tutorial](#2-first-working-project), trace the return path, disconnect ground and locate the break without moving a part. Restore the wire and confirm that the meter, waveform and serial output agree. Flag a modeled 5 V signal connected to a 3.3 V-only input.
 
 ### Phase 2 — Hardware and power
 
-Start with the TB6612FNG, a battery, a switch and a common ground. Preserve the simple virtual driver for existing projects. Add the remaining parts in groups with a working example, pin map, supported ranges, library requirements and regression tests for each.
+**Implemented.** The prewired examples cover the TB6612FNG, switched power, common ground, a bipolar stepper, I²C light sensing, an LCD and an SPI matrix. Legacy implicit power remains supported. The rover estimates battery charge and motor load. Other table entries are targets and may only have manual I/O available.
 
 | Group | Planned additions | First experiment |
 | --- | --- | --- |
@@ -175,28 +177,33 @@ Start with the TB6612FNG, a battery, a switch and a common ground. Preserve the 
 
 ### Phase 3 — Robots in a 3D environment
 
-- [ ] Assemble the [two-wheel rover](#5-from-circuits-to-robots) from a chassis, wheels, motors, a driver, battery and sensors. Save component positions and mounting angles with the project.
-- [ ] Let users draw line-following tracks and arrange walls, ramps and obstacles. Simulate gravity, friction, wheel slip, collisions and battery consumption.
-- [ ] Sample the surface beneath each IR sensor and calculate ultrasonic echoes from objects in the scene. Keep manual inputs available for isolated bench tests.
-- [ ] Add wheel encoders, speed and position plots, PID tuning and autonomous navigation challenges. Record lap time, departures from the line and collisions.
+- [x] Supply a prewired two-wheel rover with a saved start pose, wheel radius, sonar angle and IR spacing and offset.
+- [ ] Support arbitrary chassis and mechanical component placement beyond the fixed rover template.
+- [x] Draw tracks, move a wall, place blocks and adjust a full-width ramp. Model longitudinal gravity, wheel inertia, traction, collisions, load and battery drain.
+- [ ] Validate dynamic wheel slip, contact forces and battery sag against hardware.
+- [x] Sample each IR location and calculate range against scene obstacles. Keep manual inputs available for bench tests.
+- [x] Read encoder signals, plot RPM and position, tune PID gains in the sketch and score timed runs, departures and collisions.
 
 **Acceptance test.** Replay the same course from a saved pose. Moving a wall must change the sonar reading and stopping point. Increasing drag on one wheel must change the trajectory, and a tuned controller should reduce the measured steering error.
 
 ### Phase 4 — IDE and assisted debugging
 
-- [ ] Extend the Arduino C++ editor with board-aware code completion, reusable components and project templates. Add MicroPython for supported boards with a separate runtime and examples.
-- [ ] Add a serial plotter, breakpoints and stepping. Synchronize paused code, GPIO traces and robot motion where the runtime supports it.
-- [ ] Infer wiring from generated code, preview proposed connections and highlight ambiguous pin assignments. Apply accepted edits as one undoable action.
-- [ ] Offer AI-assisted circuit debugging grounded in compiler messages, actual connections and measured traces. Show the evidence and preview proposed code or wiring changes before applying them.
+- [x] Add board-aware completion, snippets, project templates and an independent ESP32 MicroPython runtime with a GPIO example.
+- [x] Add serial plotting, API C++ source breakpoints and simulation-clock stepping at cooperative yield points.
+- [x] Preview an undoable wiring proposal for selected device and sketch patterns. Show blocked or ambiguous connections.
+- [x] Offer optional local AI explanations based on connections, measured values, pulse statistics and recent output. Keep automatic wiring proposals separate from model text.
+- [ ] Add reviewable source diffs and evidence links for suggested code fixes. The model currently has no write access.
 
 **Acceptance test.** Open a rover template with an incorrect sensor pin, reproduce the fault, inspect the evidence, apply a proposed correction and rerun the same course. Undo must restore the original project.
 
 ### Phase 5 — Collaboration and learning
 
-- [ ] Add project version history with named snapshots, comparisons and restore.
-- [ ] Create shareable simulation links with read-only access by default, editable copies and explicit invitations for multiplayer circuit editing.
-- [ ] Build a community component marketplace with versioned packages, author and license details, compatibility checks and runnable examples.
-- [ ] Turn the [bench experiments](ideas.md) into interactive tutorials. Add robotics challenges with repeatable starting conditions and measurable goals.
+- [x] Save named snapshots in IndexedDB and keep the last 20 server revisions with comparison and restore.
+- [x] Share snapshot copies or revocable read links. Invite signed-in editors, notify them of saved revisions and merge independent edits into a draft.
+- [x] Exchange free versioned component examples on a configured server with author, license, target board, part validation and a preview. Built-in examples work offline after setup.
+- [ ] Extend the example exchange to installable component packages with independently verified behavior. Community programs currently require user review.
+- [x] Provide an interactive LED tutorial and a timed rover challenge with a saved starting pose and clean-finish scoring.
+- [ ] Convert the remaining [bench challenges](ideas.md#rover-and-instrument-challenges) into guided lessons with automatic checks.
 
 **Acceptance test.** Share a challenge with a second user. They can run it and save a copy without modifying the original. Invited editors can collaborate, resolve overlapping changes and restore an earlier version.
 

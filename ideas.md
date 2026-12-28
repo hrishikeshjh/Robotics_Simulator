@@ -18,24 +18,25 @@ Start with an Uno project. Save a copy of any sketch you want to keep. Add the l
 | Light meter | Photoresistor | Sweep the light level and compare the maximum ADC counts on Uno and ESP32. The control supplies a normalized divider voltage. |
 | Momentary indicator | Pushbutton and RGB LED | Hold the button to activate red. Release it and compare the result with the latching lever control in the motor example. |
 
+## Rover and instrument challenges
+
+Use **Projects & history → Examples** to open a local copy before experimenting. Record a snapshot for each version of your sketch.
+
+| Experiment | Change | Evidence to collect |
+| --- | --- | --- |
+| Line following | Load the timed course, run once, then change one of the steering gains. | Compare finish time, exits and the serial error trace at the same start pose. |
+| Uneven load | Set left wheel drag to 40%. | Compare Wheel RPM with the encoder counts. Estimate how often the polling sketch misses pulses. |
+| Coasting downhill | Add a 4 cm ramp and switch off motor power near the crest. | Compare the position plot with a flat run. |
+| Sonar | Move the wall closer, then turn the sensor 45°. | Compare the orange bearing, distance reading and first turn. |
+| Wiring repair | In the Uno rover sketch, change irL from 14 to 16. Open Check circuit. | Verify the proposed left lead, apply, run, undo and compare. |
+| Bus fault | Open the light meter, disconnect SDA and run again. | Compare the serial error, I²C log and decoded A4/A5 capture. |
+| Stepper fault | Open the stepper lab and remove a coil lead. | Check the driver message and shaft angle. Reconnect and compare. |
+
 ## What to build next
 
-**First choice — a two-wheel line-following rover.** It gives the current motors and reflectance inputs a common task. A motor command should move the chassis, change what the sensors see and influence the next turn. A repeatable track makes it possible to compare two sketches.
-
-| Order | Addition | First useful test |
-| --- | --- | --- |
-| 1 | Dual H-bridge module such as a TB6612FNG, battery, switch and common ground | The dual motor lab covers wiring, independent drive and missing supply warnings. Next, compare wheel speeds under unequal loads. |
-| 2 | Two driven wheels, caster, axle spacing and a small track with a dark line | Give both wheels equal speed to go straight, reverse one to pivot, and replay the same initial pose after reset. |
-| 3 | Two or three downward-facing IR sensors | Sample the track at each sensor position. Record a lap, display the sensor trace next to motor PWM and count departures from the line. Keep manual reflectance for bench tests. |
-| 4 | Wheel encoders and adjustable traction | Compare commanded and measured wheel speed, then add drag on one wheel and tune a feedback controller to drive straight. |
-| 5 | Wall blocks and scene-based ultrasonic ranging | Mount the existing HC-SR04 on a servo. Sweep a corridor, stop before a wall and turn toward the open side. |
-
-### Other useful bench additions
-
-- **Wire tracing and probes.** Select a wire to light the entire connected net, dim unrelated leads and show voltage over time. A beginner should be able to find a missing ground without moving the circuit.
-- **I²C devices.** Start with a shared SDA/SCL bus, an address scanner and a small OLED. Add an IMU once orientation and acceleration can come from the moving robot.
-- **Power and protection.** Model supply limits, motor stall current, a transistor switch and a flyback diode. Show why direct GPIO motor drive is unsafe, with a corrected example.
-
-These are proposals. The current bench uses manually controlled environmental inputs, virtual module supplies and a simplified motor driver.
+- Add a servo-mounted scanning sonar and a course where the robot chooses the more open side.
+- Derive IMU acceleration from the moving chassis and compare it with wheel odometry.
+- Model supply limits, motor stall current and a flyback circuit. Validate against measured waveforms.
+- Extend step-by-step checks from the D9 experiment to the sensor and motor challenges.
 
 The [Arduino Starter Kit component list](https://store.arduino.cc/products/arduino-starter-kit-classroom-pack) informed the basic controls and motor circuit ideas. The [Pololu Zumo 2040 user’s guide](https://www.pololu.com/docs/0J87/all) shows how a small robot combines line sensing, motor drive, encoders and inertial sensing.
