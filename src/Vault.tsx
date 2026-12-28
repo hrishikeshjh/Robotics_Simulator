@@ -1,7 +1,15 @@
 import { useEffect, useState } from 'react'
 import { X, Copy, History, Cloud, Link } from 'lucide-react'
 import { encodeProject, readProject, type Project } from './project'
-import { snapshots, saveSnapshot, compare, portable, unpack, type Snapshot } from './snapshots'
+import {
+  snapshots,
+  preserveBeforeOpen,
+  saveSnapshot,
+  compare,
+  portable,
+  unpack,
+  type Snapshot,
+} from './snapshots'
 import { mergeProject } from './merge'
 import './vault.css'
 export type Remote = {
@@ -158,7 +166,7 @@ export function Vault({
       ? mergeProject(readProject(remote.base), project, preview.next)
       : undefined
   async function switchTo(next: Project) {
-    await saveSnapshot('Before opening ' + next.name, project)
+    await preserveBeforeOpen(project, next)
     open(next)
     connect(preview?.remote?.edit ? preview.remote : undefined)
     close()
@@ -191,8 +199,8 @@ export function Vault({
               </p>
               <pre>{preview.next.language === 'python' ? preview.next.python : preview.next.code}</pre>
               <p>
-                Your current work will be saved as a local snapshot before switching. Review shared code
-                before running it.
+                Current work and any displaced board autosave will be saved as local snapshots. Review shared
+                code before running it.
               </p>
               {merge && (
                 <p role="status">

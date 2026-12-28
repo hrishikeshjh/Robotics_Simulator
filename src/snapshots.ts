@@ -1,4 +1,20 @@
 import { encodeProject, readProject, type Project } from './project.ts'
+import type { Target } from './hardware.ts'
+// Retain the original storage keys so existing workspaces reopen after the Simtronix rename.
+const storeKey = 'flux.project.v1'
+export const boardKey = (t: Target) => (t === 'uno' ? storeKey : storeKey + '.esp32')
+export async function preserveBeforeOpen(current: Project, next: Project) {
+  const from = current.circuit.target ?? 'uno'
+  const to = next.circuit.target ?? 'uno'
+  if (from !== to) {
+    const other = localStorage.getItem(boardKey(to))
+    if (other) {
+      const previous = readProject(other)
+      await saveSnapshot('Before switching · ' + previous.name, previous)
+    }
+  }
+  await saveSnapshot('Before opening ' + next.name, current)
+}
 export type Snapshot = { id: string; title: string; time: number; body: string }
 async function transact<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDBRequest<T>) {
   const db = await new Promise<IDBDatabase>((resolve, reject) => {

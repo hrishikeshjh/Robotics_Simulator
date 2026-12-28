@@ -1,3 +1,4 @@
+import { boardKey } from './snapshots'
 import {matrixLab} from './matrixLab'
 import {driverLab} from './driverLab'
 import {Diagnostics} from './Diagnostics'
@@ -97,9 +98,6 @@ import SimulationWorker from './sim.worker?worker&inline'
 import { kinds, readProject, encodeProject, type Project } from './project'
 type Status = 'Ready' | 'Compiling' | 'Running' | 'Paused' | 'Error'
 const demo: Project = { name: 'Blink circuit', code: blink, circuit: start }
-// Retain the original storage keys so existing workspaces reopen after the Simtronix rename.
-const storeKey = 'flux.project.v1'
-const boardKey = (t: Target) => (t === 'uno' ? storeKey : storeKey + '.esp32')
 function starter(target: Target): Project {
   if (target === 'uno') return demo
   const used = new Set(['IO23'])
@@ -570,7 +568,7 @@ function App() {
   }, [serial,bus,busView])
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
-      if (document.querySelector('dialog[open]')) return
+      if (document.querySelector('dialog[open], [role="dialog"]')) return
       if (e.key === 'Escape') {
         choose('select')
         return
