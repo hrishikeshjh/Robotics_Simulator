@@ -133,7 +133,15 @@ export function LessonCard({
       </div>
       {expanded && (
         <div className="lessonBody" aria-live="polite">
-          {done ? <p>{results.join(' · ')}</p> : <p>{steps[index]}</p>}
+          {done ? (
+            <p>{results.join(' · ')}</p>
+          ) : (
+            <p>
+              {progress.editedCode && index === 2
+                ? 'Stop, then undo the code edit in the sketch with Ctrl+Z.'
+                : steps[index]}
+            </p>
+          )}
           {done && (
             <button onClick={pick}>
               More lessons <ChevronRight size={14} />
@@ -144,7 +152,9 @@ export function LessonCard({
           )}
           {id === 'tune' && index === 1 && <button onClick={findGain}>Select kp value</button>}
           {id === 'coil' && index === 1 && <button onClick={reconnect}>Connect U2 A1 → U3 A1</button>}
-          {id === 'repair' && index === 2 && <button onClick={undo}>Stop and undo</button>}
+          {id === 'repair' && index === 2 && !progress.editedCode && (
+            <button onClick={undo}>Stop and undo</button>
+          )}
         </div>
       )}
     </section>

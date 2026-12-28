@@ -84,7 +84,7 @@ export const lessons = {
   },
 }
 export type LessonId = keyof typeof lessons
-export type Progress = { id: LessonId; results: string[]; value?: number }
+export type Progress = { id: LessonId; results: string[]; value?: number; editedCode?: boolean }
 export type Evidence = {
   project: Project
   rover?: Pose
@@ -126,7 +126,7 @@ export function assess(progress: Progress, e: Evidence): Progress {
   const step = results.length
   if (step >= lessons[id].steps.length) return progress
   const c = e.project.circuit
-  const next = (result: string, value?: number) => ({ id, results: [...results, result], value })
+  const next = (result: string, value?: number) => ({ ...progress, results: [...results, result], value })
   if (id === 'light') {
     const net = connectivity(copper(c))
     const linked = net('U1:3') === net(c.target === 'esp32' ? 'IO21' : 'A4')
@@ -152,10 +152,16 @@ export function assess(progress: Progress, e: Evidence): Progress {
   if (id === 'repair') {
     const pin = c.devices?.find((d) => d.id === 'line-left')?.pins[0]
     const uno = c.target !== 'esp32'
-    if (step === 0 && pin === (uno ? 14 : 32)) return next(uno ? 'A0 restored' : 'IO32 restored')
-    if (step === 1 && e.running && s?.ir.every(Boolean) && !course.manual)
+    const original = uno ? 16 : 27
+    const intended = uno ? 14 : 32
+    const constant = Number(e.project.code.match(/^const int irL = (\d+),/m)?.[1])
+    if (!step && pin === intended && constant === intended) return next(uno ? 'A0 restored' : 'IO32 restored')
+    if (!step && pin === original && constant === pin)
+      return { ...next(uno ? 'Sketch uses A2' : 'Sketch uses IO27'), editedCode: true }
+    if (step === 1 && pin === constant && e.running && s?.ir.every(Boolean) && !course.manual)
       return next('Both IR sensors active')
-    if (step === 2 && !e.running && pin === (uno ? 16 : 27)) return next('Original lead restored')
+    if (step === 2 && !e.running && pin === original && constant === intended)
+      return next(progress.editedCode ? 'Original code restored' : 'Original lead restored')
     return progress
   }
   if (id === 'tune' && step === 1 && !e.running && /const float kp = 60\s*,/.test(e.project.code))

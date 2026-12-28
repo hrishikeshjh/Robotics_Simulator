@@ -111,3 +111,21 @@ for (const target of ['uno', 'esp32'] as const) {
     })
   }
 }
+
+test('the repair lesson accepts a source correction and waits for code undo', async () => {
+  const { sourceEdits, applyEdit } = await import('../src/sourceFix.ts')
+  const project = exercise('repair', 'uno')
+  const { code, circuit } = project
+  const edit = sourceEdits(circuit, suggest(circuit, code).circuit, code)[0]
+  project.code = applyEdit(code, edit)
+  const evidence = { project, steps: {}, ms: 0, running: false }
+  let progress = assess({ id: 'repair', results: [] }, evidence)
+  assert.equal(progress.editedCode, true)
+  const hw = new Hardware('uno', circuit.devices!, circuit)
+  hw.advance(20000)
+  progress = assess(progress, { ...evidence, running: true, rover: hw.rover })
+  assert.equal(progress.results.length, 2)
+  assert.equal(assess(progress, evidence), progress)
+  project.code = code
+  assert.equal(assess(progress, evidence).results.length, 3)
+})
