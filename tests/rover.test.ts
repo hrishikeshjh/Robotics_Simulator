@@ -123,3 +123,26 @@ test('motion plots retain a bounded history and use simulated time instead of fr
   assert.equal(rows.length, 200)
   assert.equal(recordMotion(rows, pose()).length, 1)
 })
+
+test('saved ramp profile slows the ascent, speeds descent and allows unpowered rollback', async () => {
+  const { terrain } = await import('../src/rover.ts')
+  const p = roverLab('uno')
+  const c = p.circuit.course!
+  c.rampHeight = 5
+  c.rampX = -20
+  const saved = readProject(encodeProject(p)).circuit.course!
+  assert.equal(terrain(saved, -20).height, 5)
+  assert.equal(terrain(saved, -58).height, 0)
+  const drive = (x: number, volts: number) => {
+    const s = pose({ ...saved, start: [x, 0, 0] })
+    advanceRover(s, saved, [volts, volts], 120000)
+    return s
+  }
+  const up = drive(-39, 4),
+    flat = drive(-80, 4),
+    down = drive(-1, 4)
+  assert.ok(up.left < flat.left && flat.left < down.left)
+  assert.ok(drive(-39, 0).x < -39)
+  c.rampHeight = -1
+  assert.throws(() => readProject(encodeProject(p)), /course/)
+})

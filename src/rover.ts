@@ -7,6 +7,8 @@ import type { Project } from './project.ts'
 export type XY = [number, number]
 export type Course = {
   start?: [number, number, number]
+  rampX?: number
+  rampHeight?: number
   sonarAngle?: number
   spacing?: number
   wall: number
@@ -21,6 +23,8 @@ export type Course = {
 export const course = (): Course => ({
   wall: 58,
   start: [-80, 0, 0],
+  rampX: 0,
+  rampHeight: 0,
   sonarAngle: 0,
   spacing: 3.6,
   drag: 0,
@@ -53,6 +57,8 @@ export function validCourse(o: Course) {
         within(o.start[0], -100, 100) &&
         within(o.start[1], -65, 65) &&
         within(o.start[2], -180, 180))) &&
+    (o.rampX === undefined || within(o.rampX, -72, 72)) &&
+    (o.rampHeight === undefined || within(o.rampHeight, 0, 6)) &&
     (o.sonarAngle === undefined || within(o.sonarAngle, -90, 90)) &&
     (o.spacing === undefined || within(o.spacing, 1, 10)) &&
     within(o.wall, -40, 115) &&
@@ -64,6 +70,14 @@ export function validCourse(o: Course) {
     points(o.line, 200) &&
     points(o.obstacles, 24)
   )
+}
+// A smooth raised crossing spans the track. Derive the road surface
+// and downhill acceleration from the same height function.
+export function terrain(c: Course, x: number) {
+  const phase = ((x - (c.rampX ?? 0)) * Math.PI) / 38
+  const h = c.rampHeight ?? 0
+  if (!h || Math.abs(phase) >= Math.PI) return { height: 0, slope: 0 }
+  return { height: (h * (1 + Math.cos(phase))) / 2, slope: (-h * Math.PI * Math.sin(phase)) / 76 }
 }
 export type Box = { x: number; z: number; w: number; d: number }
 export function walls(c: Course): Box[] {
@@ -160,13 +174,17 @@ export function advanceRover(
     elapsed += step
     s.elapsed += step
     const speed = [s.left, s.right]
+    const grade = terrain(c, s.x).slope * Math.cos(s.yaw)
+    const incline = Math.atan(grade)
+    const gravityRPM = (-981 * Math.sin(incline) * 60) / (Math.PI * 2 * c.radius)
     s.amps = 0
     for (let i = 0; i < 2; i++) {
       const drive = s.charge > 0 ? clamp(volts[i] / 6, -1, 1) : 0
       const load = i === 0 ? c.drag / 100 : 0
       const rpm = drive * 180 * (1 - load)
       s.amps += Math.abs(drive) * (0.14 + 0.7 * load + 0.45 * Math.min(1, Math.abs(rpm - speed[i]) / 180))
-      speed[i] += (rpm - speed[i]) * (1 - Math.exp(-dt / (drive ? 0.105 : 0.23)))
+      const tau = drive ? 0.105 : 0.23
+      speed[i] += (rpm + gravityRPM * tau - speed[i]) * (1 - Math.exp(-dt / tau))
       const old = Math.floor(s.turns[i] * 40)
       s.turns[i] += (speed[i] * dt) / 60
       const phase = Math.floor(s.turns[i] * 40)
@@ -179,8 +197,9 @@ export function advanceRover(
     const factor = (dt * Math.PI * 2 * c.radius * c.grip) / 6000
     const move = ((s.left + s.right) * factor) / 2
     const turn = ((s.left - s.right) * factor) / 15
-    const x = s.x + move * Math.cos(s.yaw + turn / 2),
-      z = s.z + move * Math.sin(s.yaw + turn / 2)
+    const projected = move * Math.cos(incline)
+    const x = s.x + projected * Math.cos(s.yaw + turn / 2),
+      z = s.z + projected * Math.sin(s.yaw + turn / 2)
     s.yaw += turn
     const blocked = boxes.some((b) => hits(x, z, b))
     if (blocked && !s.blocked) s.hits++
