@@ -42,3 +42,21 @@ test('portable snapshot copies include the full course, and comparison detects c
   assert.deepEqual(compare(lab, restored), { lines: 1, added: 0, removed: 1, changed: 0, course: true })
   await assert.rejects(unpack('#copy=invalid'))
 })
+
+test('concurrent edits merge by ID but never silently resolve a conflict', async () => {
+  const { mergeProject } = await import('../src/merge.ts')
+  const base = roverLab('uno'),
+    mine = structuredClone(base),
+    theirs = structuredClone(base)
+  mine.code += '// my sketch'
+  theirs.circuit.blocks![0].x += 6
+  const result = mergeProject(base, mine, theirs)
+  assert.equal(result.project?.code, mine.code)
+  assert.equal(result.project?.circuit.blocks![0].x, theirs.circuit.blocks![0].x)
+  theirs.code += '// another sketch'
+  assert.deepEqual(mergeProject(base, mine, theirs).conflicts, ['Arduino sketch'])
+  theirs.code = base.code
+  mine.circuit.parts.push({ ...base.circuit.parts[0], id: 'extra1', a: 'f1', b: 'f2' })
+  theirs.circuit.parts.push({ ...base.circuit.parts[0], id: 'extra2', a: 'f1', b: 'f3' })
+  assert.equal(mergeProject(base, mine, theirs).project, undefined)
+})
