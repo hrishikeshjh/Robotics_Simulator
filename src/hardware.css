@@ -327,6 +327,10 @@
     max-height: calc(100dvh - 155px);
     right: 8px;
   }
+  .hint.warn ~ .inspector.blockInspector {
+    top: 119px;
+    max-height: calc(100dvh - 217px);
+  }
   .modelBar {
     padding: 1px 9px;
     font-size: 11px;

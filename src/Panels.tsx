@@ -835,6 +835,15 @@ export function BlockInspector({
               : 'Contact open'}
         </button>
       )}
+      {kind === 'driver' && (
+        <button
+          className={'pressControl ' + (b.state ? 'active' : '')}
+          aria-pressed={!!b.state}
+          onClick={() => state(b.state ? 0 : 1)}
+        >
+          <Cable /> {b.state ? 'Wired power required' : 'Implicit logic power'}
+        </button>
+      )}
       {kind === 'dip' && (
         <div className="matrixKeys">
           {Array.from({ length: b.pins.length / 2 }, (_, i) => (
@@ -947,8 +956,10 @@ export function BlockInspector({
       )}
       {kind === 'driver' && (
         <small>
-          Connect motor power and GND. Drive enable and direction pins HIGH or LOW. Logic power is implicit.
-          The TB6612 also requires STBY HIGH.
+          {b.state
+            ? 'Wire both supplies and join all grounds to the controller.'
+            : 'Connect motor power and GND. Select wired power to check logic voltage and common ground.'}{' '}
+          PWM on enable sets average output voltage.{b.pins[13] === 'STBY' && ' Drive STBY HIGH to run.'}
         </small>
       )}
       {kind === 'relay' && <small>Contacts switch when IN is driven HIGH (at least 2 V).</small>}
