@@ -27,7 +27,7 @@ export function Editor({
 }: {
   py: boolean
   target: Target
-  jump?: { line: number }
+  jump?: { line: number; column?: number; length?: number }
   code: string
   change: (v: string) => void
 }) {
@@ -109,7 +109,9 @@ export function Editor({
     const editor = view.current
     if (!jump || !editor) return
     const line = editor.state.doc.line(Math.min(editor.state.doc.lines, Math.max(1, jump.line)))
-    editor.dispatch({ selection: { anchor: line.from, head: line.to }, scrollIntoView: true })
+    const anchor = Math.min(line.to, line.from + (jump.column ?? 0))
+    const head = Math.min(line.to, anchor + (jump.length ?? line.length))
+    editor.dispatch({ selection: { anchor, head }, scrollIntoView: true })
     editor.focus()
   }, [jump])
   useEffect(() => {

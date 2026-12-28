@@ -1,3 +1,5 @@
+import { LessonPicker, LessonCard, useLesson } from './Lessons'
+import { reconnectCoil } from './lessons'
 import { boardKey } from './snapshots'
 import {matrixLab} from './matrixLab'
 import {driverLab} from './driverLab'
@@ -12,6 +14,7 @@ import {roverLab,type Pose} from './rover'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
+  BookOpen,
   SlidersHorizontal,
   ChevronDown,
   Check,
@@ -185,7 +188,7 @@ function App() {
   const py=project.language==='python'
   const [world,setWorld]=useState(!!circuit.course)
   const [plot,showPlot]=useState(false)
-  const [jump,setJump]=useState<{line:number}>()
+  const [jump,setJump]=useState<{line:number;column?:number;length?:number}>()
   const [steps,setSteps]=useState<Record<string,number>>({})
   const [bus,setBus]=useState<BusFrame>()
   const [busView,showBus]=useState(false)
@@ -222,6 +225,7 @@ function App() {
   const [sample, setSample] = useState<Sample | null>(null)
   const [dismissed, dismiss] = useState<string[]>([])
   const packState = circuit.course?.pack ? rover : undefined
+  const {lesson,setLesson}=useLesson({project,rover,bus,steps,ms,running:status==='Running'||status==='Paused'})
   const meter = useMemo(() => measure(circuit, sample, packState), [circuit, sample, packState])
   const issue = sample && meter.faults.find((fault) => !dismissed.includes(fault.message))
   const warning = issue?.message ?? ''
@@ -680,6 +684,8 @@ function App() {
     }
   }
   function open(next: Project) {
+    setLesson(undefined)
+    setJump(undefined)
     connectRemote(undefined)
     stop()
     choose('select')
@@ -754,6 +760,7 @@ function App() {
               >
                 <Download /> Export project
               </button>
+              <button onClick={()=>toggle('lessons')}><BookOpen/> Guided lessons</button>
               <button onClick={()=>toggle('diagnostics')}><Activity/> Check circuit</button>
               <button onClick={()=>toggle('vault')}><FolderOpen/> Projects &amp; history</button>
               <button onClick={() => file.current?.click()}>
@@ -1234,6 +1241,26 @@ function App() {
                 </div>
               )}
             </div>
+            {lesson && <LessonCard
+              key={lesson.id}
+              progress={lesson}
+              close={()=>setLesson(undefined)}
+              pick={()=>toggle('lessons')}
+              diagnose={()=>toggle('diagnostics')}
+              undo={()=>{stop();undo()}}
+              findGain={()=>{
+                const lines=code.split('\n')
+                const i=lines.findIndex(line=>/^\s*const float kp = 65\s*,/.test(line))
+                if(i<0||py)return toast('Find kp in the Arduino sketch and change its value to 60.')
+                stop()
+                setJump({line:i+1,column:lines[i].indexOf('65'),length:2})
+              }}
+              reconnect={()=>{
+                const next=reconnectCoil(project)
+                if(next===circuit)toast('Check both A1 terminals. A jumper may already occupy one.')
+                else commit(next)
+              }}
+            />}
             {py&&<div className="modelBar">ESP32 · MicroPython · await sleep_ms() to yield</div>}
             {compat && !py && (
               <div className="modelBar">
@@ -1311,6 +1338,18 @@ function App() {
           }}
         />
       )}
+      {popup==='lessons'&&<LessonPicker
+        project={project}
+        close={()=>setPopup('')}
+        start={(next,id)=>{
+          open(next)
+          setLesson({id,results:[]})
+          show(true)
+          showPlot(false)
+          expand(false)
+          if(id==='coil'||id==='light')setSelected('U2')
+        }}
+      />}
       {popup==='diagnostics'&&<Diagnostics log={serial} signals={signals} ms={ms} code={py?'':code} meter={meter} circuit={circuit} close={()=>setPopup('')} locate={pin=>{setWorld(false);probe(pin)}} apply={next=>{commit(next);choose('select');setWorld(false);scene.current?.fit()}}/>}
       {popup==='vault'&&<Vault newer={newer} project={project} open={open} remote={remote} connect={connectRemote} incoming={incoming} close={()=>{
         if(incoming){window.history.replaceState(null,'',location.pathname+location.search);setIncoming('')}

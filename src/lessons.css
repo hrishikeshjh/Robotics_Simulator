@@ -1,0 +1,103 @@
+.shade .lessonPicker {
+  width: min(460px, 94vw);
+  max-height: 90dvh;
+  overflow: auto;
+}
+.lessonPicker .row {
+  gap: 8px;
+}
+.lessonChoices {
+  display: grid;
+  gap: 6px;
+}
+.lessonChoices button {
+  display: grid;
+  grid-template-columns: 64px 1fr 18px;
+  text-align: left;
+  gap: 10px;
+  border: 1px solid var(--border);
+  padding: 11px;
+  font-weight: 550;
+  font-size: 13px;
+}
+.lessonChoices button span,
+.lessonCard {
+  background: var(--secondary-soft);
+  color: var(--secondary-ink);
+}
+.lessonChoices button span {
+  padding: 5px 2px;
+  border-radius: 6px;
+  font-size: 11px;
+  text-align: center;
+}
+.lessonChoices button:hover {
+  border-color: var(--secondary);
+}
+.lessonChoices svg[aria-label] {
+  color: #087552;
+}
+.lessonCard {
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+  max-height: 35%;
+  overflow: auto;
+  flex-shrink: 0;
+}
+.lessonCard > div {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.lessonCard button {
+  font-size: 12px;
+  padding: 4px;
+  color: inherit;
+  gap: 5px;
+}
+.lessonCard .lessonToggle {
+  flex: 1;
+  min-width: 0;
+}
+.lessonToggle strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lessonToggle span {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.lessonToggle[aria-expanded='false'] svg {
+  transform: rotate(-90deg);
+}
+.lessonCard .lessonBody {
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 1px 4px 4px;
+}
+.lessonBody p {
+  font-size: 12px;
+  line-height: 1.45;
+  color: #273b58;
+  margin: 0;
+  flex: 1 1 240px;
+}
+.lessonBody button {
+  background: white;
+  padding: 5px 8px;
+  box-shadow: 0 1px 3px #163d7414;
+}
+.lessonCard.complete {
+  color: #087552;
+  background: #e7f7f1;
+}
+@media (max-width: 540px) {
+  .shade .lessonPicker {
+    padding: 16px;
+  }
+  .lessonChoices button {
+    padding: 8px;
+    gap: 6px;
+  }
+}
