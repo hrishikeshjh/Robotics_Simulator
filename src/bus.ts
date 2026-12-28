@@ -58,7 +58,12 @@ export function busStatus(
   return 'Connected'
 }
 const hex = (value: number) => value.toString(16).toUpperCase().padStart(2, '0')
-export type BusFrame = { log: string[]; lcd: Record<string, string>; oled: Record<string, Uint8Array> }
+export type BusFrame = {
+  matrix: Record<string, Uint8Array>
+  log: string[]
+  lcd: Record<string, string>
+  oled: Record<string, Uint8Array>
+}
 class Memory {
   data = new Uint8Array(4096)
   at = 0
@@ -123,7 +128,7 @@ export class Bus {
   private rx: number[] = []
   private sda: number
   private scl: number
-  frame: BusFrame = { log: [], lcd: {}, oled: {} }
+  frame: BusFrame = { matrix: {}, log: [], lcd: {}, oled: {} }
   dirty = false
   constructor(t: Target) {
     this.sda = t === 'uno' ? 18 : 21

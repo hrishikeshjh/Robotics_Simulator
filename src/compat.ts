@@ -1,3 +1,4 @@
+import {Matrix,matrixName} from './matrix.ts'
 import {advanceStepper,stepperDriver} from './stepper.ts'
 import {Bus} from './bus.ts'
 import {boardPins} from './circuit.ts'
@@ -52,6 +53,7 @@ export class Hardware {
     }
   }
   steps:Record<string,number>={}
+  private matrices=new Map<string,Matrix>()
   private circuit?:Circuit
   private solved?:ReturnType<typeof solveBench>
   setCircuit(c:Circuit){
@@ -141,6 +143,12 @@ export class Hardware {
     this.updateLogic()
     if(rising&&this.circuit?.blocks){
       for(const b of this.circuit.blocks){
+        if(b.name===matrixName&&!b.path){
+          const driver=this.matrices.get(b.id)??new Matrix()
+          this.matrices.set(b.id,driver)
+          const frame=driver.clock(b,this.network()!,id)
+          if(frame){this.bus.frame.matrix[b.id]=frame;this.bus.dirty=true}
+        }
         if(!stepperDriver(b.name)||b.path)continue
         const net=this.network()
         if(net&&net.read(id)===high)this.steps[b.id]=(this.steps[b.id]??0)+advanceStepper(b,this.circuit,net,id)
