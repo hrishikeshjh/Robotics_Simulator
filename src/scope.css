@@ -197,3 +197,34 @@
     padding: 0;
   }
 }
+.decodeRow {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  padding: 6px 0;
+  color: #576078;
+}
+.decodeRow select {
+  font-size: 12px;
+  padding: 4px;
+  color: #263550;
+}
+.decoded {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  flex-basis: 100%;
+  max-height: 72px;
+  overflow: auto;
+}
+.decoded span {
+  background: #e5edff;
+  color: #1746bf;
+  border-radius: 4px;
+  padding: 3px;
+  font:
+    11px 'JetBrains Mono',
+    monospace;
+}

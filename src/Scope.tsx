@@ -1,3 +1,4 @@
+import { decode, type Protocol } from './decode'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Download, Pause, Play } from 'lucide-react'
 import { boardPins, type Circuit } from './circuit'
@@ -99,12 +100,14 @@ export function Scope({
   logic: boolean
 }) {
   const target = circuit.target ?? 'uno'
-  const modeled = target === 'esp32' || !!circuit.devices?.length
+  const modeled = target === 'esp32' || !!circuit.devices?.length || !!circuit.blocks?.length
   const pins = useMemo(() => Object.keys(boardPins(target)).filter((p) => /^(IO|D|A)\d+$/.test(p)), [target])
   const servo = circuit.devices?.find((d) => d.model === 'SG90')
   const [secondary, setSecondary] = useState(
     servo ? gpio(servo.pins[0], target) : target === 'uno' ? 'D5' : 'IO19',
   )
+  const [decoder, protocol] = useState<Protocol | ''>('')
+  const [baud, rate] = useState(9600)
   const [windowUs, setWindowUs] = useState(0)
   const [back, setBack] = useState(0)
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -118,6 +121,8 @@ export function Scope({
   const maxBack = Math.max(0, Math.min(HISTORY_US, now) - span)
   const offset = paused ? Math.min(maxBack, back) : 0
   const end = now - offset
+  const words =
+    logic && decoder ? decode(decoder, rows[0].edges, rows[1].edges, end - span, end, baud).slice(-30) : []
   useEffect(() => {
     if (!paused) setBack(0)
   }, [paused])
@@ -207,6 +212,44 @@ export function Scope({
           ))}
         </select>
       </div>
+      {logic && (
+        <div className="decodeRow">
+          <select
+            aria-label="Decode protocol"
+            value={decoder}
+            onChange={(e) => protocol(e.target.value as Protocol | '')}
+          >
+            <option value="">Decode signals</option>
+            <option>I²C</option>
+            <option>SPI</option>
+            <option>UART</option>
+          </select>
+          {decoder === 'UART' ? (
+            <select aria-label="Baud rate" value={baud} onChange={(e) => rate(Number(e.target.value))}>
+              {[1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200].map((n) => (
+                <option key={n}>{n}</option>
+              ))}
+            </select>
+          ) : (
+            decoder && <span>CH1 data · CH2 clock</span>
+          )}
+          {decoder && (
+            <div className="decoded">
+              {rows.some((r) => r.clipped)
+                ? 'Capture truncated. Narrow the trace and retry.'
+                : words.length
+                  ? words.map((w) => (
+                      <span key={w.us} title={time(w.us)}>
+                        {w.text}
+                      </span>
+                    ))
+                  : 'No complete frames in this window'}
+            </div>
+          )}
+          {decoder === 'SPI' && <small>Mode 0 · MSB first · Align capture to byte boundary</small>}
+          {decoder === 'UART' && <small>CH1 · 8N1 · idle HIGH</small>}
+        </div>
+      )}
       {paused && maxBack > 0 && (
         <label className="scopeScrub">
           <input
