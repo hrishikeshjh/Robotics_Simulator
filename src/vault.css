@@ -1,0 +1,73 @@
+.shade .vault {
+  width: min(520px, 94vw);
+  max-height: 90dvh;
+  overflow: auto;
+}
+.vault fieldset {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+  margin: 0;
+}
+.vault button {
+  padding: 8px 11px;
+  gap: 6px;
+  justify-content: center;
+  background: #f2f4f8;
+  font-size: 13px;
+}
+.vault button svg {
+  width: 16px;
+  height: 16px;
+}
+.vault button[aria-pressed='true'],
+.vault button.primary {
+  background: var(--secondary);
+  color: white;
+}
+.vaultTabs,
+.vaultActions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+.vaultTabs button {
+  flex: 1;
+}
+.shade .vault input {
+  width: 130px;
+  flex: 1;
+  height: 36px;
+  min-width: 105px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  font-size: 14px;
+}
+.vaultList {
+  display: grid;
+  max-height: 32vh;
+  overflow: auto;
+  gap: 4px;
+}
+.vaultList button {
+  display: flex;
+  justify-content: space-between;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.vaultList button small {
+  color: #526481;
+  flex-shrink: 0;
+}
+.vaultPreview pre {
+  background: #f6f7fb;
+  border-radius: 7px;
+  font-size: 12px;
+  max-height: 24vh;
+  overflow: auto;
+}
+.vault .row {
+  justify-content: space-between;
+}

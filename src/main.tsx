@@ -1,3 +1,4 @@
+import {Vault,type Remote} from './Vault'
 import { Plot } from './Plot'
 import {lightLab} from './lightLab'
 import type {BusFrame} from './bus'
@@ -186,7 +187,7 @@ function App() {
   const [bus,setBus]=useState<BusFrame>()
   const [busView,showBus]=useState(false)
   const [rover,setRover]=useState<Pose>()
-  const [tour, setTour] = useState(firstVisit)
+  const [tour, setTour] = useState(()=>!/^#(project|copy)=/.test(location.hash)&&firstVisit())
   const [libraries, showLibraries] = useState(false)
   const used = new Set([
     ...circuit.parts.flatMap((p) => [p.a, p.b]),
@@ -200,7 +201,9 @@ function App() {
   const [backend, setBackend] = useState(''),
     [zoom, setZoom] = useState(100),
     [tool, setTool] = useState<Tool>('select')
-  const [popup, setPopup] = useState(''),
+  const [incoming,setIncoming]=useState(()=>/^#(project|copy)=/.test(location.hash)?location.hash:'')
+  const [remote,connectRemote]=useState<Remote>()
+  const [popup, setPopup] = useState(incoming?'vault':''),
     [first, setFirst] = useState(''),
     [selected, setSelected] = useState('')
   const [status, setStatus] = useState<Status>('Ready'),
@@ -664,6 +667,7 @@ function App() {
     }
   }
   function open(next: Project) {
+    connectRemote(undefined)
     stop()
     choose('select')
     setProbePin('')
@@ -737,6 +741,7 @@ function App() {
               >
                 <Download /> Export project
               </button>
+              <button onClick={()=>toggle('vault')}><FolderOpen/> Projects &amp; history</button>
               <button onClick={() => file.current?.click()}>
                 <FolderOpen /> Open project
               </button>
@@ -1287,6 +1292,10 @@ function App() {
           }}
         />
       )}
+      {popup==='vault'&&<Vault project={project} open={open} remote={remote} connect={connectRemote} incoming={incoming} close={()=>{
+        if(incoming){window.history.replaceState(null,'',location.pathname+location.search);setIncoming('')}
+        setPopup('')
+      }}/>}
       {popup === 'generate' && (
         <div className="shade" onClick={() => setPopup('')}>
           <section role="dialog" className="preview" onClick={(e) => e.stopPropagation()}>

@@ -1,0 +1,358 @@
+import { useEffect, useState } from 'react'
+import { X, Copy, History, Cloud, Link } from 'lucide-react'
+import { encodeProject, readProject, type Project } from './project'
+import { snapshots, saveSnapshot, compare, portable, unpack, type Snapshot } from './snapshots'
+import './vault.css'
+export type Remote = { id: string; revision: number; token?: string; edit: boolean; owner: boolean }
+type Result = Remote & { body?: string; items: { id: string; title: string; revision: number }[] }
+async function request(op: string, params: object = {}): Promise<Result> {
+  const res = await fetch('/api/auth/projects', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ op, ...params }),
+    cache: 'no-store',
+  })
+  const data = await res.json()
+  if (!res.ok) throw Error(data.error || 'Server project unavailable.')
+  return data
+}
+export function Vault({
+  project,
+  open,
+  close,
+  remote,
+  connect,
+  incoming,
+}: {
+  project: Project
+  open: (p: Project) => void
+  close: () => void
+  remote?: Remote
+  connect: (remote?: Remote) => void
+  incoming: string
+}) {
+  const [tab, setTab] = useState(remote || incoming.startsWith('#project=') ? 'Server' : 'Device')
+  const [name, setName] = useState(project.name)
+  const [local, list] = useState<Snapshot[]>([])
+  const [items, server] = useState<Result['items']>([])
+  const [versions, revisions] = useState<number[]>([])
+  const [note, notify] = useState(''),
+    [link, share] = useState('')
+  const [preview, show] = useState<{ next: Project; remote?: Remote }>()
+  const [pending, busy] = useState(false)
+  const [newer, setNewer] = useState(false)
+  async function run(task: () => Promise<void>) {
+    busy(true)
+    notify('')
+    try {
+      await task()
+    } catch (e) {
+      notify((e as Error).message || 'Could not load project.')
+    } finally {
+      busy(false)
+    }
+  }
+  async function load(params: { id?: string; token?: string }) {
+    const data = await request('open', params)
+    show({
+      next: readProject(data.body!),
+      remote: {
+        id: data.id,
+        revision: data.revision,
+        token: params.token,
+        owner: data.owner,
+        edit: data.edit,
+      },
+    })
+  }
+  useEffect(() => {
+    void run(async () => {
+      if (incoming.startsWith('#copy=')) show({ next: await unpack(incoming) })
+      else if (incoming.startsWith('#project=')) await load({ token: incoming.slice(9) })
+      list(await snapshots())
+    })
+  }, [])
+  useEffect(() => {
+    if (tab !== 'Server' || incoming) return
+    let alive = true
+    request('list')
+      .then((data) => {
+        if (alive) server(data.items)
+      })
+      .catch(() => {
+        if (alive)
+          notify('Sign in to save private projects on this server. Guest snapshots work on this device.')
+      })
+    return () => {
+      alive = false
+    }
+  }, [tab, remote])
+  useEffect(() => {
+    if (!remote) return
+    let active = true
+    const timer = setInterval(() => {
+      request('open', remote)
+        .then((data) => {
+          if (active) setNewer(data.revision !== remote.revision)
+        })
+        .catch(() => {})
+    }, 4000)
+    return () => {
+      active = false
+      clearInterval(timer)
+    }
+  }, [remote])
+  async function save(create: boolean) {
+    const data = await request(create ? 'create' : 'save', {
+      ...(!create ? remote : {}),
+      body: encodeProject(project),
+    })
+    connect({
+      id: data.id,
+      revision: data.revision,
+      owner: create || !!remote?.owner,
+      edit: true,
+      token: create ? undefined : remote?.token,
+    })
+    setNewer(false)
+    share('')
+    notify('Saved revision ' + data.revision)
+  }
+  async function invite(edit: boolean) {
+    const data = await request('invite', { id: remote!.id, edit })
+    share(location.origin + location.pathname + '#project=' + data.token)
+    notify(
+      edit
+        ? 'Anyone signed in with this link can update this project.'
+        : 'Anyone with this link can open a copy.',
+    )
+  }
+  const diff = preview && compare(project, preview.next)
+  return (
+    <div className="shade" onClick={close}>
+      <section
+        className="vault"
+        role="dialog"
+        aria-label="Projects and history"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="row">
+          <b>Projects &amp; history</b>
+          <button aria-label="Close" onClick={close}>
+            <X />
+          </button>
+        </div>
+        <fieldset disabled={pending}>
+          {preview && diff ? (
+            <div className="vaultPreview">
+              <b>
+                {preview.next.name} · {preview.next.circuit.target === 'esp32' ? 'ESP32' : 'Uno'}
+              </b>
+              <p>
+                Compared with the open project, {diff.lines} code lines differ. Parts and wires include{' '}
+                {diff.added} additions, {diff.removed} removals and {diff.changed} changes.{' '}
+                {diff.course ? 'Course changed.' : ''}
+              </p>
+              <pre>{preview.next.language === 'python' ? preview.next.python : preview.next.code}</pre>
+              <p>
+                Your current work will be saved as a local snapshot before switching. Review shared code
+                before running it.
+              </p>
+              <div className="vaultActions">
+                <button onClick={() => show(undefined)}>Back</button>
+                <button
+                  className="primary"
+                  onClick={() =>
+                    run(async () => {
+                      await saveSnapshot('Before opening ' + preview.next.name, project)
+                      open(preview.next)
+                      connect(preview.remote)
+                      close()
+                    })
+                  }
+                >
+                  {preview.remote?.edit ? 'Open for editing' : 'Open local copy'}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="vaultTabs">
+                {['Device', 'Server', 'Share'].map((key, i) => {
+                  const Icon = [History, Cloud, Link][i]
+                  return (
+                    <button
+                      key={key}
+                      aria-pressed={tab === key}
+                      onClick={() => {
+                        setTab(key)
+                        share('')
+                        notify('')
+                      }}
+                    >
+                      <Icon />
+                      {key}
+                    </button>
+                  )
+                })}
+              </div>
+              {tab === 'Device' ? (
+                <>
+                  <p>
+                    Named snapshots stay in this browser. Select a snapshot to compare it with your current
+                    work.
+                  </p>
+                  <div className="vaultActions">
+                    <input
+                      aria-label="Snapshot name"
+                      maxLength={100}
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                    />
+                    <button
+                      className="primary"
+                      onClick={() =>
+                        run(async () => {
+                          await saveSnapshot(name, project)
+                          list(await snapshots())
+                          notify('Snapshot saved.')
+                        })
+                      }
+                    >
+                      Save snapshot
+                    </button>
+                  </div>
+                  <div className="vaultList">
+                    {local.map((s) => (
+                      <button key={s.id} onClick={() => show({ next: readProject(s.body) })}>
+                        {s.title}
+                        <small>{new Date(s.time).toLocaleString()}</small>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              ) : tab === 'Server' ? (
+                <>
+                  <p>
+                    Server saves are explicit. Each save checks the latest revision and keeps the last 20
+                    versions.
+                  </p>
+                  <div className="vaultActions">
+                    <button className="primary" onClick={() => run(() => save(true))}>
+                      Save new project
+                    </button>
+                    {remote?.edit && (
+                      <button onClick={() => run(() => save(false))}>
+                        Update revision {remote.revision}
+                      </button>
+                    )}
+                    {remote && (
+                      <button onClick={() => run(() => load({ id: remote.id, token: remote.token }))}>
+                        {newer ? 'New revision · Compare' : 'Compare latest'}
+                      </button>
+                    )}
+                    {remote?.owner && (
+                      <button
+                        onClick={() =>
+                          run(async () =>
+                            revisions(
+                              (await request('history', { id: remote.id })).items.map((v) => v.revision),
+                            ),
+                          )
+                        }
+                      >
+                        Version history
+                      </button>
+                    )}
+                  </div>
+                  <div className="vaultList">
+                    {remote?.owner &&
+                      versions.map((revision) => (
+                        <button
+                          key={revision}
+                          onClick={() =>
+                            run(async () =>
+                              show({
+                                remote,
+                                next: readProject(
+                                  (await request('version', { id: remote.id, revision })).body!,
+                                ),
+                              }),
+                            )
+                          }
+                        >
+                          Compare revision {revision}
+                        </button>
+                      ))}
+                    {items.map((item) => (
+                      <button key={item.id} onClick={() => run(() => load({ id: item.id }))}>
+                        {item.title}
+                        <small>Revision {item.revision}</small>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p>
+                    A snapshot link contains your project and code. Recipients open an independent copy.
+                    Localhost links need the same Simtronix server.
+                  </p>
+                  <button
+                    onClick={() =>
+                      run(async () => share(location.origin + location.pathname + (await portable(project))))
+                    }
+                  >
+                    Create snapshot link
+                  </button>
+                  {remote?.owner && (
+                    <>
+                      <p>Server links follow the latest saved revision. Revocation disconnects both links.</p>
+                      <div className="vaultActions">
+                        <button onClick={() => run(() => invite(false))}>Read-only link</button>
+                        <button onClick={() => run(() => invite(true))}>Invite editors</button>
+                        <button
+                          onClick={() =>
+                            run(async () => {
+                              await request('revoke', { id: remote.id })
+                              share('')
+                              notify('Links revoked.')
+                            })
+                          }
+                        >
+                          Revoke links
+                        </button>
+                      </div>
+                    </>
+                  )}
+                  {link && (
+                    <div className="vaultActions">
+                      <input
+                        readOnly
+                        aria-label="Share link"
+                        value={link}
+                        onClick={(e) => e.currentTarget.select()}
+                      />
+                      <button
+                        onClick={() =>
+                          run(async () => {
+                            await navigator.clipboard.writeText(link)
+                            notify('Link copied.')
+                          })
+                        }
+                      >
+                        <Copy />
+                        Copy
+                      </button>
+                    </div>
+                  )}
+                </>
+              )}
+            </>
+          )}
+          {note && <p role="status">{note}</p>}
+        </fieldset>
+      </section>
+    </div>
+  )
+}
