@@ -1,3 +1,4 @@
+import {advanceStepper,stepperDriver} from './stepper.ts'
 import {Bus} from './bus.ts'
 import {boardPins} from './circuit.ts'
 import {advanceRover, pose, sampleWorld, wheelVoltage, type Pose} from './rover.ts'
@@ -50,6 +51,7 @@ export class Hardware {
       }
     }
   }
+  steps:Record<string,number>={}
   private circuit?:Circuit
   private solved?:ReturnType<typeof solveBench>
   setCircuit(c:Circuit){
@@ -100,7 +102,6 @@ export class Hardware {
     }
   }
   drive = (kind: number, pin: number, value: number) => {
-    this.solved=undefined
     const esp = this.target === 'esp32'
     if (
       pin < 0 ||
@@ -111,6 +112,8 @@ export class Hardware {
     if (esp && pin >= 34 && (kind !== 0 || value === 2)) throw Error('GPIO ' + pin + ' is input only.')
     const id = gpio(pin, this.target),
       high = esp ? 3.3 : 5
+    const rising=kind===1&&value===1&&!this.pins[id]
+    this.solved=undefined
     if (kind === 0 || kind === 1) this.generator.stop(id)
     if (kind === 0) {
       this.modes[id] = value === 2 ? 'Output' : value === 3 ? 'Pull-up' : 'Input'
@@ -136,6 +139,13 @@ export class Hardware {
       this.generator.set(id, this.us, 20000, value)
     }
     this.updateLogic()
+    if(rising&&this.circuit?.blocks){
+      for(const b of this.circuit.blocks){
+        if(!stepperDriver(b.name)||b.path)continue
+        const net=this.network()
+        if(net&&net.read(id)===high)this.steps[b.id]=(this.steps[b.id]??0)+advanceStepper(b,this.circuit,net,id)
+      }
+    }
     for (const d of this.devices) {
       if (d.pins[0] !== pin) continue
       if (d.model === 'HC-SR04' && kind === 1) {
@@ -293,6 +303,7 @@ export async function runModel(
           motion: hw.motion,
           rpm: hw.velocities,
           rover: hw.rover,
+          steps: hw.steps,
           bus: hw.bus.dirty?hw.bus.frame:undefined,
         })
         hw.bus.dirty=false
