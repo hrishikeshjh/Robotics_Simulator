@@ -1,0 +1,95 @@
+// Run against a local dev or preview server. All account and publication
+// requests below use a disposable, in-memory store. No real shares are created.
+import { chromium } from 'playwright'
+import assert from 'node:assert/strict'
+import { DatabaseSync } from 'node:sqlite'
+import { projectStore } from '../server/projects.ts'
+import { readProject, encodeProject } from '../src/project.ts'
+
+const address = process.env.APP || 'http://127.0.0.1:5173/'
+assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(new URL(address).hostname))
+const db = new DatabaseSync(':memory:')
+const store = projectStore(db)
+const browser = await chromium.launch({
+  headless: !process.env.HEADED,
+  executablePath: process.env.CHROME_BIN,
+  args: process.env.HEADED ? ['--enable-features=Vulkan'] : ['--enable-unsafe-swiftshader'],
+})
+const p = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+p.setDefaultTimeout(15000)
+const errors = []
+p.on('pageerror', (e) => errors.push(e.message))
+const click = (name) => p.getByRole('button', { name, exact: true }).click()
+const label = (name) => p.getByLabel(name, { exact: true })
+const vault = async () => {
+  await click('Project menu')
+  await click('Projects & history')
+}
+try {
+  let id
+  await p.route('**/api/auth/projects', async (route) => {
+    const input = route.request().postDataJSON()
+    const result = store('test-user', input)
+    if (input.op === 'create') id = result.data.id
+    await route.fulfill({ status: result.status, json: result.data })
+  })
+  await p.goto(address)
+  await click('Skip tour')
+  await vault()
+  await click('Examples')
+  await p.getByText('Contribute a component example').click()
+  await label('Author').fill('Test lab')
+  await label('License').fill('ISC')
+  await p.getByRole('checkbox', { name: /share this project/ }).check()
+  await click('Publish example')
+  await p.getByText('Published to this server.').waitFor()
+  await label('Find an example').fill('Test lab')
+  await p.locator('.exampleRow button').first().click()
+  await click('Back')
+  await click('Withdraw')
+  await p.getByText(/Withdrawn/).waitFor()
+  await click('Server')
+  await click('Save new project')
+  await p.getByText('Saved revision 1').waitFor()
+  await click('Close')
+  await click('Project menu')
+  await label('Project name').fill('Merged bench')
+  await click('Project menu')
+  const theirs = readProject(store('test-user', { op: 'open', id }).data.body)
+  theirs.code += '\n// External change'
+  assert.equal(store('test-user', { op: 'save', id, revision: 1, body: encodeProject(theirs) }).status, 200)
+  await click('Review v2')
+  await click('New revision · Compare')
+  await click('Open merged draft')
+  await p
+    .locator('.cm-content')
+    .getByText(/External change/)
+    .waitFor()
+  await vault()
+  await click('Update revision 2')
+  await p.getByText('Saved revision 3').waitFor()
+  assert.equal(readProject(store('test-user', { op: 'open', id }).data.body).name, 'Merged bench')
+  await click('Examples')
+  await p.getByRole('button', { name: /BH1750/ }).click()
+  await click('Open local copy')
+  await click('Run simulation')
+  await p
+    .locator('.serial pre')
+    .getByText(/lux:720/)
+    .waitFor()
+  await p.getByTitle('Trace and probe', { exact: true }).first().click()
+  await click('Logic')
+  await label('Channel 1').selectOption('A4')
+  await label('Channel 2').selectOption('A5')
+  await label('Decode protocol').selectOption('I²C')
+  await p.locator('.decoded').getByText(/0x23/).first().waitFor()
+  await click('Stop simulation')
+  assert.deepEqual(errors, [])
+  console.log('Passed example sharing, revision alerts, merged draft, I²C lab and live decoding.')
+} catch (e) {
+  console.error(errors, (await p.locator('body').innerText()).slice(-700))
+  throw e
+} finally {
+  await browser.close()
+  db.close()
+}
