@@ -1,6 +1,55 @@
 import { allowed, type SketchPin } from './hardware.ts'
-import { boardPins, connectivity, evaluate, type Circuit, type PinModes } from './circuit.ts'
+import { boardPins, connectivity, evaluate, type Circuit, type Fault, type PinModes } from './circuit.ts'
 import { copper, sources, family, terminal, type Block } from './blocks.ts'
+
+// Driver state 0 preserves the implicit logic supply in older projects.
+// State 1 checks the physical return paths as well as the solved voltages.
+function powerFault(
+  c: Circuit,
+  b: Block,
+  supply: ReturnType<typeof evaluate>,
+  pwm: Set<string>,
+  rail: number,
+): Fault | undefined {
+  const { net, read } = supply
+  const fault = (i: number, reason: string) => ({
+    pin: terminal(b, i),
+    message: b.id + ' · ' + b.pins[i] + ' ' + reason,
+  })
+  const gnd = net('GND')
+  if (net(terminal(b, 1)) !== gnd || read(terminal(b, 1)) !== 0)
+    return fault(1, 'needs a shared ground with the controller.')
+  const logic = read(terminal(b, 12))
+  const tb = b.pins[13] === 'STBY'
+  const [minLogic, maxLogic] = tb ? [2.7, 5.5] : [4.5, 7]
+  if (typeof logic !== 'number' || logic < minLogic || logic > maxLogic)
+    return fault(12, 'needs ' + minLogic + '–' + maxLogic + ' V logic power.')
+  const vm = read(terminal(b, 0))
+  // The L298 needs 2.5 V above the input HIGH level. A PWM input
+  // reaches the board rail even when the measured mean is much lower.
+  let peak = 2.3
+  if (b.pins[0] === 'VS') {
+    for (const i of [2, 3, 4, 7, 8, 9]) {
+      const pin = terminal(b, i)
+      const value = read(pin)
+      if (typeof value === 'number' && value > 0) peak = Math.max(peak, pwm.has(net(pin)) ? rail : value)
+    }
+  }
+  const [minMotor, maxMotor] = tb ? [2.5, 13.5] : b.pins[0] === 'VCC2' ? [logic, 36] : [peak + 2.5, 46]
+  if (typeof vm !== 'number' || vm < minMotor || vm > maxMotor)
+    return fault(0, 'needs ' + minMotor + '–' + maxMotor + ' V. Check the motor supply and switch.')
+  const supplies = new Set([net('5V'), net('3V3')])
+  for (const source of c.blocks ?? []) {
+    if (family(source) !== 'source') continue
+    const pos = net(terminal(source, 0))
+    supplies.add(pos)
+    if ((pos === net(terminal(b, 0)) || pos === net(terminal(b, 12))) && net(terminal(source, 1)) !== gnd)
+      return { pin: terminal(source, 1), message: 'Connect ' + source.id + ' negative to controller GND.' }
+  }
+  for (const i of [0, 12]) {
+    if (!supplies.has(net(terminal(b, i)))) return fault(i, 'needs a supply rail or battery.')
+  }
+}
 
 export function solveBench(c: Circuit, levels: Record<string, number>, modes: PinModes = {}) {
   if (!c.blocks?.length) return evaluate(c.parts, levels, c.target, modes)
@@ -15,6 +64,7 @@ export function solveBench(c: Circuit, levels: Record<string, number>, modes: Pi
   }
   const drivers = c.blocks.filter((b) => family(b) === 'driver')
   if (!drivers.length) return supply
+  const faults: Fault[] = []
   const rail = c.target === 'esp32' ? 3.3 : 5
   const pwm = new Set(
     Object.keys(modes)
@@ -22,11 +72,18 @@ export function solveBench(c: Circuit, levels: Record<string, number>, modes: Pi
       .map(supply.net),
   )
   for (const b of drivers) {
+    const issue = b.state && powerFault(c, b, supply, pwm, rail)
+    if (issue) {
+      faults.push(issue)
+      continue
+    }
     const voltage = (i: number) => supply.read(terminal(b, i))
     const standby = b.pins[13] === 'STBY'
+    const logic = voltage(12)
+    const threshold = !b.state ? 2 : standby && typeof logic === 'number' ? 0.7 * logic : 2.3
     const high = (i: number) => {
       const v = voltage(i)
-      return typeof v === 'number' && v >= 2
+      return typeof v === 'number' && v >= threshold
     }
     const vm = voltage(0)
     if (typeof vm !== 'number' || vm <= 0 || voltage(1) !== 0) continue
@@ -37,7 +94,7 @@ export function solveBench(c: Circuit, levels: Record<string, number>, modes: Pi
       const level = voltage(i)
       let duty = high(i) ? 1 : 0
       if (pwm.has(supply.net(terminal(b, i))) && typeof level === 'number') {
-        duty = Math.min(1, Math.max(0, level / rail))
+        duty = rail >= threshold ? Math.min(1, Math.max(0, level / rail)) : 0
       }
       const a = high(i + 1),
         d = high(i + 2)
@@ -48,7 +105,10 @@ export function solveBench(c: Circuit, levels: Record<string, number>, modes: Pi
       pins[terminal(b, i + 4)] = d && !brake ? vm * duty : 0
     }
   }
-  return evaluate(parts, pins, c.target, modes)
+  const solved = evaluate(parts, pins, c.target, modes)
+  solved.faults.push(...faults)
+  solved.warning = solved.faults[0]?.message || ''
+  return solved
 }
 
 // Only directly connected, known control inputs can turn a GPIO into an output.
