@@ -1,3 +1,5 @@
+import { encodeProject } from '../src/project.ts'
+import { lightLab } from '../src/lightLab.ts'
 import { test, type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomBytes, generateKeyPairSync, sign } from 'node:crypto'
@@ -112,7 +114,17 @@ test('GitHub callback creates a private session and logout invalidates it', asyn
   const session = cookies(callback)
   const status = await request('status', undefined, session)
   assert.deepEqual((await status.json()).user, { name: 'Robot Tester', email: 'robot@example.com' })
+  const body = encodeProject(lightLab('uno'))
+  const saved = await request('projects', { op: 'create', body }, session)
+  assert.equal(saved.status, 200)
+  const { id } = await saved.json()
+  assert.equal(
+    (await request('projects', { op: 'open', id }, session, 'https://unrelated.example')).status,
+    403,
+  )
+  assert.equal((await (await request('projects', { op: 'open', id }, session)).json()).body, body)
   assert.equal((await request('sign-out', {}, session)).status, 200)
+  assert.equal((await request('projects', { op: 'open', id }, session)).status, 404)
   assert.equal((await (await request('status', undefined, session)).json()).user, null)
 })
 

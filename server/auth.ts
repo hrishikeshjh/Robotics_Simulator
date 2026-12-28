@@ -1,3 +1,4 @@
+import { projectStore } from './projects.ts'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { mkdirSync } from 'node:fs'
@@ -37,8 +38,13 @@ async function openAuth(env: Environment, baseURL: string, dir: string) {
     })
     const { runMigrations } = await getMigrations(auth.options)
     await runMigrations()
+    const projects = projectStore(database)
     return {
       handle: toNodeHandler(auth),
+      async project(req: IncomingMessage, input: Record<string, unknown>) {
+        const session = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) })
+        return projects(session?.user.id ?? null, input)
+      },
       async user(req: IncomingMessage) {
         const session = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) })
         if (!session) return null
@@ -87,7 +93,9 @@ export function createAuthRoutes(
         return reply(200, { providers: [], user: null, reason: enabled.length ? 'origin' : 'setup' })
       return reply(503, { error: 'Sign-in is unavailable on this origin.' })
     }
-    const post = req.method === 'POST' && ['/api/auth/sign-in/social', '/api/auth/sign-out'].includes(path)
+    const projects = path === '/api/auth/projects' && req.method === 'POST'
+    const post =
+      projects || (req.method === 'POST' && ['/api/auth/sign-in/social', '/api/auth/sign-out'].includes(path))
     const callback = req.method === 'GET' && enabled.some((id) => path === '/api/auth/callback/' + id)
     if (!status && !post && !callback) return reply(404, { error: 'Unknown sign-in route.' })
     if (post && req.headers.origin !== base.origin) return reply(403, { error: 'Invalid origin.' })
@@ -95,6 +103,21 @@ export function createAuthRoutes(
       instance ??= openAuth(env, base.origin, dir)
       const auth = await instance
       if (status) return reply(200, { providers: enabled, user: await auth.user(req) })
+      if (projects) {
+        if (req.headers['content-type'] !== 'application/json') return reply(415, { error: 'Expected JSON.' })
+        req.setEncoding('utf8')
+        let text = ''
+        for await (const chunk of req) {
+          text += chunk
+          if (text.length > 1100000) return reply(413, { error: 'Project too large.' })
+        }
+        try {
+          const result = await auth.project(req, JSON.parse(text))
+          return reply(result.status, result.data)
+        } catch {
+          return reply(400, { error: 'Invalid project or request.' })
+        }
+      }
       await auth.handle(req, res)
     } catch {
       if (!res.headersSent) reply(503, { error: 'The sign-in service is unavailable.' })
