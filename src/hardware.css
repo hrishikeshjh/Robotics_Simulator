@@ -796,3 +796,8 @@ aside {
 }
 .oledScreen {width:calc(100% - 16px)}
 .projectmenu {max-height:calc(100dvh - 76px);overflow-y:auto}
+.serialPlot {flex:1; min-height:0;display:flex;flex-direction:column;padding:4px 14px;font-size:12px}
+.serialPlot svg {flex:1;min-height:0;width:100%}
+.serialPlot span {margin-right:12px;font-weight:600}
+.serialPlot small {color:#636a7a}
+.jumpError {color:#b22d16;padding-left:16px;font-size:13px}

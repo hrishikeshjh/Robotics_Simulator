@@ -29,6 +29,7 @@ export class Hardware {
   bus:Bus
   serial = ''
   rx: number[] = []
+  stepUntil=0
   us = 0
   triggers: Motion = {}
   pulses: Motion = {}
@@ -262,6 +263,7 @@ export async function runModel(
   hw: Hardware,
   paused: () => boolean,
   emit: (data: unknown) => void,
+  breakpoint?:()=>void,
 ) {
   type JSPI = {
     Suspending: new (f: (v: number) => Promise<void>) => WebAssembly.ImportValue
@@ -275,11 +277,11 @@ export async function runModel(
   const wait = async (us: number) => {
     if (!Number.isFinite(us) || us < 0) throw Error('Invalid delay.')
     while (us > 0) {
-      while (paused()) await sleep(20)
-      const delta = Math.min(20000, us)
+      while (paused()&&hw.us>=hw.stepUntil) await sleep(10)
+      const delta = Math.min(20000, us, paused()?hw.stepUntil-hw.us:Infinity)
       hw.advance(delta)
       us -= delta
-      if (hw.us - last >= 16000) {
+      if (hw.us - last >= 16000 || (paused()&&hw.us>=hw.stepUntil)) {
         const elapsed = (hw.us - last) / 1000
         last = hw.us
         emit({
@@ -308,6 +310,14 @@ export async function runModel(
     drive: hw.drive,
     clock_us: () => hw.us,
     wait_us: new api.Suspending(wait),
+    sim_break: new api.Suspending(async (line:number)=>{
+      hw.stepUntil=0
+      breakpoint?.()
+      emit({breakpoint:line,ms:hw.us/1000,pins:hw.pins,modes:hw.modes,signals:hw.capture.flush(),serial:hw.serial,rover:hw.rover})
+      hw.serial=''
+      last=hw.us
+      while(paused()&&hw.us>=hw.stepUntil)await sleep(10)
+    }),
     number: (n: number, digits: number) => put(n.toFixed(Math.max(0, Math.min(digits, 8)))),
     message: (address: number) => {
       const bytes = new Uint8Array(memory.buffer)

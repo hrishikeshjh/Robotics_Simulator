@@ -1,3 +1,6 @@
+import { autocompletion, completeFromList, snippetCompletion } from '@codemirror/autocomplete'
+import { search, searchKeymap } from '@codemirror/search'
+import type { Target } from './hardware'
 import { useEffect, useRef } from 'react'
 import { EditorView, keymap, lineNumbers, highlightSpecialChars } from '@codemirror/view'
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
@@ -14,7 +17,17 @@ const colors = HighlightStyle.define([
   },
   { tag: t.operator, color: '#4b5159' },
 ])
-export function Editor({ code, change }: { code: string; change: (v: string) => void }) {
+export function Editor({
+  code,
+  change,
+  target,
+  jump,
+}: {
+  target: Target
+  jump?: { line: number }
+  code: string
+  change: (v: string) => void
+}) {
   const el = useRef<HTMLDivElement>(null),
     view = useRef<EditorView | null>(null),
     onEdit = useRef(change)
@@ -27,10 +40,52 @@ export function Editor({ code, change }: { code: string; change: (v: string) => 
         lineNumbers(),
         highlightSpecialChars(),
         cpp(),
+        search({ top: true }),
+        autocompletion({
+          override: [
+            completeFromList([
+              ...[
+                'INPUT',
+                'INPUT_PULLUP',
+                'OUTPUT',
+                'HIGH',
+                'LOW',
+                'SDA',
+                'SCL',
+                'millis',
+                'micros',
+                'analogRead',
+                'digitalRead',
+                'Serial',
+                'Wire',
+                'pulseIn',
+                ...(target === 'uno'
+                  ? ['LED_BUILTIN', 'A0', 'A1', 'A2', 'A3', 'A4', 'A5']
+                  : ['A0', 'A3', 'A4', 'A5', 'A6', 'A7']),
+              ],
+              ...[
+                'pinMode(${pin}, ${OUTPUT});',
+                'digitalWrite(${pin}, ${HIGH});',
+                'analogWrite(${pin}, ${128});',
+                'delay(${100});',
+                'Serial.println(${value});',
+                'Serial.begin(${9600});',
+                'simBreak();',
+              ].map((text) =>
+                snippetCompletion(text, {
+                  label: text.split('(')[0],
+                  type: 'function',
+                  detail: target === 'uno' ? 'Uno' : 'ESP32',
+                }),
+              ),
+            ]),
+          ],
+        }),
+
         syntaxHighlighting(colors),
         history(),
         bracketMatching(),
-        keymap.of([indentWithTab, ...defaultKeymap, ...historyKeymap]),
+        keymap.of([indentWithTab, ...searchKeymap, ...defaultKeymap, ...historyKeymap]),
         EditorView.contentAttributes.of({ 'aria-label': 'Arduino sketch', spellcheck: 'false' }),
         EditorView.updateListener.of((update) => {
           if (update.docChanged) onEdit.current(update.state.doc.toString())
@@ -39,7 +94,14 @@ export function Editor({ code, change }: { code: string; change: (v: string) => 
     })
     view.current = editor
     return () => editor.destroy()
-  }, [])
+  }, [target])
+  useEffect(() => {
+    const editor = view.current
+    if (!jump || !editor) return
+    const line = editor.state.doc.line(Math.min(editor.state.doc.lines, Math.max(1, jump.line)))
+    editor.dispatch({ selection: { anchor: line.from, head: line.to }, scrollIntoView: true })
+    editor.focus()
+  }, [jump])
   useEffect(() => {
     const editor = view.current
     if (editor && editor.state.doc.toString() !== code)

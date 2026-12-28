@@ -1,3 +1,4 @@
+import { Plot } from './Plot'
 import {lightLab} from './lightLab'
 import type {BusFrame} from './bus'
 import {CoursePanel} from './CoursePanel'
@@ -167,6 +168,8 @@ function App() {
   const target = circuit.target || 'uno',
     devices = circuit.devices || []
   const [world,setWorld]=useState(!!circuit.course)
+  const [plot,showPlot]=useState(false)
+  const [jump,setJump]=useState<{line:number}>()
   const [bus,setBus]=useState<BusFrame>()
   const [busView,showBus]=useState(false)
   const [rover,setRover]=useState<Pose>()
@@ -191,6 +194,7 @@ function App() {
     [ms, setMs] = useState(0),
     [serial, setSerial] = useState(''),
     [message, setMessage] = useState('')
+  const errorLine=status==='Error'?serial.match(/(?:sketch\.cpp|[\w.-]+\.ino):(\d+):/):null
   const [signals] = useState(() => new SignalHistory())
   const [probePin, setProbePin] = useState('')
   const [sample, setSample] = useState<Sample | null>(null)
@@ -610,6 +614,7 @@ function App() {
           show(true)
           return
         }
+        if(data.breakpoint){setStatus('Paused');setJump({line:data.breakpoint})}
         if(data.bus)setBus(data.bus)
         if(data.rover)setRover(data.rover)
         if (data.motion) {
@@ -830,8 +835,9 @@ function App() {
                   : 'Run simulation'}
           </span>
         </Button>
+        {status==='Paused'&&<Button title="Step 20 ms" onClick={()=>worker.current?.postMessage({type:'step'})}><ArrowLeftRight/></Button>}
         {inRun && (
-          <Button title="Stop simulation" onClick={stop}>
+          <Button title="Stop simulation"  onClick={stop}>
             <Square fill="currentColor" size={17} />
           </Button>
         )}
@@ -1200,12 +1206,13 @@ function App() {
                 </button>
               </div>
             )}
-            <Editor key={target} code={code} change={changeCode} />
+            <Editor target={target} jump={jump} key={target} code={code} change={changeCode} />
             <div className={'serial ' + (expanded ? 'expanded' : '')}>
               <div className="heading">
                 <Terminal />
-                {busView?'I²C log':'Serial Monitor'}
-                {bus&&<Button title="Toggle I²C log" active={busView} onClick={()=>showBus(!busView)}>I²C</Button>}
+                {busView?'I²C log':plot&&status!=='Error'?'Plotter':'Serial Monitor'}
+                <Button title="Serial plotter" active={plot} onClick={()=>{showPlot(!plot);showBus(false)}}><Activity/></Button>
+                {bus&&<Button title="Toggle I²C log" active={busView} onClick={()=>{showBus(!busView);showPlot(false)}}>I²C</Button>}
                 <div className="spacer" />
                 <Button title="Clear monitor" onClick={() => setSerial('')}>
                   <Trash2 />
@@ -1214,14 +1221,15 @@ function App() {
                   {expanded ? <Minimize2 /> : <Maximize2 />}
                 </Button>
               </div>
-              <pre className={status === 'Error' ? 'error' : ''} ref={monitor}>
+              {errorLine&&<button className="jumpError" onClick={()=>setJump({line:Number(errorLine[1])})}>Go to line {errorLine[1]}</button>}
+              {plot&&status!=='Error'?<Plot serial={serial}/>:<pre className={status === 'Error' ? 'error' : ''} ref={monitor}>
                 {busView&&bus ? bus.log.join('\n') : serial ||
                   (status === 'Ready'
                     ? 'Ready to simulate.'
                     : status === 'Compiling'
                       ? 'Compiling for ' + boards[target] + '…'
                       : 'Listening…')}
-              </pre>
+              </pre>}
               <form
                 onSubmit={(e) => {
                   e.preventDefault()

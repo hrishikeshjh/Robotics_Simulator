@@ -15,17 +15,25 @@ self.onmessage = ({ data }) => {
     return
   }
   if (data.type === 'model') {
-    hw = new Hardware(data.target, data.devices,data.circuit)
+    hw = new Hardware(data.target, data.devices, data.circuit)
     runModel(
       data.binary,
       hw,
       () => paused,
       (payload) => postMessage(payload),
+      () => {
+        paused = true
+      },
     ).catch((error) => postMessage({ error: error.message }))
     return
   }
   if (data.type === 'circuit') {
     hw?.setCircuit(data.circuit)
+    return
+  }
+  if (data.type === 'step') {
+    if (hw && paused) hw.stepUntil = Math.max(hw.stepUntil, hw.us) + 20000
+    else if (!hw && sim) postMessage(sim.step(20))
     return
   }
   if (hw) {

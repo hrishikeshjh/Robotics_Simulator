@@ -49,3 +49,5 @@ struct Port{
   template<typename... A> void println(A... args){if constexpr(sizeof...(args)>0) print(args...);message("\n");}
 };
 Port Serial;
+extern "C" void sim_break(int line);
+#define simBreak() sim_break(__LINE__)
