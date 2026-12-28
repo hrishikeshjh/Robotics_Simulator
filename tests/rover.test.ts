@@ -69,3 +69,19 @@ for (const board of ['uno', 'esp32'] as const)
     assert.ok(Math.abs(b.yaw) > 0.4)
     assert.equal(b.hits, 0)
   })
+test('saved start pose and finish crossing replay at the same virtual time', () => {
+  const c = course()
+  c.start = [-55, 10, 90]
+  c.line = [
+    [-55, 10],
+    [-55, 50],
+  ]
+  const s = pose(c)
+  advanceRover(s, c, [6, 6], 1000000)
+  assert.equal(s.laps, 1)
+  assert.ok(s.finish > 0.5 && s.finish < 1)
+  assert.ok(Math.abs(s.x + 55) < 0.001)
+  const replay = pose(c)
+  for (let i = 0; i < 50; i++) advanceRover(replay, c, [6, 6], 20000)
+  assert.equal(replay.finish, s.finish)
+})

@@ -6,6 +6,7 @@ import type { Project } from './project.ts'
 
 export type XY = [number, number]
 export type Course = {
+  start?: [number, number, number]
   wall: number
   drag: number
   radius: number
@@ -41,6 +42,12 @@ export function validCourse(o: Course) {
     a.every((p) => Array.isArray(p) && p.length === 2 && within(p[0], -110, 110) && within(p[1], -75, 75))
   return (
     !!o &&
+    (o.start === undefined ||
+      (Array.isArray(o.start) &&
+        o.start.length === 3 &&
+        within(o.start[0], -100, 100) &&
+        within(o.start[1], -65, 65) &&
+        within(o.start[2], -180, 180))) &&
     within(o.wall, -40, 115) &&
     within(o.drag, 0, 90) &&
     within(o.radius, 2, 5) &&
@@ -84,11 +91,16 @@ function ray(x: number, z: number, dx: number, dz: number, b: Box) {
   const entry = Math.max(0, Math.min(nearX, farX), Math.min(nearZ, farZ))
   return entry <= Math.min(Math.max(nearX, farX), Math.max(nearZ, farZ)) ? entry : Infinity
 }
-export function pose() {
+export function pose(c?: Course) {
+  const [x, z, heading] = c?.start ?? [-80, 0, 0]
   return {
-    x: -80,
-    z: 0,
-    yaw: 0,
+    x,
+    z,
+    yaw: (heading * Math.PI) / 180,
+    elapsed: 0,
+    finish: 0,
+    laps: 0,
+    gateReady: false,
     left: 0,
     right: 0,
     turns: [0, 0],
@@ -131,6 +143,7 @@ export function advanceRover(
     const step = Math.min(2000, us - elapsed),
       dt = step / 1e6
     elapsed += step
+    s.elapsed += step
     const speed = [s.left, s.right]
     s.amps = 0
     for (let i = 0; i < 2; i++) {
@@ -161,6 +174,16 @@ export function advanceRover(
       s.x = x
       s.z = z
       s.travel += Math.abs(move)
+      const finish = c.line.at(-1)
+      if (finish && c.line.length > 1) {
+        const distance = Math.hypot(finish[0] - x, finish[1] - z)
+        if (distance > 25) s.gateReady = true
+        if (s.gateReady && distance <= 10) {
+          s.laps++
+          s.finish = s.elapsed / 1e6
+          s.gateReady = false
+        }
+      }
     }
   }
   sampleWorld(s, c, boxes)

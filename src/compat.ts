@@ -60,7 +60,7 @@ export class Hardware {
     this.circuit=c
     this.solved=undefined
     if(c.course){
-      this.rover??=pose()
+      this.rover??=pose(c.course)
       this.devices=structuredClone(c.devices??[])
       for(const d of this.devices)if(d.id.startsWith('line-')&&d.model==='IR line sensor'){
         const id=gpio(d.pins[0],this.target)
