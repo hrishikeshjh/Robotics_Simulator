@@ -71,3 +71,9 @@
 .vault .row {
   justify-content: space-between;
 }
+footer .revisionStatus {
+  color: var(--secondary);
+  font-size: inherit;
+  white-space: nowrap;
+  padding: 2px 5px;
+}

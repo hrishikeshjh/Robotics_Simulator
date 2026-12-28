@@ -1,7 +1,7 @@
 import {matrixLab} from './matrixLab'
 import {driverLab} from './driverLab'
 import {Diagnostics} from './Diagnostics'
-import {Vault,type Remote} from './Vault'
+import {Vault,useRevision,type Remote} from './Vault'
 import { Plot } from './Plot'
 import {lightLab} from './lightLab'
 import type {BusFrame} from './bus'
@@ -207,6 +207,8 @@ function App() {
     [tool, setTool] = useState<Tool>('select')
   const [incoming,setIncoming]=useState(()=>/^#(project|copy)=/.test(location.hash)?location.hash:'')
   const [remote,connectRemote]=useState<Remote>()
+  const revision=useRevision(remote)
+  const newer=!!remote && revision!=null && revision>remote.revision
   const [popup, setPopup] = useState(incoming?'vault':''),
     [first, setFirst] = useState(''),
     [selected, setSelected] = useState('')
@@ -1289,6 +1291,9 @@ function App() {
         <i />
         <Clock3 size={16} />
         {format(ms)}
+        {remote && <button className="revisionStatus" onClick={()=>toggle('vault')}>
+          {newer ? 'Review v'+revision : revision===null ? 'Check server' : 'Server v'+remote.revision}
+        </button>}
         <div className="spacer" />
         {backend}
       </footer>
@@ -1302,7 +1307,7 @@ function App() {
         />
       )}
       {popup==='diagnostics'&&<Diagnostics log={serial} signals={signals} ms={ms} code={py?'':code} meter={meter} circuit={circuit} close={()=>setPopup('')} locate={pin=>{setWorld(false);probe(pin)}} apply={next=>{commit(next);choose('select');setWorld(false);scene.current?.fit()}}/>}
-      {popup==='vault'&&<Vault project={project} open={open} remote={remote} connect={connectRemote} incoming={incoming} close={()=>{
+      {popup==='vault'&&<Vault newer={newer} project={project} open={open} remote={remote} connect={connectRemote} incoming={incoming} close={()=>{
         if(incoming){window.history.replaceState(null,'',location.pathname+location.search);setIncoming('')}
         setPopup('')
       }}/>}

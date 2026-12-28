@@ -68,6 +68,7 @@ export function projectStore(db: DatabaseSync) {
     if (!row) return fail('This project is unavailable or its link has expired.', 404)
     const owner = !!user && row.owner === user && !byLink
     const edit = owner || !!(user && byLink && token === row.editor)
+    if (op === 'revision' && edit) return ok({ revision: row.revision })
     if (op === 'open') {
       return ok({
         id: row.id,

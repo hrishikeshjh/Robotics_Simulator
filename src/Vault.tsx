@@ -24,7 +24,36 @@ async function request(op: string, params: object = {}): Promise<Result> {
   if (!res.ok) throw Error(data.error || 'Server project unavailable.')
   return data
 }
+export function useRevision(remote?: Remote) {
+  const [last, setLast] = useState<{ source: Remote; revision: number | null }>()
+  useEffect(() => {
+    if (!remote?.edit) return
+    let active = true
+    let waiting = false
+    async function check() {
+      if (!remote || document.hidden || waiting) return
+      waiting = true
+      try {
+        const { revision } = await request('revision', { id: remote.id, token: remote.token })
+        if (active) setLast({ source: remote, revision })
+      } catch {
+        if (active) setLast({ source: remote, revision: null })
+      } finally {
+        waiting = false
+      }
+    }
+    const timer = setInterval(check, 5000)
+    document.addEventListener('visibilitychange', check)
+    return () => {
+      active = false
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', check)
+    }
+  }, [remote])
+  return last && last.source === remote ? last.revision : undefined
+}
 export function Vault({
+  newer,
   project,
   open,
   close,
@@ -32,6 +61,7 @@ export function Vault({
   connect,
   incoming,
 }: {
+  newer: boolean
   project: Project
   open: (p: Project) => void
   close: () => void
@@ -48,7 +78,6 @@ export function Vault({
     [link, share] = useState('')
   const [preview, show] = useState<{ next: Project; remote?: Remote }>()
   const [pending, busy] = useState(false)
-  const [newer, setNewer] = useState(false)
   async function run(task: () => Promise<void>) {
     busy(true)
     notify('')
@@ -96,21 +125,6 @@ export function Vault({
       alive = false
     }
   }, [tab, remote])
-  useEffect(() => {
-    if (!remote) return
-    let active = true
-    const timer = setInterval(() => {
-      request('open', { id: remote.id, token: remote.token, revision: remote.revision })
-        .then((data) => {
-          if (active) setNewer(data.revision !== remote.revision)
-        })
-        .catch(() => {})
-    }, 4000)
-    return () => {
-      active = false
-      clearInterval(timer)
-    }
-  }, [remote])
   async function save(create: boolean) {
     const data = await request(create ? 'create' : 'save', {
       ...(!create ? { id: remote?.id, token: remote?.token, revision: remote?.revision } : {}),
@@ -124,7 +138,6 @@ export function Vault({
       edit: true,
       token: create ? undefined : remote?.token,
     })
-    setNewer(false)
     share('')
     notify('Saved revision ' + data.revision)
   }
@@ -264,15 +277,15 @@ export function Vault({
               ) : tab === 'Server' ? (
                 <>
                   <p>
-                    Server saves are explicit. Each save checks the latest revision and keeps the last 20
-                    versions.
+                    Server saves are explicit. While editing, this tab checks for updates every five seconds.
+                    Each save checks the latest revision and keeps the last 20 versions.
                   </p>
                   <div className="vaultActions">
                     <button className="primary" onClick={() => run(() => save(true))}>
                       Save new project
                     </button>
                     {remote?.edit && (
-                      <button onClick={() => run(() => save(false))}>
+                      <button disabled={newer} onClick={() => run(() => save(false))}>
                         Update revision {remote.revision}
                       </button>
                     )}
