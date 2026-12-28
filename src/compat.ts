@@ -161,10 +161,14 @@ export class Hardware {
   }
   sense = (kind: number, pin: number, arg: number) => {
     if (kind === 1 && this.target === 'uno' && pin >= 0 && pin <= 5) pin += 14
+    if(kind===17)return this.bus.duration
+    if(kind===18){this.bus.period=arg===400000?2.5:10;return 0}
     if(kind>=10&&kind<=16){
       const net=this.network()
       if(!this.circuit||!net)return kind===13?2:0
-      return this.bus.access(kind,pin,arg,this.us,this.circuit,net)
+      const value=this.bus.access(kind,pin,arg,this.us,this.circuit,net)
+      if(kind===13||kind===14)this.bus.capture(this.capture,this.target,this.us,pin,kind===14,kind===13?value===0:value>0)
+      return value
     }
     if (kind === 8) return this.rx.length
     if (kind === 9) return this.rx.shift() ?? -1
@@ -225,6 +229,7 @@ export class Hardware {
       if(p.kind!=='wire')continue
       for(const id of [p.a,p.b]){
         if(!/^(IO|A|D)\d+$/.test(id)||['Output','PWM','Servo'].includes(this.modes[id]))continue
+        if(this.bus.claimed.has(id))continue
         const voltage=network.read(id)
         this.capture.record(id,this.us,typeof voltage==='number'?voltage>=(this.target==='uno'?2.5:1.65)?1:0:null)
       }

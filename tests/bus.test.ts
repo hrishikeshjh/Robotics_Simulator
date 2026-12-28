@@ -1,3 +1,4 @@
+import { decode } from '../src/decode.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
@@ -26,6 +27,15 @@ for (const target of ['uno', 'esp32'] as const)
     }
     const ex = new WebAssembly.Instance(mod, { env }).exports as Record<string, () => void>
     ex.flux_setup()
+    const captured = hw.capture.flush()
+    const stream = decode(
+      'I²C',
+      captured[target === 'uno' ? 'A4' : 'IO21'].edges,
+      captured[target === 'uno' ? 'A5' : 'IO22'].edges,
+      0,
+      hw.us,
+    )
+    assert.ok(stream.some((w) => w.text === '0x23 W ACK'))
     ex.flux_loop()
     assert.match(hw.bus.frame.lcd.U2, /Ambient light   \n720 lx/)
     c.blocks![0].input = 1080

@@ -1,3 +1,4 @@
+import type { EdgeCapture } from './signals.ts'
 import { terminal, type Block } from './blocks.ts'
 import type { Circuit, evaluate } from './circuit.ts'
 import { gpio, type Target } from './hardware.ts'
@@ -89,6 +90,36 @@ class Memory {
 export class Bus {
   private devices = new Map<string, Memory>()
   private tx: number[] = []
+  duration = 0
+  period = 10
+  claimed = new Set<string>()
+  // Ideal SDA and SCL timing. The API caller waits out the same interval.
+  capture(out: EdgeCapture, target: Target, start: number, address: number, read: boolean, ok: boolean) {
+    const data = gpio(this.sda, target),
+      clock = gpio(this.scl, target)
+    this.claimed = new Set([data, clock])
+    const bytes = ok ? (read ? this.rx : this.tx) : []
+    let us = start
+    const tick = this.period
+    out.record(data, us, 1)
+    out.record(clock, us, 1)
+    out.record(data, us + tick / 2, 0)
+    us += tick
+    function bit(n: number) {
+      out.record(clock, us, 0)
+      out.record(data, us + tick / 4, n ? 1 : 0)
+      out.record(clock, us + tick / 2, 1)
+      us += tick
+    }
+    const frame = [(address << 1) | Number(read), ...bytes]
+    for (const [i, byte] of frame.entries()) {
+      for (let j = 7; j >= 0; j--) bit((byte >> j) & 1)
+      bit(Number(!ok || (read && i === frame.length - 1)))
+    }
+    bit(0)
+    out.record(data, us, 1)
+    this.duration = us - start + tick
+  }
   private rx: number[] = []
   private sda: number
   private scl: number
