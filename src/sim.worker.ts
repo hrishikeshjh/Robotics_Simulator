@@ -1,3 +1,4 @@
+import { pythonBridge } from './pythonBridge'
 import { machine } from './avr'
 import { Hardware, runModel } from './compat'
 let hw: Hardware | undefined,
@@ -12,6 +13,17 @@ self.onmessage = ({ data }) => {
   if (data.type === 'preload') {
     machine(data.hex)
     postMessage('ready')
+    return
+  }
+  if (data.type === 'python') {
+    hw = new Hardware('esp32', data.circuit.devices ?? [], data.circuit)
+    pythonBridge(
+      data.port,
+      hw,
+      data.code,
+      () => paused,
+      (frame) => postMessage(frame),
+    )
     return
   }
   if (data.type === 'model') {

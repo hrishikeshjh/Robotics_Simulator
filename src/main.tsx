@@ -107,6 +107,18 @@ function starter(target: Target): Project {
     circuit: { target, devices, layout: { uno: [-5, -11], bread: [11, 33] }, parts },
   }
 }
+const pythonDemo=`from machine import Pin
+from simtronix import sleep_ms
+
+led = Pin(23, Pin.OUT)
+while True:
+    led.on()
+    print("IO23:1")
+    await sleep_ms(500)
+    led.off()
+    print("IO23:0")
+    await sleep_ms(500)
+`
 const palette = ['#ec2722', '#242226', '#217aff', '#16a061', '#efac15', '#994dd4']
 function load(t: Target = 'uno') {
   try {
@@ -167,6 +179,7 @@ function App() {
     { code, circuit, name } = project
   const target = circuit.target || 'uno',
     devices = circuit.devices || []
+  const py=project.language==='python'
   const [world,setWorld]=useState(!!circuit.course)
   const [plot,showPlot]=useState(false)
   const [jump,setJump]=useState<{line:number}>()
@@ -253,7 +266,7 @@ function App() {
       stop()
       setSerial('')
     }
-    setProject((old) => ({ ...old, code: value }))
+    setProject((old) => py?{...old,python:value}:({ ...old, code: value }))
   }
   function commit(next: Circuit, record = true, liveLabEdit = false) {
     // Routing edits keep the simulated clock, serial output and actuator positions.
@@ -579,7 +592,8 @@ function App() {
     request.current = controller
     try {
       let hex = firmware
-      if (compat || verifyOnly || code.trim() !== blink.trim()) {
+      const port=py?await (await import('./python')).pythonPort(controller.signal):undefined
+      if (!py&&(compat || verifyOnly || code.trim() !== blink.trim())) {
         const mode = compat && !verifyOnly ? 'simulate' : 'verify'
         if (verifyOnly) {
           const needed = required(target, [], code)
@@ -607,6 +621,7 @@ function App() {
       worker.current = w
       w.onmessage = ({ data }) => {
         if (w !== worker.current) return
+        if(data.finished){setStatus('Ready');w.terminate();worker.current=null;controller.abort();return}
         if (data.error) {
           stop()
           setStatus('Error')
@@ -636,7 +651,8 @@ function App() {
         setStatus('Error')
         setSerial('Firmware stopped unexpectedly.')
       }
-      w.postMessage(
+      if(port)w.postMessage({type:'python',port,code:project.python,circuit},[port])
+      else w.postMessage(
         compat ? { type: 'model', binary: hex, target, devices, circuit } : { type: 'start', hex },
       )
       setStatus('Running')
@@ -991,7 +1007,7 @@ function App() {
               target={target}
               remove={() => remove(selected)}
               libraries={viewLibraries}
-              example={() => setPopup('generate')}
+              example={() => py?toast('Switch to sketch.ino to generate Arduino code.'):setPopup('generate')}
               close={() => setSelected('')}
               motion={motion.current}
               rpm={rpm.current}
@@ -1002,7 +1018,7 @@ function App() {
               key={block.id}
               block={block}
               wiring={{ circuit, meter, rewire: commit, probe }}
-              example={() => setPopup('generate')}
+              example={() => py?toast('Switch to sketch.ino to generate Arduino code.'):setPopup('generate')}
               target={target}
               change={updateBlock}
               remove={() => remove(block.id)}
@@ -1162,16 +1178,18 @@ function App() {
             )}
             <div className="heading sketchHead">
               <CodeXml className="panelIcon" />
-              sketch.ino
+              {target==='esp32'?<select className="language" aria-label="Sketch language" value={py?'python':'cpp'} onChange={e=>{
+                stop();setSerial('');setProject({...project,language:e.target.value==='python'?'python':'cpp',python:project.python??pythonDemo})
+              }}><option value="cpp">sketch.ino</option><option value="python">main.py</option></select>:'sketch.ino'}
               <div className="spacer" />
               <Button title="Libraries" cls="libraryLink" onClick={viewLibraries}>
                 <Library />
                 <span>Libraries</span>
               </Button>
-              <Button title="Verify sketch" onClick={() => run(true)} disabled={inRun}>
+              <Button title="Verify sketch" onClick={() => run(true)} disabled={inRun||py}>
                 <FileCode2 />
               </Button>
-              <Button title="Download sketch" onClick={() => download('sketch.ino', code)}>
+              <Button title="Download sketch" onClick={() => download(py?'main.py':'sketch.ino',py?project.python!:code)}>
                 <Download />
               </Button>
               <Button title="Editor options" onClick={() => toggle('editor')}>
@@ -1195,7 +1213,8 @@ function App() {
                 </div>
               )}
             </div>
-            {compat && (
+            {py&&<div className="modelBar">ESP32 · MicroPython · await sleep_ms() to yield</div>}
+            {compat && !py && (
               <div className="modelBar">
                 <span title="Run uses WebAssembly models. Verify uses the selected Arduino toolchain.">
                   {target === 'uno' ? 'Uno' : 'ESP32'} · API simulation
@@ -1206,7 +1225,7 @@ function App() {
                 </button>
               </div>
             )}
-            <Editor target={target} jump={jump} key={target} code={code} change={changeCode} />
+            <Editor py={py} target={target} jump={jump} key={target+py} code={py?project.python!:code} change={changeCode} />
             <div className={'serial ' + (expanded ? 'expanded' : '')}>
               <div className="heading">
                 <Terminal />

@@ -1,3 +1,4 @@
+import { python } from '@codemirror/lang-python'
 import { autocompletion, completeFromList, snippetCompletion } from '@codemirror/autocomplete'
 import { search, searchKeymap } from '@codemirror/search'
 import type { Target } from './hardware'
@@ -19,10 +20,12 @@ const colors = HighlightStyle.define([
 ])
 export function Editor({
   code,
+  py,
   change,
   target,
   jump,
 }: {
+  py: boolean
   target: Target
   jump?: { line: number }
   code: string
@@ -39,46 +42,50 @@ export function Editor({
       extensions: [
         lineNumbers(),
         highlightSpecialChars(),
-        cpp(),
+        py ? python() : cpp(),
         search({ top: true }),
         autocompletion({
           override: [
-            completeFromList([
-              ...[
-                'INPUT',
-                'INPUT_PULLUP',
-                'OUTPUT',
-                'HIGH',
-                'LOW',
-                'SDA',
-                'SCL',
-                'millis',
-                'micros',
-                'analogRead',
-                'digitalRead',
-                'Serial',
-                'Wire',
-                'pulseIn',
-                ...(target === 'uno'
-                  ? ['LED_BUILTIN', 'A0', 'A1', 'A2', 'A3', 'A4', 'A5']
-                  : ['A0', 'A3', 'A4', 'A5', 'A6', 'A7']),
-              ],
-              ...[
-                'pinMode(${pin}, ${OUTPUT});',
-                'digitalWrite(${pin}, ${HIGH});',
-                'analogWrite(${pin}, ${128});',
-                'delay(${100});',
-                'Serial.println(${value});',
-                'Serial.begin(${9600});',
-                'simBreak();',
-              ].map((text) =>
-                snippetCompletion(text, {
-                  label: text.split('(')[0],
-                  type: 'function',
-                  detail: target === 'uno' ? 'Uno' : 'ESP32',
-                }),
-              ),
-            ]),
+            completeFromList(
+              py
+                ? ['Pin', 'ADC', 'PWM', 'sleep_ms', 'print', 'import', 'while', 'await', 'True', 'False']
+                : [
+                    ...[
+                      'INPUT',
+                      'INPUT_PULLUP',
+                      'OUTPUT',
+                      'HIGH',
+                      'LOW',
+                      'SDA',
+                      'SCL',
+                      'millis',
+                      'micros',
+                      'analogRead',
+                      'digitalRead',
+                      'Serial',
+                      'Wire',
+                      'pulseIn',
+                      ...(target === 'uno'
+                        ? ['LED_BUILTIN', 'A0', 'A1', 'A2', 'A3', 'A4', 'A5']
+                        : ['A0', 'A3', 'A4', 'A5', 'A6', 'A7']),
+                    ],
+                    ...[
+                      'pinMode(${pin}, ${OUTPUT});',
+                      'digitalWrite(${pin}, ${HIGH});',
+                      'analogWrite(${pin}, ${128});',
+                      'delay(${100});',
+                      'Serial.println(${value});',
+                      'Serial.begin(${9600});',
+                      'simBreak();',
+                    ].map((text) =>
+                      snippetCompletion(text, {
+                        label: text.split('(')[0],
+                        type: 'function',
+                        detail: target === 'uno' ? 'Uno' : 'ESP32',
+                      }),
+                    ),
+                  ],
+            ),
           ],
         }),
 
@@ -86,7 +93,10 @@ export function Editor({
         history(),
         bracketMatching(),
         keymap.of([indentWithTab, ...searchKeymap, ...defaultKeymap, ...historyKeymap]),
-        EditorView.contentAttributes.of({ 'aria-label': 'Arduino sketch', spellcheck: 'false' }),
+        EditorView.contentAttributes.of({
+          'aria-label': py ? 'MicroPython program' : 'Arduino sketch',
+          spellcheck: 'false',
+        }),
         EditorView.updateListener.of((update) => {
           if (update.docChanged) onEdit.current(update.state.doc.toString())
         }),
@@ -94,7 +104,7 @@ export function Editor({
     })
     view.current = editor
     return () => editor.destroy()
-  }, [target])
+  }, [target, py])
   useEffect(() => {
     const editor = view.current
     if (!jump || !editor) return

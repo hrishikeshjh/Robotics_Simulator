@@ -5,6 +5,8 @@ import { boardPins, holes, type Circuit, type Part } from './circuit.ts'
 import { allowed, gpio, models, signalNames } from './hardware.ts'
 
 export type Project = {
+  python?: string
+  language?: 'python' | 'cpp'
   planned?: Planned[]
   name: string
   code: string
@@ -13,8 +15,11 @@ export type Project = {
 }
 export const kinds = { led: 'LED', wire: 'Jumper wire', resistor: 'Resistor' }
 
-export function encodeProject({ name, code, circuit, lab, planned }: Project, indent?: number) {
-  return JSON.stringify({ version: 1, name, code, circuit, lab, planned }, null, indent)
+export function encodeProject(
+  { name, code, circuit, lab, planned, python, language }: Project,
+  indent?: number,
+) {
+  return JSON.stringify({ version: 1, name, code, circuit, lab, planned, python, language }, null, indent)
 }
 
 const validBend = (bend: unknown) =>
@@ -25,10 +30,15 @@ export function readProject(text: string): Project {
   if (data.version !== undefined && data.version !== 1) throw Error('Unsupported project version')
   const { layout, parts, target = 'uno', devices = [], blocks = [] } = data.circuit
   if (!['esp32', 'uno'].includes(target) || !Array.isArray(devices) || devices.length > 20) throw Error()
-  if (data.circuit.course !== undefined && !validCourse(data.circuit.course)) throw Error('Invalid rover course')
+  if (data.circuit.course !== undefined && !validCourse(data.circuit.course))
+    throw Error('Invalid rover course')
   if (!validBlocks(blocks)) throw Error('Invalid prototype terminals')
   const sockets = { ...boardPins(target), ...socketMap(blocks) }
   if (
+    (data.python !== undefined &&
+      (target !== 'esp32' || typeof data.python !== 'string' || data.python.length > 32000)) ||
+    (data.language !== undefined &&
+      !(data.language === 'cpp' || (data.language === 'python' && typeof data.python === 'string'))) ||
     (data.planned !== undefined && !validList(data.planned)) ||
     (data.lab !== undefined && data.lab !== 'd9' && data.lab !== 'pulses') ||
     typeof data.name !== 'string' ||
@@ -101,6 +111,8 @@ export function readProject(text: string): Project {
     })
   }
   return {
+    ...(data.python !== undefined ? { python: data.python } : {}),
+    ...(data.language ? { language: data.language } : {}),
     ...(data.planned ? { planned: data.planned } : {}),
     name: data.name,
     code: data.code,
