@@ -1,3 +1,4 @@
+import { matrixName } from './matrix'
 import { useEffect, useRef } from 'react'
 import { chip, busStatus, type BusFrame } from './bus'
 import type { Block } from './blocks'
@@ -27,6 +28,22 @@ export function BusPanel({
         if (byte & (1 << j)) ctx.fillRect(i % 128, Math.floor(i / 128) * 8 + j, 1, 1)
     })
   }, [pixels])
+  if (b.name === matrixName && !b.path)
+    return (
+      <>
+        <div className="matrixDisplay" aria-label="8 by 8 LED matrix">
+          {Array.from({ length: 64 }, (_, i) => (
+            <i
+              key={i}
+              className={(bus?.matrix[b.id]?.[Math.floor(i / 8)] ?? 0) & (128 >> (i % 8)) ? 'lit' : ''}
+            />
+          ))}
+        </div>
+        <small>
+          SPI mode 0 · Clock 16 bits while CS is LOW. The rising CS edge latches a register and data byte.
+        </small>
+      </>
+    )
   if (!spec) return null
   const value = b.input ?? spec.value
   return (

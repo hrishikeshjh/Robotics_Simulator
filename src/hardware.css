@@ -803,3 +803,6 @@ aside {
 .jumpError {color:#b22d16;padding-left:16px;font-size:13px}
 .stepperReading {display:flex;align-items:center;gap:14px;margin:8px;font-size:13px}
 .stepperReading div {width:54px;height:54px;border:5px solid #263957;border-radius:50%;background:radial-gradient(#576576 16%,transparent 17%),conic-gradient(#1564ec 6deg,#dce3ef 6deg 354deg,#1564ec 354deg)}
+.matrixDisplay{display:grid;grid-template-columns:repeat(8,1fr);padding:11px;gap:4px;width:166px;margin:6px auto 12px;background:#111824;border-radius:9px}
+.matrixDisplay i{aspect-ratio:1;border-radius:50%;background:#3b2932}
+.matrixDisplay i.lit{background:#ff6850;box-shadow:0 0 9px #ff3a1d}

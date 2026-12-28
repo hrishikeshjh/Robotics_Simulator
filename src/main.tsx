@@ -1,3 +1,4 @@
+import {matrixLab} from './matrixLab'
 import {driverLab} from './driverLab'
 import {Diagnostics} from './Diagnostics'
 import {Vault,type Remote} from './Vault'
@@ -777,6 +778,7 @@ function App() {
                 <ArrowLeftRight /> Dual motor lab
               </button>
               <button onClick={() => toggle('stepper')}><RotateCcw/> Stepper lab</button>
+              <button onClick={() => toggle('matrix')}><Box/> SPI matrix</button>
               <button onClick={() => toggle('light')}><SlidersHorizontal/> I²C light meter</button>
               <button onClick={() => toggle('rover')}><Box/> Rover course</button>
               <button onClick={() => toggle('new')}>
@@ -1243,7 +1245,7 @@ function App() {
                 <Terminal />
                 {busView?'I²C log':plot&&status!=='Error'?'Plotter':'Serial Monitor'}
                 <Button title="Serial plotter" active={plot} onClick={()=>{showPlot(!plot);showBus(false)}}><Activity/></Button>
-                {bus&&<Button title="Toggle I²C log" active={busView} onClick={()=>{showBus(!busView);showPlot(false)}}>I²C</Button>}
+                {!!bus?.log.length&&<Button title="Toggle I²C log" active={busView} onClick={()=>{showBus(!busView);showPlot(false)}}>I²C</Button>}
                 <div className="spacer" />
                 <Button title="Clear monitor" onClick={() => setSerial('')}>
                   <Trash2 />
@@ -1353,14 +1355,14 @@ function App() {
           </section>
         </div>
       )}
-      {['settings', 'reset', 'new', 'lab', 'pulses', 'motors', 'rover','light','stepper'].includes(popup) && (
+      {['settings', 'reset', 'new', 'lab', 'pulses', 'motors', 'rover','light','stepper','matrix'].includes(popup) && (
         <div className="shade" onClick={() => setPopup('')}>
           <section role="dialog" onClick={(e) => e.stopPropagation()}>
             <div className="row">
               <b>
                 {popup === 'settings'
                   ? 'Workspace settings'
-                  : popup === 'stepper' ? 'Stepper lab' : popup === 'light' ? 'I²C light meter' : popup === 'rover' ? 'Rover course' : popup === 'pulses'
+                  : popup === 'matrix' ? 'SPI matrix' : popup === 'stepper' ? 'Stepper lab' : popup === 'light' ? 'I²C light meter' : popup === 'rover' ? 'Rover course' : popup === 'pulses'
                     ? 'PWM & servo lab'
                     : popup === 'motors'
                       ? 'Dual motor lab'
@@ -1408,6 +1410,12 @@ function App() {
                 <small>
                   {backend} · {boards[target]} · Local autosave
                 </small>
+              </>
+            ) : popup === 'matrix' ? (
+              <>
+                <p>Send a scrolling diagonal to a MAX7219. In Logic select {target==='uno'?'D11 and D13':'IO23 and IO18'} for data and clock, then choose SPI.</p>
+                <p>This replaces your circuit and sketch. Export first to keep a copy.</p>
+                <button className="run" onClick={()=>{open(matrixLab(target));setSelected('U1')}}>Open SPI matrix</button>
               </>
             ) : popup === 'stepper' ? (
               <>

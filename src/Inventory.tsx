@@ -1,5 +1,6 @@
-import {stepperDriver} from './stepper'
-import {chip} from './bus'
+import { matrixName } from './matrix'
+import { stepperDriver } from './stepper'
+import { chip } from './bus'
 import { family, type Block } from './blocks'
 import { useEffect, useMemo, useState } from 'react'
 import { CircuitBoard, Cable, Plus, Zap, SlidersHorizontal } from 'lucide-react'
@@ -137,7 +138,13 @@ export function Inventory({
                       ? 'Breadboard component'
                       : item.path
                         ? 'Custom I/O · ' + key.slice(0, 8)
-                        : stepperDriver(item.name) ? 'STEP / DIR · Commanded angle' : chip(item) ? 'I²C · Register or display model' : descriptions[kind]}
+                        : item.name === matrixName
+                          ? 'SPI · 8 × 8 LED matrix'
+                          : stepperDriver(item.name)
+                            ? 'STEP / DIR · Commanded angle'
+                            : chip(item)
+                              ? 'I²C · Register or display model'
+                              : descriptions[kind]}
                 </small>
               </span>
               {!existing && <Plus />}
