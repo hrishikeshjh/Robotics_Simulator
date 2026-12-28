@@ -22,7 +22,7 @@ export function CoursePanel({
   reset: () => void
 }) {
   const c = circuit.course!
-  const s = state ?? sampleWorld(pose(), c)
+  const s = state ?? sampleWorld(pose(c), c)
   const [camera, view] = useState<WorldView['camera']>('Arena')
   const [edit, tool] = useState(''),
     [settings, configure] = useState(false)
@@ -152,6 +152,36 @@ export function CoursePanel({
       {settings && (
         <div className="courseSettings">
           <strong>Course settings</strong>
+          <span>Reach the green finish marker without hitting a wall or losing the line.</span>
+          <span>
+            Finishes {s.laps} · {s.finish ? s.finish.toFixed(2) + ' s' : 'No finish yet'}
+          </span>
+          {!state &&
+            ['Start X', 'Start Z', 'Heading'].map((name, i) => {
+              const start = c.start ?? [-80, 0, 0]
+              const limit = [100, 65, 180][i]
+              return (
+                <label key={name}>
+                  {name}
+                  <b>
+                    {start[i]}
+                    {i === 2 ? '°' : ' cm'}
+                  </b>
+                  <input
+                    type="range"
+                    min={-limit}
+                    max={limit}
+                    value={start[i]}
+                    aria-label={name}
+                    onChange={(e) => {
+                      const next: [number, number, number] = [...start]
+                      next[i] = Number(e.target.value)
+                      update({ start: next })
+                    }}
+                  />
+                </label>
+              )
+            })}
           {range('wall', 'Wall position', -40, 110, ' cm')}
           {range('drag', 'Left wheel drag', 0, 90, '%')}
           {range('grip', 'Traction', 10, 100, '%')}

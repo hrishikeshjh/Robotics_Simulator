@@ -96,7 +96,7 @@ export function makeWorld(environment: T.Texture) {
   shape(scene, 0x96a4b5, 0, -2, 0, 224, 3.9, 154)
   let geometry = ''
   function updateCourse(c: Course) {
-    const key = JSON.stringify([c.wall, c.line, c.obstacles])
+    const key = JSON.stringify([c.wall, c.line, c.obstacles, c.start])
     if (key === geometry) return
     geometry = key
     ctx.setTransform(8, 0, 0, 8, 880, 600)
@@ -122,9 +122,10 @@ export function makeWorld(environment: T.Texture) {
     ctx.font = 'bold 3px monospace'
     ctx.fillText('220 × 150 CM', 72, 64)
     ctx.fillStyle = '#e4ecff'
-    ctx.fillRect(-94, -15, 28, 30)
+    const [x0, z0] = c.start ?? [-80, 0, 0]
+    ctx.fillRect(x0 - 14, z0 - 15, 28, 30)
     ctx.fillStyle = '#2155d0'
-    ctx.fillText('START', -85, 20)
+    ctx.fillText('START', x0 - 5, z0 + 20)
     ctx.lineWidth = 4.8
     ctx.strokeStyle = '#222a35'
     ctx.lineCap = 'round'
@@ -132,6 +133,14 @@ export function makeWorld(environment: T.Texture) {
     ctx.beginPath()
     for (const [x, z] of c.line) ctx.lineTo(x, z)
     ctx.stroke()
+    const last = c.line.at(-1)
+    if (last && c.line.length > 1) {
+      ctx.strokeStyle = '#0a9e68'
+      ctx.lineWidth = 1
+      ctx.beginPath()
+      ctx.arc(last[0], last[1], 10, 0, Math.PI * 2)
+      ctx.stroke()
+    }
     texture.needsUpdate = true
     obstacles.clear()
     walls(c).forEach(({ x, z, w, d }, i) => {
