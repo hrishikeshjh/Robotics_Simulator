@@ -15,26 +15,37 @@ export function solveBench(c: Circuit, levels: Record<string, number>, modes: Pi
   }
   const drivers = c.blocks.filter((b) => family(b) === 'driver')
   if (!drivers.length) return supply
+  const rail = c.target === 'esp32' ? 3.3 : 5
+  const pwm = new Set(
+    Object.keys(modes)
+      .filter((pin) => modes[pin] === 'PWM')
+      .map(supply.net),
+  )
   for (const b of drivers) {
     const voltage = (i: number) => supply.read(terminal(b, i))
+    const standby = b.pins[13] === 'STBY'
     const high = (i: number) => {
       const v = voltage(i)
       return typeof v === 'number' && v >= 2
     }
-    const vm = voltage(0),
-      ground = voltage(1)
-    if (typeof vm !== 'number' || vm <= 0 || ground !== 0) continue
-    const standby = b.pins[13] === 'STBY'
+    const vm = voltage(0)
+    if (typeof vm !== 'number' || vm <= 0 || voltage(1) !== 0) continue
     if (standby && !high(13)) continue
     for (const i of [2, 7]) {
-      const enabled = high(i),
-        a = high(i + 1),
+      // Hardware reports PWM as an average. Only a known PWM net carries
+      // duty information. A steady voltage still uses the digital threshold.
+      const level = voltage(i)
+      let duty = high(i) ? 1 : 0
+      if (pwm.has(supply.net(terminal(b, i))) && typeof level === 'number') {
+        duty = Math.min(1, Math.max(0, level / rail))
+      }
+      const a = high(i + 1),
         d = high(i + 2)
-      if (!enabled && !standby) continue
-      if (standby && enabled && !a && !d) continue
-      const brake = standby && (!enabled || (a && d))
-      pins[terminal(b, i + 3)] = a && !brake ? vm : 0
-      pins[terminal(b, i + 4)] = d && !brake ? vm : 0
+      if (!duty && !standby) continue
+      if (standby && duty && !a && !d) continue
+      const brake = standby && (!duty || (a && d))
+      pins[terminal(b, i + 3)] = a && !brake ? vm * duty : 0
+      pins[terminal(b, i + 4)] = d && !brake ? vm * duty : 0
     }
   }
   return evaluate(parts, pins, c.target, modes)
