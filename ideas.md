@@ -2,6 +2,8 @@
 
 ## Try these on the bench today
 
+For a prewired experiment, open the [dual motor lab](README.md#dual-motor-lab). Change the duty cycle of one motor, open the rocker switch, then compare the serial commands with the motor voltages while power is disconnected.
+
 Start with an Uno project. Save a copy of any sketch you want to keep. Add the listed modules, choose **Generate sketch → Use sketch**, then run. Click a module to operate its controls. Each experiment works independently on ESP32 as well.
 
 | Experiment | Add | What to try |
@@ -22,7 +24,7 @@ Start with an Uno project. Save a copy of any sketch you want to keep. Add the l
 
 | Order | Addition | First useful test |
 | --- | --- | --- |
-| 1 | Dual H-bridge module such as a TB6612FNG, battery, switch and common ground | Drive two motors independently. Show which supply or connection is missing when a motor cannot run. Keep the existing simple motor as a starter option. |
+| 1 | Dual H-bridge module such as a TB6612FNG, battery, switch and common ground | The dual motor lab covers wiring, independent drive and missing supply warnings. Next, compare wheel speeds under unequal loads. |
 | 2 | Two driven wheels, caster, axle spacing and a small track with a dark line | Give both wheels equal speed to go straight, reverse one to pivot, and replay the same initial pose after reset. |
 | 3 | Two or three downward-facing IR sensors | Sample the track at each sensor position. Record a lap, display the sensor trace next to motor PWM and count departures from the line. Keep manual reflectance for bench tests. |
 | 4 | Wheel encoders and adjustable traction | Compare commanded and measured wheel speed, then add drag on one wheel and tune a feedback controller to drive straight. |
