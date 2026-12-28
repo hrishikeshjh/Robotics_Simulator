@@ -188,6 +188,7 @@ function App() {
   const py=project.language==='python'
   const [world,setWorld]=useState(!!circuit.course)
   const [plot,showPlot]=useState(false)
+  const [editorSession,setEditorSession]=useState(0)
   const [jump,setJump]=useState<{line:number;column?:number;length?:number}>()
   const [steps,setSteps]=useState<Record<string,number>>({})
   const [bus,setBus]=useState<BusFrame>()
@@ -685,6 +686,7 @@ function App() {
   }
   function open(next: Project) {
     setLesson(undefined)
+    setEditorSession(session=>session+1)
     setJump(undefined)
     connectRemote(undefined)
     stop()
@@ -761,7 +763,7 @@ function App() {
                 <Download /> Export project
               </button>
               <button onClick={()=>toggle('lessons')}><BookOpen/> Guided lessons</button>
-              <button onClick={()=>toggle('diagnostics')}><Activity/> Check circuit</button>
+              <button onClick={()=>{show(true);toggle('diagnostics')}}><Activity/> Check circuit</button>
               <button onClick={()=>toggle('vault')}><FolderOpen/> Projects &amp; history</button>
               <button onClick={() => file.current?.click()}>
                 <FolderOpen /> Open project
@@ -1273,7 +1275,7 @@ function App() {
                 </button>
               </div>
             )}
-            <Editor py={py} target={target} jump={jump} key={target+py} code={py?project.python!:code} change={changeCode} />
+            <Editor py={py} target={target} jump={jump} key={target+py+editorSession} code={py?project.python!:code} change={changeCode} />
             <div className={'serial ' + (expanded ? 'expanded' : '')}>
               <div className="heading">
                 <Terminal />
@@ -1350,7 +1352,26 @@ function App() {
           if(id==='coil'||id==='light')setSelected('U2')
         }}
       />}
-      {popup==='diagnostics'&&<Diagnostics log={serial} signals={signals} ms={ms} code={py?'':code} meter={meter} circuit={circuit} close={()=>setPopup('')} locate={pin=>{setWorld(false);probe(pin)}} apply={next=>{commit(next);choose('select');setWorld(false);scene.current?.fit()}}/>}
+      {popup === 'diagnostics' && (
+        <Diagnostics
+          log={serial}
+          signals={signals}
+          ms={ms}
+          code={py ? '' : code}
+          meter={meter}
+          circuit={circuit}
+          close={()=>setPopup('')}
+          inspectLine={line=>{setPopup('');show(true);setJump({line})}}
+          editCode={(next,line)=>{
+            setPopup('')
+            show(true)
+            changeCode(next)
+            setJump({line})
+          }}
+          locate={pin=>{setWorld(false);probe(pin)}}
+          apply={next=>{commit(next);choose('select');setWorld(false);scene.current?.fit()}}
+        />
+      )}
       {popup==='vault'&&<Vault newer={newer} project={project} open={open} remote={remote} connect={connectRemote} incoming={incoming} close={()=>{
         if(incoming){window.history.replaceState(null,'',location.pathname+location.search);setIncoming('')}
         setPopup('')

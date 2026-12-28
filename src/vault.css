@@ -113,3 +113,29 @@ footer .revisionStatus {
   min-width: 0;
   max-width: 100%;
 }
+.pinEdit pre {
+  margin: 0;
+  overflow: auto;
+  font:
+    12px/1.6 'JetBrains Mono',
+    monospace;
+}
+.pinEdit del,
+.pinEdit ins {
+  text-decoration: none;
+  display: block;
+  padding: 3px 5px;
+  min-width: max-content;
+}
+.pinEdit del {
+  color: #952528;
+  background: #ffeded;
+}
+.pinEdit ins {
+  color: #065836;
+  background: #e2f8ef;
+}
+.pinEdit .vaultActions button {
+  font-size: 12px;
+  padding: 7px 9px;
+}

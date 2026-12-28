@@ -107,6 +107,11 @@ export function Editor({
   }, [target, py])
   useEffect(() => {
     const editor = view.current
+    if (editor && editor.state.doc.toString() !== code)
+      editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: code } })
+  }, [code])
+  useEffect(() => {
+    const editor = view.current
     if (!jump || !editor) return
     const line = editor.state.doc.line(Math.min(editor.state.doc.lines, Math.max(1, jump.line)))
     const anchor = Math.min(line.to, line.from + (jump.column ?? 0))
@@ -114,10 +119,5 @@ export function Editor({
     editor.dispatch({ selection: { anchor, head }, scrollIntoView: true })
     editor.focus()
   }, [jump])
-  useEffect(() => {
-    const editor = view.current
-    if (editor && editor.state.doc.toString() !== code)
-      editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: code } })
-  }, [code])
   return <div className="editor" ref={el} />
 }

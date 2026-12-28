@@ -2,6 +2,7 @@ import { pulseStats, type SignalHistory } from './signals'
 import { useEffect, useRef, useState, useMemo } from 'react'
 import { X } from 'lucide-react'
 import { suggest } from './assist'
+import { applyEdit, sourceEdits } from './sourceFix'
 import type { Circuit } from './circuit'
 import type { measure } from './meter'
 export function Diagnostics({
@@ -12,6 +13,8 @@ export function Diagnostics({
   ms,
   log,
   apply,
+  editCode,
+  inspectLine,
   locate,
   close,
 }: {
@@ -22,6 +25,8 @@ export function Diagnostics({
   log: string
   meter: ReturnType<typeof measure>
   apply: (next: Circuit) => void
+  editCode: (code: string, line: number) => void
+  inspectLine: (line: number) => void
   locate: (pin: string) => void
   close: () => void
 }) {
@@ -66,6 +71,7 @@ export function Diagnostics({
     }
   }
   const plan = useMemo(() => suggest(circuit, code), [circuit, code])
+  const edits = useMemo(() => sourceEdits(circuit, plan.circuit, code), [circuit, plan, code])
   return (
     <div className="shade" onClick={close}>
       <section role="dialog" className="vault" onClick={(e) => e.stopPropagation()}>
@@ -92,11 +98,45 @@ export function Diagnostics({
           <>
             <pre>{plan.steps.join('\n')}</pre>
             <button className="primary" onClick={() => apply(plan.circuit)}>
-              Apply {plan.steps.length} changes
+              Apply {plan.steps.length} {plan.steps.length === 1 ? 'change' : 'changes'}
             </button>
           </>
         ) : (
           <p>No automatic wiring changes suggested.</p>
+        )}
+        {edits.length > 0 && (
+          <>
+            <hr />
+            <b>Keep the wiring and edit the sketch</b>
+            <p>
+              Review one change at a time. Applying an edit stops the simulation. Undo in the editor with
+              Ctrl+Z.
+            </p>
+            {edits.map((edit) => {
+              const next = applyEdit(code, edit)
+              const value = meter.describe(edit.pin).value
+              return (
+                <div className="pinEdit" key={edit.line + '-' + edit.column}>
+                  <p>
+                    {edit.device} is connected to {edit.pin}. The sketch uses {edit.expected}.
+                  </p>
+                  <pre aria-label={'Change at line ' + edit.line}>
+                    <del>− {edit.before}</del>
+                    <ins>+ {edit.after}</ins>
+                  </pre>
+                  <div className="vaultActions">
+                    <button onClick={() => inspectLine(edit.line)}>Line {edit.line}</button>
+                    <button onClick={() => locate(edit.pin)}>
+                      Probe {edit.pin} · {typeof value === 'number' ? value.toFixed(2) + ' V' : value}
+                    </button>
+                    <button disabled={next === code} onClick={() => editCode(next, edit.line)}>
+                      Apply code edit
+                    </button>
+                  </div>
+                </div>
+              )
+            })}
+          </>
         )}
         <hr />
         <b>Local AI explanation</b>
