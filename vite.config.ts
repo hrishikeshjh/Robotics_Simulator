@@ -1,3 +1,4 @@
+import { diagnose } from './server/diagnose.ts'
 import { defineConfig, loadEnv, type ViteDevServer, type PreviewServer } from 'vite'
 import react from '@vitejs/plugin-react'
 import { execFile } from 'node:child_process'
@@ -21,6 +22,7 @@ async function installed() {
   }
   return names
 }
+let diagnosing = false
 let busy = false
 function compiler(server: ViteDevServer | PreviewServer) {
   const auth = createAuthRoutes(
@@ -49,6 +51,19 @@ function compiler(server: ViteDevServer | PreviewServer) {
     for await (const chunk of req) {
       code += chunk
       if (code.length > 32000) return reply(413, 'Sketch exceeds 32,000 characters.')
+    }
+    if (route === '/diagnose') {
+      if (diagnosing) return reply(429, 'A local diagnosis is in progress.')
+      diagnosing = true
+      const abort = new AbortController()
+      res.once('close', () => abort.abort())
+      try {
+        return reply(200, await diagnose(code, AbortSignal.any([abort.signal, AbortSignal.timeout(60000)])))
+      } catch {
+        return reply(503, 'Local AI is unavailable. Check Ollama and llama3.2:3b. Wiring checks still work.')
+      } finally {
+        diagnosing = false
+      }
     }
     if (route === '/libraries') return reply(200, JSON.stringify(await installed()))
     if (busy) return reply(429, 'Compiler in use. Try again shortly.')
