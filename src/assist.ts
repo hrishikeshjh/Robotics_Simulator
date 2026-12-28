@@ -1,3 +1,4 @@
+import { maskSketch } from './sourceFix.ts'
 import { chip } from './bus.ts'
 import { terminal, terminalName, copper } from './blocks.ts'
 import { connect, attached, strip } from './wires.ts'
@@ -62,7 +63,7 @@ export function suggest(c: Circuit, code: string): Proposal {
     }
   }
   // Only infer unambiguous literal pin arguments. Do not evaluate sketch text.
-  const clean = code.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*|"(?:\\.|[^"\\])*"/g, '')
+  const clean = maskSketch(code)
   // Only use the named bindings in a rover project. The physical left
   // and right sensors have the same model, so matching by model is unsafe.
   if (c.course) {
