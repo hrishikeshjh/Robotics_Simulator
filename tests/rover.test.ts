@@ -102,3 +102,24 @@ test('sensor mounting angle and spacing change the scene samples and survive sav
   c.sonarAngle = 91
   assert.throws(() => readProject(encodeProject(p)), /course/)
 })
+
+test('motion plots retain a bounded history and use simulated time instead of frame number', async () => {
+  const { recordMotion, motionSeries } = await import('../src/plot.ts')
+  const s = pose()
+  let rows = recordMotion([], s)
+  s.elapsed += 50000
+  assert.equal(recordMotion(rows, s), rows)
+  s.elapsed = 100000
+  rows = recordMotion(rows, s)
+  s.elapsed = 400000
+  s.left = 54
+  rows = recordMotion(rows, s)
+  assert.deepEqual(motionSeries(rows, 'position')[0].positions, [0, 0.25, 1])
+  assert.deepEqual(motionSeries(rows, 'speed')[0].values, [0, 0, 54])
+  for (let i = 0; i < 202; i++) {
+    s.elapsed += 100000
+    rows = recordMotion(rows, s)
+  }
+  assert.equal(rows.length, 200)
+  assert.equal(recordMotion(rows, pose()).length, 1)
+})

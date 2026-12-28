@@ -806,3 +806,4 @@ aside {
 .matrixDisplay{display:grid;grid-template-columns:repeat(8,1fr);padding:11px;gap:4px;width:166px;margin:6px auto 12px;background:#111824;border-radius:9px}
 .matrixDisplay i{aspect-ratio:1;border-radius:50%;background:#3b2932}
 .matrixDisplay i.lit{background:#ff6850;box-shadow:0 0 9px #ff3a1d}
+.serialPlot select {margin-right:8px;border:1px solid var(--border);border-radius:5px;color:var(--secondary);font-size:12px;padding:2px 3px}

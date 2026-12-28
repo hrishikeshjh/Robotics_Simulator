@@ -3,6 +3,7 @@ import {matrixLab} from './matrixLab'
 import {driverLab} from './driverLab'
 import {Diagnostics} from './Diagnostics'
 import {Vault,useRevision,type Remote} from './Vault'
+import { recordMotion,type MotionPoint } from './plot'
 import { Plot } from './Plot'
 import {lightLab} from './lightLab'
 import type {BusFrame} from './bus'
@@ -188,6 +189,7 @@ function App() {
   const [steps,setSteps]=useState<Record<string,number>>({})
   const [bus,setBus]=useState<BusFrame>()
   const [busView,showBus]=useState(false)
+  const [motionHistory,setMotionHistory]=useState<MotionPoint[]>([])
   const [rover,setRover]=useState<Pose>()
   const [tour, setTour] = useState(()=>!/^#(project|copy)=/.test(location.hash)&&firstVisit())
   const [libraries, showLibraries] = useState(false)
@@ -259,6 +261,7 @@ function App() {
     setMs(0)
     dismiss([])
     setSample(null)
+    setMotionHistory([])
     setRover(undefined)
     setBus(undefined)
     setSteps({})
@@ -640,7 +643,10 @@ function App() {
         if(data.breakpoint){setStatus('Paused');setJump({line:data.breakpoint})}
         if(data.steps)setSteps(data.steps)
         if(data.bus)setBus(data.bus)
-        if(data.rover)setRover(data.rover)
+        if(data.rover){
+          setRover(data.rover)
+          setMotionHistory(history=>recordMotion(history,data.rover))
+        }
         if (data.motion) {
           motion.current = data.motion
           rpm.current = data.rpm
@@ -1255,7 +1261,7 @@ function App() {
                 </Button>
               </div>
               {errorLine&&<button className="jumpError" onClick={()=>setJump({line:Number(errorLine[1])})}>Go to line {errorLine[1]}</button>}
-              {plot&&status!=='Error'?<Plot serial={serial}/>:<pre className={status === 'Error' ? 'error' : ''} ref={monitor}>
+              {plot&&status!=='Error'?<Plot serial={serial} history={circuit.course?motionHistory:undefined}/>:<pre className={status === 'Error' ? 'error' : ''} ref={monitor}>
                 {busView&&bus ? bus.log.join('\n') : serial ||
                   (status === 'Ready'
                     ? 'Ready to simulate.'

@@ -1,3 +1,4 @@
+import type { Pose } from './rover.ts'
 export function series(serial: string) {
   const rows = serial.split(/\r?\n/).slice(-201)
   if (!serial.endsWith('\n')) rows.pop()
@@ -13,4 +14,22 @@ export function series(serial: string) {
     })
   }
   return Array.from(traces, ([name, values]) => ({ name, values }))
+}
+
+export type MotionPoint = Pick<Pose, 'x' | 'z' | 'left' | 'right' | 'elapsed'>
+export function recordMotion(history: MotionPoint[], { x, z, left, right, elapsed }: MotionPoint) {
+  const prev = history.at(-1)
+  if (prev && elapsed < prev.elapsed) history = []
+  else if (prev && elapsed - prev.elapsed < 100000) return history
+  return [...history.slice(-199), { x, z, left, right, elapsed }]
+}
+export function motionSeries(history: MotionPoint[], mode: 'speed' | 'position') {
+  const keys = mode === 'speed' ? (['left', 'right'] as const) : (['x', 'z'] as const)
+  const start = history[0]?.elapsed ?? 0
+  const duration = (history.at(-1)?.elapsed ?? 0) - start
+  return keys.map((key) => ({
+    name: key,
+    values: history.map((p) => +p[key].toFixed(1)),
+    positions: history.map((p) => (p.elapsed - start) / (duration || 1)),
+  }))
 }
