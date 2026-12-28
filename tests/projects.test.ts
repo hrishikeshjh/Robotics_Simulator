@@ -63,3 +63,33 @@ test('concurrent edits merge by ID but never silently resolve a conflict', async
   theirs.circuit.parts.push({ ...base.circuit.parts[0], id: 'extra2', a: 'f1', b: 'f3' })
   assert.equal(mergeProject(base, mine, theirs).project, undefined)
 })
+
+test('published component examples are isolated copies with scoped withdrawal and explicit versions', (t) => {
+  const db = new DatabaseSync(':memory:')
+  t.after(() => db.close())
+  const request = projectStore(db)
+  const p = roverLab('esp32')
+  const input = {
+    op: 'publish',
+    part: p.circuit.blocks![2].name,
+    version: '1.0.0',
+    license: 'MIT',
+    author: 'Lab group',
+    body: encodeProject(p),
+  }
+  assert.equal(request(null, input).status, 401)
+  assert.throws(() => request('owner', { ...input, part: 'unconnected part' }))
+  assert.throws(() => request('owner', { ...input, version: 'latest' }))
+  assert.throws(() => request('owner', { ...input, license: '' }))
+  assert.throws(() => request('owner', { ...input, body: encodeProject({ ...p, code: '' }) }))
+  const { id } = request('owner', input).data as { id: string }
+  assert.equal(request('owner', input).status, 409)
+  assert.equal(request('owner', { ...input, version: '1.0.1' }).status, 200)
+  const { items } = request(null, { op: 'packages' }).data as { items: Record<string, unknown>[] }
+  assert.equal(items.length, 2)
+  assert.ok(items.every((i) => i.target === 'esp32' && i.mine === 0 && !('owner' in i) && !('body' in i)))
+  assert.deepEqual({ ...request(null, { op: 'example', id }).data }, { body: input.body })
+  assert.equal(request('other', { op: 'withdraw', id }).status, 404)
+  assert.equal(request('owner', { op: 'withdraw', id }).status, 200)
+  assert.equal(request(null, { op: 'example', id }).status, 404)
+})

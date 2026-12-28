@@ -1,3 +1,4 @@
+import { packageInfo } from '../src/packages.ts'
 import type { DatabaseSync } from 'node:sqlite'
 import { randomBytes } from 'node:crypto'
 import { readProject, encodeProject } from '../src/project.ts'
@@ -17,6 +18,10 @@ export function projectStore(db: DatabaseSync) {
    id TEXT PRIMARY KEY,owner TEXT NOT NULL,title TEXT NOT NULL,body TEXT NOT NULL,
    revision INTEGER NOT NULL,viewer TEXT UNIQUE,editor TEXT UNIQUE,modified INTEGER NOT NULL);
    CREATE INDEX IF NOT EXISTS benchOwner ON benchProjects(owner,modified);
+   CREATE TABLE IF NOT EXISTS benchPackages(
+     id TEXT PRIMARY KEY,owner TEXT NOT NULL,title TEXT NOT NULL,author TEXT NOT NULL,
+     license TEXT NOT NULL,version TEXT NOT NULL,target TEXT NOT NULL,part TEXT NOT NULL,
+     body TEXT NOT NULL,created INTEGER NOT NULL,UNIQUE(owner,title,part,target,version));
    CREATE TABLE IF NOT EXISTS benchRevisions(
      id TEXT NOT NULL,revision INTEGER NOT NULL,body TEXT NOT NULL,PRIMARY KEY(id,revision));`)
   return function execute(user: string | null, input: Record<string, unknown>) {
@@ -25,6 +30,19 @@ export function projectStore(db: DatabaseSync) {
       return { status, data: { error } }
     }
     const ok = (data: object) => ({ status: 200, data })
+    if (op === 'packages') {
+      return ok({
+        items: db
+          .prepare(
+            'SELECT id,title,author,license,version,target,part,CASE WHEN owner=? THEN 1 ELSE 0 END AS mine FROM benchPackages ORDER BY mine DESC,created DESC LIMIT 200',
+          )
+          .all(user),
+      })
+    }
+    if (op === 'example' && typeof id === 'string') {
+      const example = db.prepare('SELECT body FROM benchPackages WHERE id=?').get(id)
+      return example ? ok(example) : fail('This example is no longer available.', 404)
+    }
     if (!user && op !== 'open') return fail('Sign in to save or edit server projects.', 401)
     if (op === 'list') {
       return ok({
@@ -39,6 +57,37 @@ export function projectStore(db: DatabaseSync) {
       if (typeof input.body !== 'string' || input.body.length > 512000) throw Error()
       const p = readProject(input.body)
       return { title: p.name.slice(0, 100), body: encodeProject(p) }
+    }
+    if (op === 'publish') {
+      const { body } = project()
+      const info = packageInfo(readProject(body), input)
+      if (
+        (db.prepare('SELECT count(*) AS n FROM benchPackages WHERE owner=?').get(user) as { n: number }).n >=
+        40
+      )
+        return fail('Withdraw an older example first.', 409)
+      const newId = key()
+      const result = db
+        .prepare('INSERT OR IGNORE INTO benchPackages VALUES(?,?,?,?,?,?,?,?,?,?)')
+        .run(
+          newId,
+          user,
+          info.title,
+          info.author,
+          info.license,
+          info.version,
+          info.target,
+          info.part,
+          body,
+          Date.now(),
+        )
+      return result.changes
+        ? ok({ id: newId })
+        : fail('That version is already shared. Pick a new version.', 409)
+    }
+    if (op === 'withdraw' && typeof id === 'string') {
+      const result = db.prepare('DELETE FROM benchPackages WHERE id=? AND owner=?').run(id, user)
+      return result.changes ? ok({ removed: true }) : fail('Example unavailable.', 404)
     }
     if (op === 'create') {
       const item = project()
