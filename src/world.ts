@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import { walls, type Course, type Pose, type XY } from './rover'
+import { terrain, walls, type Course, type Pose, type XY } from './rover'
 export type WorldView = { course: Course; pose: Pose; camera: 'Arena' | 'Follow' | 'Top' }
 export function makeWorld(environment: T.Texture) {
   const scene = new T.Scene(),
@@ -79,8 +79,13 @@ export function makeWorld(environment: T.Texture) {
     shape(sonar, black, 2.15, 6, side * 2.8, 1.56, 0.16, 1.56, true).rotation.z = Math.PI / 2
     shape(rover, orange, -8.6, 4, side * 4, 0.5, 1.5, 2.1)
   }
-  const beam = shape(sonar, 0xff6723, 2, 0.3, 0, 1, 0.13, 0.42)
-  beam.castShadow = false
+  // Project the sonar bearing on the road, including raised sections.
+  const beam = new T.Mesh(
+    new T.PlaneGeometry(1, 1, 100, 1),
+    new T.MeshBasicMaterial({ color: 0xff6723, side: T.DoubleSide }),
+  )
+  beam.frustumCulled = false
+  scene.add(beam)
   const sensors = [-1.8, 1.8].map((z) => shape(rover, 0x20b883, 8, 0.4, z, 1.25, 0.3, 1.25, true))
   const board = document.createElement('canvas')
   board.width = 1760
@@ -90,7 +95,7 @@ export function makeWorld(environment: T.Texture) {
   texture.colorSpace = T.SRGBColorSpace
   texture.anisotropy = 4
   const surface = new T.Mesh(
-    new T.PlaneGeometry(220, 150),
+    new T.PlaneGeometry(220, 150, 220, 1),
     new T.MeshStandardMaterial({ map: texture, color: 0xb4bbc1 }),
   )
   surface.rotation.x = -Math.PI / 2
@@ -99,12 +104,25 @@ export function makeWorld(environment: T.Texture) {
   shape(scene, 0x96a4b5, 0, -2, 0, 224, 3.9, 154)
   let geometry = ''
   function updateCourse(c: Course) {
-    const key = JSON.stringify([c.wall, c.line, c.obstacles, c.start])
+    const key = JSON.stringify([c.wall, c.line, c.obstacles, c.start, c.rampHeight, c.rampX])
     if (key === geometry) return
     geometry = key
+    const positions = surface.geometry.attributes.position
+    for (let i = 0; i < positions.count; i++) positions.setZ(i, terrain(c, positions.getX(i)).height)
+    positions.needsUpdate = true
+    surface.geometry.computeVertexNormals()
+    surface.geometry.computeBoundingSphere()
     ctx.setTransform(8, 0, 0, 8, 880, 600)
     ctx.fillStyle = '#fafbf9'
     ctx.fillRect(-110, -75, 220, 150)
+    if (c.rampHeight) {
+      const x = c.rampX ?? 0
+      ctx.fillStyle = '#e5eeff'
+      ctx.fillRect(x - 38, -75, 76, 150)
+      ctx.fillStyle = '#456cb4'
+      ctx.font = 'bold 3px monospace'
+      ctx.fillText('RAMP +' + c.rampHeight + ' CM', x - 10, 55)
+    }
     ctx.strokeStyle = '#dce4eb'
     ctx.lineWidth = 0.13
     for (let x = -110; x <= 110; x += 10) {
@@ -147,21 +165,21 @@ export function makeWorld(environment: T.Texture) {
     texture.needsUpdate = true
     obstacles.clear()
     walls(c).forEach(({ x, z, w, d }, i) => {
-      const h = i < 4 ? 4 : 14
+      const h = (i < 4 ? 4 : 14) + terrain(c, x).height
       shape(obstacles, i < 4 ? 0x55627a : orange, x, h / 2, z, w, h, d)
       if (i >= 4)
         for (let k = -d / 2 + 3; k < d / 2; k += 6)
           shape(obstacles, 0xffdfbb, x, h + 0.03, z + k, w, 0.1, 2.5)
     })
   }
-  const ray = new T.Raycaster(),
-    ground = new T.Plane(new T.Vector3(0, 1, 0), 0)
+  const ray = new T.Raycaster()
   return {
     render(renderer: T.WebGPURenderer, view: WorldView, w: number, h: number) {
       const { pose: p, course: c } = view
       updateCourse(c)
-      rover.position.set(p.x, 0, p.z)
-      rover.rotation.y = -p.yaw
+      const road = terrain(c, p.x)
+      rover.position.set(p.x, road.height, p.z)
+      rover.rotation.set(0, -p.yaw, Math.atan(road.slope), 'ZYX')
       wheels.forEach((wheel, i) => {
         wheel.rotation.z = -p.turns[i] * Math.PI * 2
         wheel.scale.set(c.radius / 3.2, c.radius / 3.2, 1)
@@ -170,9 +188,19 @@ export function makeWorld(environment: T.Texture) {
         sensors[i].position.z = (i - 0.5) * (c.spacing ?? 3.6)
         sensors[i].material.color.setHex(p.ir[i] ? 0x14d693 : 0xe85e25)
       })
-      beam.scale.x = p.range
       sonar.rotation.y = (-(c.sonarAngle ?? 0) * Math.PI) / 180
-      beam.position.x = 2 + p.range / 2
+      const points = beam.geometry.attributes.position
+      const angle = p.yaw - sonar.rotation.y
+      const dx = Math.cos(angle),
+        dz = Math.sin(angle)
+      for (let i = 0; i < points.count; i++) {
+        const d = 2 + (p.range * (i % 101)) / 100
+        const offset = i >= 101 ? 0.23 : -0.23
+        const x = p.x + Math.cos(p.yaw) * 7 + dx * d - dz * offset
+        const z = p.z + Math.sin(p.yaw) * 7 + dz * d + dx * offset
+        points.setXYZ(i, x, terrain(c, x).height + 0.22, z)
+      }
+      points.needsUpdate = true
       const top = view.camera === 'Top',
         follow = view.camera === 'Follow'
       const target = follow ? rover.position : new T.Vector3(0, 0, 0)
@@ -196,10 +224,12 @@ export function makeWorld(environment: T.Texture) {
     },
     pick(x: number, y: number): XY | undefined {
       ray.setFromCamera(new T.Vector2(x * 2 - 1, 1 - y * 2), camera)
-      const hit = ray.ray.intersectPlane(ground, new T.Vector3())
+      const hit = ray.intersectObject(surface, false)[0]?.point
       if (hit && Math.abs(hit.x) < 110 && Math.abs(hit.z) < 75) return [Math.round(hit.x), Math.round(hit.z)]
     },
     dispose() {
+      beam.geometry.dispose()
+      beam.material.dispose()
       cube.dispose()
       round.dispose()
       texture.dispose()

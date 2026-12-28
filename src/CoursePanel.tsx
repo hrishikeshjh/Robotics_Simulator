@@ -22,7 +22,13 @@ export function CoursePanel({
   reset: () => void
 }) {
   const c = circuit.course!
-  const mounts = { ...c, sonarAngle: c.sonarAngle ?? 0, spacing: c.spacing ?? 3.6 }
+  const mounts = {
+    ...c,
+    rampHeight: c.rampHeight ?? 0,
+    rampX: c.rampX ?? 0,
+    sonarAngle: c.sonarAngle ?? 0,
+    spacing: c.spacing ?? 3.6,
+  }
   const s = state ?? sampleWorld(pose(c), c)
   const [camera, view] = useState<WorldView['camera']>('Arena')
   const [edit, tool] = useState(''),
@@ -43,7 +49,7 @@ export function CoursePanel({
     }
   }
   const range = (
-    key: 'wall' | 'drag' | 'grip' | 'radius' | 'offset' | 'spacing' | 'sonarAngle',
+    key: 'wall' | 'drag' | 'grip' | 'radius' | 'offset' | 'spacing' | 'sonarAngle' | 'rampHeight' | 'rampX',
     label: string,
     min: number,
     max: number,
@@ -184,6 +190,8 @@ export function CoursePanel({
               )
             })}
           {range('wall', 'Wall position', -40, 110, ' cm')}
+          {range('rampHeight', 'Ramp height', 0, 6, ' cm', 0.5)}
+          {!!c.rampHeight && range('rampX', 'Ramp position', -72, 72, ' cm')}
           {range('drag', 'Left wheel drag', 0, 90, '%')}
           {range('grip', 'Traction', 10, 100, '%')}
           {range('radius', 'Wheel radius', 2, 5, ' cm', 0.1)}
