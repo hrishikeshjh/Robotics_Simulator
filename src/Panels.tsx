@@ -703,6 +703,40 @@ function loadReading(b: Block, { meter, circuit }: WiringProps) {
   return volts + ' · ' + (Math.abs(v) < 0.01 ? 'Stopped' : v > 0 ? 'Forward' : 'Reverse')
 }
 
+function MotorReadings({ block, wiring }: { block: Block; wiring: WiringProps }) {
+  const { circuit, meter } = wiring
+  const blocks = circuit.blocks ?? []
+  const net = (b: Block, i: number) => meter.net(terminal(b, i))
+  const drivers =
+    family(block) === 'driver'
+      ? [block]
+      : blocks.filter((b) => family(b) === 'driver' && [0, 1].some((i) => net(block, i) === net(b, 0)))
+  return drivers.map((driver) => {
+    const vm = meter.read(terminal(driver, 0))
+    return (
+      <div className="motorReadings" key={driver.id}>
+        <b>
+          {driver.id} · Motor supply <span>{typeof vm === 'number' ? vm.toFixed(2) + ' V' : vm}</span>
+        </b>
+        {[5, 10].map((out) => {
+          const motor = blocks.find(
+            (b) =>
+              family(b) === 'motor' &&
+              [0, 1].some((i) => net(b, i) === net(driver, out) && net(b, 1 - i) === net(driver, out + 1)),
+          )
+          if (!motor) return null
+          return (
+            <div key={out}>
+              {motor.id} · Motor {out === 5 ? 'A' : 'B'}
+              <span>{loadReading(motor, wiring)}</span>
+            </div>
+          )
+        })}
+      </div>
+    )
+  })
+}
+
 export function BlockInspector({
   block: b,
   wiring,
@@ -844,6 +878,7 @@ export function BlockInspector({
           <Cable /> {b.state ? 'Wired power required' : 'Implicit logic power'}
         </button>
       )}
+      {(kind === 'switch' || kind === 'driver') && <MotorReadings block={b} wiring={wiring} />}
       {kind === 'dip' && (
         <div className="matrixKeys">
           {Array.from({ length: b.pins.length / 2 }, (_, i) => (

@@ -766,3 +766,19 @@ aside {
   padding-inline: 2px;
   min-width: 0;
 }
+.motorReadings {
+  margin: 0 8px 10px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  background: var(--secondary-soft);
+  color: var(--secondary-ink);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.motorReadings > * {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  line-height: 1.8;
+  flex-wrap: wrap;
+}
