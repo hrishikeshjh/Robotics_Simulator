@@ -1,8 +1,10 @@
+import {chip} from './bus.ts'
 import { profiles } from './profiles.ts'
 import { fromPath, validPath, type Reference } from './inventory.ts'
 import type { Circuit, Part, Point } from './circuit.ts'
 
 export type Block = Reference & {
+  input?: number
   id: string
   x: number
   z: number
@@ -132,6 +134,8 @@ export function validBlocks(items: unknown): items is Block[] {
         !b.drive.every((v) => v === null || (Number.isFinite(v) && v >= 0 && v <= 24))
       )
         return false
+      const spec=chip(b)
+      if(b.input!==undefined&&(!Number.isFinite(b.input)||spec?.min===undefined||b.input<spec.min||b.input>spec.max!))return false
       const kind = family(b)
       if (
         kind === 'analog'

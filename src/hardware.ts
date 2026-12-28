@@ -272,6 +272,12 @@ export type Package = {
 }
 export const catalog: Package[] = [
   {
+    name: 'LiquidCrystal I2C',
+    version: '1.1.2',
+    header: 'LiquidCrystal_I2C.h',
+    about: '16×2 display via an I²C backpack. The light meter uses address 0x27.',
+  },
+  {
     name: 'DHT sensor library',
     version: '1.4.7',
     header: 'DHT.h',

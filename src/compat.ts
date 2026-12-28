@@ -1,3 +1,4 @@
+import {Bus} from './bus.ts'
 import {boardPins} from './circuit.ts'
 import {advanceRover, pose, sampleWorld, wheelVoltage, type Pose} from './rover.ts'
 import {solveBench} from './blockSignals.ts'
@@ -25,6 +26,7 @@ export class Hardware {
   capture = new EdgeCapture()
   private generator = new PulseGenerator(this.capture)
   motion: Motion = {}
+  bus:Bus
   serial = ''
   rx: number[] = []
   us = 0
@@ -68,6 +70,7 @@ export class Hardware {
   }
   constructor(t: Target, devices: Device[], circuit?:Circuit) {
     this.circuit=circuit
+    this.bus=new Bus(t)
     this.target = t
     this.devices = devices
     if(circuit?.course)this.setCircuit(circuit)
@@ -147,6 +150,11 @@ export class Hardware {
   }
   sense = (kind: number, pin: number, arg: number) => {
     if (kind === 1 && this.target === 'uno' && pin >= 0 && pin <= 5) pin += 14
+    if(kind>=10&&kind<=16){
+      const net=this.network()
+      if(!this.circuit||!net)return kind===13?2:0
+      return this.bus.access(kind,pin,arg,this.us,this.circuit,net)
+    }
     if (kind === 8) return this.rx.length
     if (kind === 9) return this.rx.shift() ?? -1
     const d = this.devices.find((x) => x.pins[kind === 3 ? 1 : 0] === pin)
@@ -283,7 +291,9 @@ export async function runModel(
           motion: hw.motion,
           rpm: hw.velocities,
           rover: hw.rover,
+          bus: hw.bus.dirty?hw.bus.frame:undefined,
         })
+        hw.bus.dirty=false
         hw.serial = ''
         await sleep(elapsed)
       }
