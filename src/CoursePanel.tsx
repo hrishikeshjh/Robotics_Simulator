@@ -1,3 +1,4 @@
+import { defaultPack, packVoltage, roverSource, type Pack } from './pack'
 import { useEffect, useState } from 'react'
 import { Cable, SlidersHorizontal, Power, Undo2, MapPin, Route, RotateCcw } from 'lucide-react'
 import type { Circuit } from './circuit'
@@ -33,6 +34,25 @@ export function CoursePanel({
   const [camera, view] = useState<WorldView['camera']>('Arena')
   const [edit, tool] = useState(''),
     [settings, configure] = useState(false)
+  const voltage = packVoltage(circuit, s)
+  const packControl = (key: keyof Pack, name: string, unit: string, min: number, max: number, step: number) =>
+    c.pack && (
+      <label>
+        {name}
+        <b>
+          {c.pack[key]} {unit}
+        </b>
+        <input
+          type="range"
+          aria-label={name}
+          value={c.pack[key]}
+          min={min}
+          max={max}
+          step={step}
+          onChange={(e) => update({ pack: { ...c.pack!, [key]: Number(e.target.value) } })}
+        />
+      </label>
+    )
   const rocker = circuit.blocks?.find((b) => b.id === 'U2' && b.name.startsWith('3-Pin Illuminated'))
   useEffect(() => {
     engine.world({ pose: s, course: c, camera })
@@ -171,7 +191,7 @@ export function CoursePanel({
           {!state && (
             <button
               onClick={() => {
-                update(timedCourse())
+                change({ ...circuit, course: timedCourse() })
                 configure(false)
               }}
             >
@@ -207,6 +227,33 @@ export function CoursePanel({
                 </label>
               )
             })}
+          {roverSource(circuit) && (
+            <div className="packControls">
+              <label>
+                <input
+                  type="checkbox"
+                  disabled={!!state}
+                  checked={!!c.pack}
+                  onChange={(e) => update({ pack: e.target.checked ? defaultPack() : undefined })}
+                />{' '}
+                Model battery sag
+              </label>
+              {c.pack && (
+                <>
+                  <output aria-label="Pack readings">
+                    {voltage?.toFixed(2)} V · {s.amps.toFixed(2)} A · {s.charge.toFixed(2)}%
+                  </output>
+                  {packControl('resistance', 'Internal resistance', 'Ω', 0, 2, 0.05)}
+                  {!state && packControl('capacity', 'Capacity', 'mAh', 10, 5000, 10)}
+                  {!state && packControl('initial', 'Starting charge', '%', 0, 100, 1)}
+                  <small>
+                    Estimates U1 motor load only. Stop to change the starting charge and capacity.
+                  </small>
+                </>
+              )}
+              {state && !c.pack && <small>Stop to enable battery sag.</small>}
+            </div>
+          )}
           {range('wall', 'Wall position', -40, 110, ' cm')}
           {range('rampHeight', 'Ramp height', 0, 6, ' cm', 0.5)}
           {!!c.rampHeight && range('rampX', 'Ramp position', -72, 72, ' cm')}
@@ -224,7 +271,14 @@ export function CoursePanel({
             />
             Use manual sensor inputs
           </label>
-          <button onClick={() => update(course())}>Restore default course</button>
+          <button
+            onClick={() => {
+              reset()
+              change({ ...circuit, course: course() })
+            }}
+          >
+            Restore default course
+          </button>
         </div>
       )}
       <div className="telemetry">
@@ -236,7 +290,7 @@ export function CoursePanel({
           ['Travel', Math.round(s.travel) + ' cm'],
           ['Hits / exits', s.hits + ' / ' + s.departures],
           ['Load', s.amps.toFixed(2) + ' A'],
-          ['Pack', s.charge.toFixed(2) + '%'],
+          [c.pack && voltage != null ? voltage.toFixed(2) + ' V' : 'Pack', s.charge.toFixed(2) + '%'],
         ].map(([name, value]) => (
           <div key={name}>
             {name}
