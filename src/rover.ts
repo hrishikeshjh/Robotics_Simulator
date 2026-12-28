@@ -212,7 +212,23 @@ export function roverLab(target: Target): Project {
 const int irL = ${left}, irR = ${right};
 const int encL = ${encL}, encR = ${encR};
 const int stopCm = 24;
-const int gain = 68;
+// Tune steering gains and compare error in the serial plotter.
+const float kp = 65, ki = 4, kd = 0.22;
+float integral = 0;
+int previous = 0, ticksL = 0, ticksR = 0;
+unsigned long lastSample = 0;
+
+void sampleWheels() {
+  int oldL = digitalRead(encL), oldR = digitalRead(encR);
+  for (int i = 0; i < 30; i++) {
+    delay(1);
+    int l = digitalRead(encL), r = digitalRead(encR);
+    if (l && !oldL) ticksL++;
+    if (r && !oldR) ticksR++;
+    oldL = l;
+    oldR = r;
+  }
+}
 
 void setup() {
   Serial.begin(9600);
@@ -250,16 +266,29 @@ void loop() {
   Serial.print("cm:");
   Serial.print(cm);
   Serial.print(" error:");
-  Serial.println(error);
+  Serial.print(error);
+  Serial.print(" ticksL:");
+  Serial.print(ticksL);
+  Serial.print(" ticksR:");
+  Serial.println(ticksR);
+  unsigned long now = millis();
+  float dt = (now - lastSample) / 1000.0;
+  if (dt < 0.001 || dt > 0.2) dt = 0.03;
+  lastSample = now;
   if (cm < stopCm) {
+    integral = previous = 0;
     wheels(0, 0);
     delay(240);
     wheels(110, -110);
     delay(430);
   } else {
-    wheels(158 + gain * error, 158 - gain * error);
+    integral = constrain(integral + error * dt, -2.0f, 2.0f);
+    float slope = (error - previous) / dt;
+    previous = error;
+    int correction = constrain(int(kp * error + ki * integral + kd * slope), -95, 95);
+    wheels(158 + correction, 158 - correction);
   }
-  delay(30);
+  sampleWheels();
 }
 `
   return p
