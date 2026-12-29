@@ -85,3 +85,13 @@ test('low friction and payload affect travel independently of wheel rotation', (
   assert.ok(ice.slip > heavy.slip)
   assert.deepEqual(base.ticks, ice.ticks)
 })
+
+test('a powered jam draws current, reports an impact and releases on cutoff', () => {
+  const c = custom()
+  c.wall = -40
+  const s = pose(c)
+  advanceRover(s, c, [6, 6], 900000)
+  assert.ok(s.blocked && s.impact > 0 && s.contactForce > 0 && s.amps > 0.9)
+  advanceRover(s, c, [0, 0], 2000)
+  assert.equal(s.contactForce, 0)
+})

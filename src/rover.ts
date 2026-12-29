@@ -150,6 +150,8 @@ export function pose(c?: Course) {
     pan: 0,
     ir: [0, 0],
     travel: 0,
+    impact: 0,
+    contactForce: 0,
     hits: 0,
     blocked: false,
     lost: false,
@@ -201,10 +203,13 @@ export function advanceRover(
     for (let i = 0; i < 2; i++) {
       const drive = !packFeeds[i] || s.charge > 0 ? clamp(volts[i] / 6, -1, 1) : 0
       const load = i === 0 ? c.drag / 100 : 0
+      const stall = c.chassis && s.blocked && Math.abs(drive) > 0 ? Math.min(1, c.chassis.friction) : 0
       const reverse = i === 0 ? c.chassis?.reverseLeft : c.chassis?.reverseRight
       const rpm = (drive * 180 * (1 - load) * (reverse ? -1 : 1)) / (c.chassis?.driveRatio ?? 1)
       if (packFeeds[i])
-        s.amps += Math.abs(drive) * (0.14 + 0.7 * load + 0.45 * Math.min(1, Math.abs(rpm - speed[i]) / 180))
+        s.amps +=
+          Math.abs(drive) *
+          (0.14 + 0.7 * Math.max(load, stall) + 0.45 * Math.min(1, Math.abs(rpm - speed[i]) / 180))
       const tau = drive ? 0.105 : 0.23
       speed[i] += (rpm + gravityRPM * tau - speed[i]) * (1 - Math.exp(-dt / tau))
       const old = Math.floor(s.turns[i] * 40)
@@ -257,6 +262,14 @@ export function advanceRover(
         s.travel += Math.abs(move) * lo
       }
       s.ground.fill(0)
+    }
+    if (c.chassis) {
+      const mass = c.chassis.mass / 1000
+      if (blocked && !s.blocked) s.impact = (mass * Math.abs(move / dt)) / 100
+      s.contactForce = blocked
+        ? Math.min(4, mass * 9.81 * c.chassis.friction) *
+          Math.min(1, (Math.abs(volts[0]) + Math.abs(volts[1])) / 12)
+        : 0
     }
     s.blocked = blocked
     if (!blocked) {
