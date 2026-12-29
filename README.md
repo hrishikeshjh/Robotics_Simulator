@@ -91,10 +91,10 @@ Switch boards using the chip menu in the header. The first ESP32 project include
 
 ## Component catalog
 
-**Add parts → Catalog** opens the 242 entries observed in [Cirkit Designer’s public Simulation Parts picker](https://app.cirkitdesigner.com/project) with beta parts off. Select a row to place the component or start breadboard placement. The catalog includes the comment tool and board choices. The board picker sets the active Uno or ESP32 runtime. Additional controllers placed from the catalog are editable I/O modules.
+**Add parts → Catalog** offers 243 entries including ESP8266 NodeMCU and the 242 observed in [Cirkit Designer’s public Simulation Parts picker](https://app.cirkitdesigner.com/project) with beta parts off. Select a row to place the component or start breadboard placement. The catalog includes the comment tool and board choices. The board picker sets the active Uno or ESP32 runtime. Four placed controllers can take over sketch execution in C++ projects.
 
 - **Bench** offers dedicated models. For example, add a 74HC86, open its truth table and generate a sketch to test every gate.
-- **Catalog** offers 38 existing models or variants, 90 electrical or interactive pin models, 113 editable I/O modules and a comment tool. A pin model uses schematic terminal positions. It can have simplified behavior such as a manually adjustable sensor signal, ideal power source or relay contact.
+- **Catalog** offers 38 existing models or variants, 90 electrical or interactive pin models, 114 editable I/O modules and a comment tool. A pin model uses schematic terminal positions. It can have simplified behavior such as a manually adjustable sensor signal, ideal power source or relay contact.
 - **Custom I/O** searches 14,131 public [component identifiers](https://docs.cirkitdesigner.com/sitemap.xml) on demand. These overlap the catalog. A source record opens a configurable breakout with four initial terminals. Check the source pinout and replace the terminal names with a space-separated list. Select a terminal to monitor it, drive LOW or HIGH, or set a voltage. These controls emulate signals manually. They do not implement a device’s internal firmware, timing or bus protocol.
 - **On bench** reopens an existing catalog module, including its wiring and settings. Drag between sockets or pick a terminal and use **Connect to**. Green dots indicate occupied sockets. **Trace** opens the meter. Moves, controls, terminal definitions and wires persist with project saves and exports. Existing projects retain any legacy planning data.
 
@@ -131,6 +131,20 @@ Open **Project menu → Projects & history → Device → Save snapshot** before
 
 The template binds two motors (U4/U5), a rocker (U2), two encoder outputs (U6/U7), sonar and two line sensors by stable ID. Moving the associated leads changes what the sketch can read. **Use manual sensor inputs** overrides the course for bench checks. The solver uses averaged motor voltage, first-order wheel inertia, a 15 cm axle, a traction factor and a smooth full-width ramp. Gravity acts along the heading. The sonar uses a single horizontal ray against obstacle footprints. Collision checks use a circular body. Charge and current are estimates. The model omits suspension, lateral slide, motor stall and detailed acoustic effects.
 
+### Chassis and measurement
+
+Open the two-wheel rover and stop it. Choose **Course settings → Design chassis**. Size and position up to twelve rectangular deck panels relative to the axle. In the top view the front points right. **Wheel drive** controls track width, reduction, polarity, mass and friction. **Component mounts** moves the sonar origin and the battery graphic. **Use stock chassis** returns to the original model. Older saves retain their original handling until you opt in.
+
+Custom decks and wheels participate in obstacle checks. The drive model limits longitudinal traction, estimates contact force and distinguishes wheel odometry from actual travel. Repositioning the battery does not redistribute mass. Mounted MPU6050 readings include forward acceleration and yaw rate when scene inputs are enabled. The [motion tests](tests/chassis.test.ts) use synthetic cases. No hardware comparison is implied.
+
+While running, choose **Serial plotter → Odometer vs travel (cm)**. Drive against a block and compare wheel travel with ground travel. Download the plot data as `rover.csv`. For a measured comparison, collect a second numeric CSV with an increasing `ms` column starting at the same event and one or more matching headers. For example, use `ms,left,right,voltage` with wheel speeds in RPM and pack voltage in volts. Leave unavailable samples empty.
+
+```sh
+node --experimental-strip-types scripts/compare-traces.mjs rover.csv measured.csv
+```
+
+The comparison interpolates simulated samples at measured timestamps within their shared interval. It reports sample count, root mean square error and maximum absolute error per channel. Compare several loads and repeat runs before changing the model.
+
 ### Scanning sonar
 
 Open **Projects & history → Examples → Scanning sonar → Open local copy**. Run once and watch the beam, bearing and Serial Monitor. The SG90 aims left and right, then the sketch turns toward the longer range and drives a short distance. Missing echoes, equal distances or two readings under 55 cm keep the motors stopped. Stop and rerun to repeat.
@@ -153,7 +167,22 @@ For this experiment, U1’s configured voltage is its full-charge open-circuit v
 
 **Trace and probe → Logic → Decode protocol** reads CH1 data and CH2 clock for I²C or SPI. For UART, select CH1 and a matching 8N1 baud rate. SPI assumes byte alignment. Serial monitor text alone does not generate UART pin edges. Pause and shorten the capture window if the buffer fills.
 
-Of the 113 editable I/O entries, 19 now also have device behaviors. The nine I²C models include the light sensor and LCD, two monochrome OLED page displays, MPU6050 tilt, BMP280 identity and simulated temperature registers, two RTCs and in-run 24LC32 memory. The other ten are the four stepper carriers, MAX7219, three two-channel motor drivers (DRV8833, L9110S and MX1508) and two regulators. These implement selected operations. Check the inspector for required labels and manual overrides. Device-specific tests cover [I²C](tests/bus.test.ts), [SPI](tests/matrix.test.ts), [steppers](tests/stepper.test.ts) and [motor drivers](tests/blocks.test.ts).
+The [catalog tests](tests/catalog.test.ts) check that 50 of the 114 editable I/O modules have a device model or controller preview. The other 64 allow manual signals and wiring. These counts describe the selected operations below. They do not establish hardware equivalence.
+
+| Group | What to try |
+| --- | --- |
+| 11 I²C devices | Use the BH1750, LCD, OLED page displays, MPU6050, BMP280 temperature and identity registers, RTCs or 24LC32 memory. The [climate example](tutorials/05-climate.md) reads an SHT40 at 0x44. The [SHT40](https://sensirion.com/media/documents/33FD6951/662A593A/HT_DS_Datasheet_SHT4x.pdf#page=11) and [SHT31](https://sensirion.com/media/documents/6F2E4D12/65D612C4/HT_Datasheet_SHT3xA_DIS.pdf#page=13) models use separate measurement commands, simulated conversion delays and a checksum for each word. |
+| 5 displays | Animate the SPI matrix or open **Examples → Seven-segment counter**. Select U1 under **Add parts → On bench**. The single digit, four-digit common-cathode display and two LED bars show instantaneous voltage differences of at least 2 V. These indicators draw no simulated current and do not accumulate multiplexed frames. |
+| 12 motor drivers | Compare the four stepper carriers with DRV8833, L9110S, MX1508, DRV8871, MD10C, MDD10A, BTS7960 and VNH2SP30. DC stages use averaged PWM. Check both power and direction before testing enable inputs. |
+| 10 regulators | Use fixed 7805 and AMS1117 stages or set an output voltage on adjustable models. Shared returns are required. Adjustable conversion is idealized and omits losses. |
+| 8 switching and passive models | Try a BC547, PNP, MOSFET, IRF520 or ULN2003 as a threshold switch. Reverse a rectifier or vary the resistance of a force sensor or rain plate. |
+| 4 controller previews | Choose an ADC blink example for the Nano, Mega, Pico or NodeMCU. |
+
+### Running a placed controller
+
+Open **Projects & history → Examples** and choose a board’s **ADC blink** project. The rotary sensor drives A0 on Nano, Mega and NodeMCU or GP26 on Pico. Set **Signal level** to 50% and expect about 512 counts and 465 ms per half-cycle. To activate your own board, select its original catalog module and choose **Run sketch here**. Leave the default pin labels and release manual drives first. Choose **Use main board** to return. Stop the simulation and switch to C++ before changing controllers. The rover uses its workspace board.
+
+The previews implement GPIO, a 10-bit ADC, averaged PWM, timing and Serial with implicit power. The main board is idle while the placed controller runs. Nano and Mega also offer native verification with the Arduino AVR core. Pico and NodeMCU support API simulation only. Restart a running preview server after updating the compiler routes.
 
 ### Regulated power
 
@@ -177,6 +206,12 @@ The [regulator model](tests/regulator.test.ts) requires a common return and the 
 - **Server** uses the optional sign-in setup above. Server saves are explicit. Each project keeps 20 revisions in the server SQLite database. Active editors check for new revisions every five seconds. Compare a newer version and open a merged draft for independent edits. Overlapping edits to a single part or program require manual resolution. Save the reviewed draft to publish a new revision.
 - **Share** creates a compressed snapshot in the URL fragment, including the code. Anyone with the link can read it. For server projects the owner can issue a read-only link or explicitly invite signed-in editors. Revoking links prevents future access through those links. It cannot erase copies. Localhost links require access to that same server.
 - **Examples** includes built-in labs for the selected board. On a configured server, signed-in authors can contribute a versioned example with a component, author and license, or withdraw it. Published examples contain the complete project. Anyone on that server can browse them. Board and component checks do not guarantee code quality. Review untrusted examples before running them. Opening a copy never runs it automatically.
+
+### Component packages
+
+Open **Projects & history → Examples → Component packages** or preview a shared project with an embedded package. Review the terminals, version, author and license. Install a package, then search **Add parts → Catalog**. The [adder exercise](tutorials/03-adder.md) demonstrates all eight input combinations. Removing the installation keeps copies already placed in projects.
+
+Package files contain data only. The [verifier](src/components.ts) checks every output against an independent reference function for half-adders, full adders, two-input multiplexers, majority gates and one-bit comparators. This check covers truth tables. Author and license information is self-reported, and community sketches still require review. File imports are limited to 8 KiB and browser storage holds up to 64 installations.
 
 ## Dual motor lab
 
@@ -226,4 +261,4 @@ The local compiler and installer are for trusted use on this Linux x86-64 workst
 
 ## Checks
 
-Use `npm test`, `npm run build`, then `npm run preview`. With the server running, run `APP=http://127.0.0.1:4173/ npm run test:ui` and `APP=http://127.0.0.1:4173/ npm run test:lessons` using the printed preview address. The workbench check uses an in-memory project database. Set `CHROME_BIN` to a compatible Chromium executable or install Playwright Chromium. Set `HEADED=1` for a visible test window. Regenerate the packaged example after editing the sketch with `bash compile.sh < src/blink.ino > src/blink.hex`. See [plan.md](plan.md) for the broader roadmap.
+Use `npm test`, `npm run build`, then `npm run preview`. With the server running, run `APP=http://127.0.0.1:4173/ npm run test:ui`, `npm run test:lessons`, `npm run test:lab` and `npm run test:tutorials` with the same APP environment variable using the printed preview address. The workbench check uses an in-memory project database. Set `CHROME_BIN` to a compatible Chromium executable or install Playwright Chromium. Set `HEADED=1` for a visible test window. Regenerate the packaged example after editing the sketch with `bash compile.sh < src/blink.ino > src/blink.hex`. See [plan.md](plan.md) for the broader roadmap.

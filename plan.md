@@ -4,9 +4,9 @@ Build a virtual electronics workbench where a user can place parts on a breadboa
 
 **Available today.** Simtronix includes a WebGPU bench with a WebGL 2 fallback, Arduino Uno and ESP32 workspaces, 42 bench parts, a C++ editor, library management, generated sketches, serial I/O, local autosave and project import/export. Users can route jumpers, trace electrical connections, inspect modeled GPIO levels, and measure voltage, current and passive resistance. The Uno project menu includes an interactive D9 LED lab. See the [current simulation limits](README.md#simulation-boundaries) and [working experiments](ideas.md#try-these-on-the-bench-today).
 
-**Component coverage.** All 242 observed entries in the [catalog](README.md#component-catalog) now have a placement action. They include 38 existing models or variants, 90 pin models, 113 editable I/O modules and a comment tool. The separate documentation index offers configurable I/O under 14,131 public source IDs. Users can connect catalog terminals, apply signals, probe nets, run generated sketches and save their wiring. The [prototype tests](tests/blocks.test.ts) exercise placement, persistence, breadboards, GPIO readings and an ideal motor driver.
+**Component coverage.** All 242 observed entries in the [catalog](README.md#component-catalog) now have a placement action. With the additional ESP8266 NodeMCU the catalog now has 243 entries. These include 38 existing models or variants, 90 pin models, 114 editable I/O modules and a comment tool. The separate documentation index offers configurable I/O under 14,131 public source IDs. Users can connect catalog terminals, apply signals, probe nets, run generated sketches and save their wiring. The [prototype tests](tests/blocks.test.ts) exercise placement, persistence, breadboards, GPIO readings and an ideal motor driver.
 
-**Remaining catalog work.** Replace manual pin models with device-specific behavior in stages. Nineteen editable entries now include [selected device behaviors](README.md#devices-and-instruments). Extend the remaining I/O models and validate the modeled subsets. Keep each device usable for wiring throughout. Validate the exact variant, physical footprint, signal range, timing and library support against manufacturer documentation. Test generated sketches on each supported board. Track beta components and diagramming-only parts separately.
+**Remaining catalog work.** Replace manual pin models with device-specific behavior in stages. Fifty editable entries now include [selected device behaviors](README.md#devices-and-instruments). Extend the remaining I/O models and validate the modeled subsets. Keep each device usable for wiring throughout. Validate the exact variant, physical footprint, signal range, timing and library support against manufacturer documentation. Test generated sketches on each supported board. Track beta components and diagramming-only parts separately.
 
 **Instrument milestone.** Both boards support the [PWM and servo lab](README.md#oscilloscope-and-logic-analyzer). Compare pulse widths in the two-channel logic analyzer, pause and inspect a capture, or export its visible transitions. The [D9 lab](README.md#trace-and-measure) covers the DC probe and missing-ground diagnosis.
 
@@ -161,7 +161,7 @@ Build one **two-wheel rover** before offering a general robot designer. Use the 
 
 ### Phase 2 — Hardware and power
 
-**Implemented.** The prewired examples cover the TB6612FNG, switched power, common ground, a bipolar stepper, I²C light sensing, an LCD and an SPI matrix. Legacy implicit power remains supported. The rover estimates battery charge and motor load. The [regulated power example](README.md#regulated-power) chains a 7805 and AMS1117 with a shared return and monitors the result through the ADC. Other table entries are targets and may only have manual I/O available.
+**Implemented.** The prewired examples cover the TB6612FNG, switched power, common ground, a bipolar stepper, I²C light sensing, an LCD and an SPI matrix. Legacy implicit power remains supported. The rover estimates battery charge and motor load. The [regulated power example](README.md#regulated-power) chains a 7805 and AMS1117 with a shared return and monitors the result through the ADC. The [four additional controller previews](README.md#running-a-placed-controller) run ADC blink projects. New models include switched outputs, a rectifier, solar illumination, adjustable converters, a humidity alarm and segment displays. Remaining targets include flyback transients, TFT protocols and radio links.
 
 | Group | Planned additions | First experiment |
 | --- | --- | --- |
@@ -178,7 +178,8 @@ Build one **two-wheel rover** before offering a general robot designer. Use the 
 ### Phase 3 — Robots in a 3D environment
 
 - [x] Supply a prewired two-wheel rover with a saved start pose, wheel radius, sonar angle and IR spacing and offset.
-- [ ] Support arbitrary chassis and mechanical component placement beyond the fixed rover template.
+- [x] Support [custom differential-drive chassis](README.md#chassis-and-measurement) assembled from rectangular panels, adjustable wheel tracks and repositionable sonar and battery mounts.
+- [ ] Extend mechanical placement to arbitrary component mounts, articulated assemblies and other drive geometries.
 - [x] Draw tracks, move a wall, place blocks and adjust a full-width ramp. Model longitudinal gravity, wheel inertia, traction, collisions, load and battery drain.
 - [x] Add [opt-in battery sag](README.md#battery-sag) with estimated current, resistance, capacity and initial charge for the template motor circuit.
 - [x] Mount the HC-SR04 on an SG90 and [choose the clearer side](README.md#scanning-sonar) from measured scene distances on Uno and ESP32.
@@ -203,7 +204,8 @@ Build one **two-wheel rover** before offering a general robot designer. Use the 
 - [x] Save named snapshots in IndexedDB and keep the last 20 server revisions with comparison and restore.
 - [x] Share snapshot copies or revocable read links. Invite signed-in editors, notify them of saved revisions and merge independent edits into a draft.
 - [x] Exchange free versioned component examples on a configured server with author, license, target board, part validation and a preview. Built-in examples work offline after setup.
-- [ ] Extend the example exchange to installable component packages with independently verified behavior. Community programs currently require user review.
+- [x] Install [data-only logic packages](README.md#component-packages) from files and project previews. Check all input combinations against independent reference logic for five models. Community programs still require review.
+- [x] Provide [ten project tutorials](tutorials/README.md) with circuit templates, six steps per project, a recovery snapshot and a board-local bookmark.
 - [x] Provide an interactive LED tutorial and a timed rover challenge with a saved starting pose and clean-finish scoring.
 - [x] Resume an unfinished lesson from each board’s local autosave after a reload or board switch. Repeat measurements that require continuous movement.
 - [x] Ship [eight guided lessons](README.md#guided-lessons) with automatic checks, a snapshot before each lesson and completion tracking on this device.
