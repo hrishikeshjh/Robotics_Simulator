@@ -69,17 +69,6 @@ export function Plot({ serial, history }: { serial: string; history?: MotionPoin
         {[10, 35, 60, 85, 110].map((y) => (
           <path key={y} d={'M0 ' + y + 'H400'} stroke="#dce1e8" />
         ))}
-        {live && history?.length ? (
-          <a
-            download="rover.csv"
-            href="#"
-            onClick={(e) => {
-              e.currentTarget.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(motionCsv(history))
-            }}
-          >
-            CSV
-          </a>
-        ) : null}
         {lines.map(({ name, values }, i) => (
           <polyline
             key={name}

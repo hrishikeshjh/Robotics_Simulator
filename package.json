@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "webgpu": "node launch.mjs",
     "test:ui": "node --experimental-strip-types scripts/check-workbench.mjs",
+    "test:lab": "node scripts/check-lab.mjs",
     "test:lessons": "node scripts/check-lessons.mjs"
   },
   "keywords": [],
