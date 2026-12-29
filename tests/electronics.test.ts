@@ -44,3 +44,24 @@ test('solar illumination scales the ideal open circuit voltage', () => {
     assert.equal(solveBench(c, {}).read('U1:1'), (5 * pct) / 100)
   }
 })
+
+for (const name of [
+  'LM2596 Buck Converter',
+  'Mini-360 Buck Converter',
+  'MP1584 Buck Converter',
+  'XL4015 Buck Converter',
+  'LM317 Adjustable Regulator Module',
+  'MT3608 Boost Converter',
+  'XL6009 Boost Converter',
+  'Voltage Regulator',
+])
+  test(name + ' enforces conversion direction', () => {
+    const c = circuit(name, { 1: '5V', 2: 'GND1' })
+    const boost = name.includes('Boost')
+    const b = c.blocks![0]
+    b.setting = boost ? 9 : 3.3
+    assert.equal(solveBench(c, {}).read('U1:3'), b.setting)
+    if (b.pins.length === 4) assert.equal(solveBench(c, {}).read('U1:4'), 0)
+    b.setting = boost ? 3 : 9
+    assert.equal(solveBench(c, {}).read('U1:3'), 'Floating')
+  })

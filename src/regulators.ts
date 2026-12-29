@@ -1,16 +1,21 @@
+import { adjustment, parameter, defaultModel } from './electronics.ts'
 import { family, terminal, type Block } from './blocks.ts'
 import type { Circuit, evaluate, Fault } from './circuit.ts'
 import type { Reference } from './inventory.ts'
 
 // Use the documented output-voltage test windows, not absolute maximums.
 // The simulator releases OUT outside that window rather than guessing a dropout curve.
-export function regulator(ref: Reference) {
+export function regulator(ref: Reference & { setting?: number }) {
   if (ref.path) return
+  const knob = adjustment(ref)
+  if (knob?.label === 'Output setpoint (V)') {
+    const out = ref.setting ?? knob.initial
+    return ref.name.includes('Boost') ? { out, min: 0.1, max: out } : { out, min: out, max: 24 }
+  }
   if (ref.name === '7805 Voltage Regulator (5 V)') return { out: 5, min: 7.5, max: 20 }
   if (ref.name === 'AMS1117 3.3V Regulator Module') return { out: 3.3, min: 4.75, max: 12 }
 }
-export const automatic = (b: Block) =>
-  !!regulator(b) && b.pins.join(' ') === 'IN GND OUT' && b.drive.every((v) => v === null)
+export const automatic = (b: Block) => !!regulator(b) && defaultModel(b)
 
 export function regulatedRails(
   c: Circuit,

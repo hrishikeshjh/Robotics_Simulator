@@ -190,6 +190,7 @@ export function copper(c: Circuit, read?: (pin: string) => unknown) {
         ohms: 0,
       })
     }
+    if(defaultModel(b)&&b.pins.join(' ')==='IN+ IN− OUT+ OUT−')link(1,3)
     if(defaultModel(b)&&adjustment(b)?.label==='Resistance (Ω)')parts.push({id:'~'+b.id,kind:'resistor',a:terminal(b,0),b:terminal(b,1),ohms:parameter(b),color:''})
     if(b.id===c.controller)b.pins.forEach((name,i)=>{
       if(/^GND\d*$/.test(name))parts.push({kind:'wire',id:'~ground'+i,a:terminal(b,i),b:'GND',color:'#222222',ohms:0})
