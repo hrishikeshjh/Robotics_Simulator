@@ -8,7 +8,7 @@ const browser = await chromium.launch({
   args: process.env.HEADED ? ['--enable-features=Vulkan'] : ['--enable-unsafe-swiftshader'],
 })
 const p = await browser.newPage({ viewport: { width: 1440, height: 900 } })
-p.setDefaultTimeout(30000)
+p.setDefaultTimeout(15000)
 const errors = []
 p.on('pageerror', (e) => errors.push(e.message))
 const click = (name) => p.getByRole('button', { name, exact: true }).click()
@@ -101,6 +101,21 @@ try {
     await click('Stop simulation')
     console.log(name, 'passed')
   }
+  await click('Select board')
+  await click('ESP32 DevKitC V4')
+  await open(/Arduino Nano/)
+  await click('Add parts')
+  await click('On bench')
+  await label('Search parts').fill('Arduino Nano')
+  await p.locator('.inventoryRows button').first().click()
+  await click('Use main board')
+  await label('Sketch language').selectOption('python')
+  await click('Undo circuit change')
+  await p.reload()
+  await p.getByText(/Arduino Nano · API simulation/).waitFor()
+  await click('Run simulation')
+  await output.getByText(/adc:512 interval_ms:465/).waitFor()
+  await click('Stop simulation')
   assert.deepEqual(errors, [])
   console.log('Chassis, trace export, packages and four controller examples passed')
 } catch (e) {

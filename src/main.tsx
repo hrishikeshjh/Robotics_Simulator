@@ -345,7 +345,11 @@ function App({ initial }: { initial: Workspace }) {
       history.current = [...history.current.slice(-79), circuit]
       future.current = []
     }
-    setProject((p) => ({ ...p, circuit: next }))
+    // Restoring a controller via history can follow a switch to MicroPython.
+    // Retain both programs but select the only language supported by the module.
+    setProject((p) => next.controller && p.language==='python'
+      ? {...p, circuit:next, language:'cpp'}
+      : {...p, circuit:next})
   }
   function undo(back = true) {
     const previous = (back ? history : future).current.pop()
