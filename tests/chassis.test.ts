@@ -35,3 +35,21 @@ test('a translated sonar misses a narrow wall and follows yaw', () => {
   c.sonarAngle = 90
   assert.equal(sampleWorld(s, c).range, 19)
 })
+
+test('track changes turn rate, gearing changes ticks and reversing a wheel spins the rover', () => {
+  const c = custom()
+  function run() {
+    const s = pose(c)
+    advanceRover(s, c, [6, 6], 300000)
+    return s
+  }
+  const base = run()
+  c.chassis.driveRatio = 2
+  assert.ok(run().ticks[0] < base.ticks[0])
+  c.chassis.reverseRight = true
+  const spin = run()
+  assert.ok(spin.yaw > 0)
+  assert.equal(spin.travel, 0)
+  c.chassis.track = 30
+  assert.ok(Math.abs(run().yaw - spin.yaw / 2) < 1e-6)
+})

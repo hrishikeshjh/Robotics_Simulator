@@ -186,7 +186,7 @@ export function advanceRover(
 ) {
   const boxes = walls(c)
   for (let elapsed = 0; elapsed < us;) {
-    const step = Math.min(2000, us - elapsed),
+    const step = Math.min(c.chassis ? 1000 : 2000, us - elapsed),
       dt = step / 1e6
     elapsed += step
     s.elapsed += step
@@ -198,7 +198,8 @@ export function advanceRover(
     for (let i = 0; i < 2; i++) {
       const drive = !packFeeds[i] || s.charge > 0 ? clamp(volts[i] / 6, -1, 1) : 0
       const load = i === 0 ? c.drag / 100 : 0
-      const rpm = drive * 180 * (1 - load)
+      const reverse = i === 0 ? c.chassis?.reverseLeft : c.chassis?.reverseRight
+      const rpm = (drive * 180 * (1 - load) * (reverse ? -1 : 1)) / (c.chassis?.driveRatio ?? 1)
       if (packFeeds[i])
         s.amps += Math.abs(drive) * (0.14 + 0.7 * load + 0.45 * Math.min(1, Math.abs(rpm - speed[i]) / 180))
       const tau = drive ? 0.105 : 0.23
@@ -214,7 +215,7 @@ export function advanceRover(
     s.right = speed[1]
     const factor = (dt * Math.PI * 2 * c.radius * c.grip) / 6000
     const move = ((s.left + s.right) * factor) / 2
-    const turn = ((s.left - s.right) * factor) / 15
+    const turn = ((s.left - s.right) * factor) / (c.chassis?.track ?? 15)
     const projected = move * Math.cos(incline)
     const x = s.x + projected * Math.cos(s.yaw + turn / 2),
       z = s.z + projected * Math.sin(s.yaw + turn / 2)
