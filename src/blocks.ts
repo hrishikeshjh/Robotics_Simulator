@@ -221,7 +221,7 @@ export function sources(c: Circuit) {
   const supply = key?controllers[key].rail:c.target === 'esp32' ? 3.3 : 5
   for (const b of c.blocks ?? []) {
     b.drive.forEach((v, i) => {
-      if (v !== null) out[terminal(b, i)] = v
+      if (v !== null) out[terminal(b, i)] = b.name==='Solar Panel'&&!b.path?v*parameter(b)/100:v
     })
     const kind = family(b)
     if(b.id===c.controller)b.pins.forEach((name,i)=>{

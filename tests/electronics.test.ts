@@ -36,3 +36,11 @@ for (const name of ['Force Sensor', 'Rain Sensor Plate (YL-83 / FC-37)'])
     c.blocks![0].setting = 40000
     assert.ok(Math.abs(Number(solveBench(c, {}).read('c1')) - 1) < 0.001)
   })
+
+test('solar illumination scales the ideal open circuit voltage', () => {
+  const c = circuit('Solar Panel')
+  for (const pct of [100, 30, 0]) {
+    c.blocks![0].setting = pct
+    assert.equal(solveBench(c, {}).read('U1:1'), (5 * pct) / 100)
+  }
+})
