@@ -77,7 +77,7 @@ Open **Project menu → PWM & servo lab** on either board. Export the current pr
 - Pull the middle of any cable to bend it while running. Click a jumper for exact **From** and **To** menus or to reset its bend. Module inspectors can reset all their wire bends.
 - For repeated connections, choose **Connect wire**, select a color and click two sockets per jumper. Escape exits the tool. Right-click cancels a pending connection. Undo or redo a completed edit with Ctrl+Z or Ctrl+Shift+Z.
 
-See [robotics experiments and next builds](ideas.md) for six projects and the proposed line-following rover.
+See [robotics experiments and next builds](ideas.md) for bench builds and rover experiments.
 
 ## ESP32 and interactive modules
 
@@ -91,10 +91,10 @@ Switch boards using the chip menu in the header. The first ESP32 project include
 
 ## Component catalog
 
-**Add parts → Catalog** offers 243 entries including ESP8266 NodeMCU and the 242 observed in [Cirkit Designer’s public Simulation Parts picker](https://app.cirkitdesigner.com/project) with beta parts off. Select a row to place the component or start breadboard placement. The catalog includes the comment tool and board choices. The board picker sets the active Uno or ESP32 runtime. Four placed controllers can take over sketch execution in C++ projects.
+**Add parts → Catalog** offers 247 entries. Five are Simtronix additions (ESP8266 NodeMCU, capacitor, GPS route replay, LoRa link and motor winding lab). The other 242 were observed in [Cirkit Designer’s public Simulation Parts picker](https://app.cirkitdesigner.com/project) with beta parts off. Select a row to place the component or start breadboard placement. The catalog includes the comment tool and board choices. The board picker sets the active Uno or ESP32 runtime. Nine placed controllers can take over sketch execution in C++ projects.
 
 - **Bench** offers dedicated models. For example, add a 74HC86, open its truth table and generate a sketch to test every gate.
-- **Catalog** offers 38 existing models or variants, 90 electrical or interactive pin models, 114 editable I/O modules and a comment tool. A pin model uses schematic terminal positions. It can have simplified behavior such as a manually adjustable sensor signal, ideal power source or relay contact.
+- **Catalog** offers 38 existing models or variants, 90 electrical or interactive pin models, 118 editable I/O modules and a comment tool. A pin model uses schematic terminal positions. It can have simplified behavior such as a manually adjustable sensor signal, ideal power source or relay contact.
 - **Custom I/O** searches 14,131 public [component identifiers](https://docs.cirkitdesigner.com/sitemap.xml) on demand. These overlap the catalog. A source record opens a configurable breakout with four initial terminals. Check the source pinout and replace the terminal names with a space-separated list. Select a terminal to monitor it, drive LOW or HIGH, or set a voltage. These controls emulate signals manually. They do not implement a device’s internal firmware, timing or bus protocol.
 - **On bench** reopens an existing catalog module, including its wiring and settings. Drag between sockets or pick a terminal and use **Connect to**. Green dots indicate occupied sockets. **Trace** opens the meter. Moves, controls, terminal definitions and wires persist with project saves and exports. Existing projects retain any legacy planning data.
 
@@ -133,9 +133,13 @@ The template binds two motors (U4/U5), a rocker (U2), two encoder outputs (U6/U7
 
 ### Chassis and measurement
 
-Open the two-wheel rover and stop it. Choose **Course settings → Design chassis**. Size and position up to twelve rectangular deck panels relative to the axle. In the top view the front points right. **Wheel drive** controls track width, reduction, polarity, mass and friction. **Component mounts** moves the sonar origin and the battery graphic. **Use stock chassis** returns to the original model. Older saves retain their original handling until you opt in.
+Open the two-wheel rover and stop it. Choose **Course settings → Design chassis**. Size and position up to twelve rectangular deck panels relative to the axle. In the top view the front points right. Under **Wheel drive**, choose two-wheel differential, four-wheel skid steer or a front-steered tricycle. Adjust wheelbase on the latter two and choose steering angle or a steering servo on the tricycle. Set track width, reduction, polarity, mass and friction. **Component mounts** moves the sonar origin and the battery graphic. **Use stock chassis** returns to the original model. Older saves retain their original handling until you opt in.
+
+In **Articulated mounts → Attach component**, choose an on-bench part, set its pivot, height, arm length and angle, then select a servo to rotate it. Attach another part to that arm to move both together. In **Rover measurement run**, the scanner carries the sonar. The model rotates linked arms in the horizontal plane. It omits joint loads and collisions between arms.
 
 Custom decks and wheels participate in obstacle checks. The drive model limits longitudinal traction, estimates contact force and distinguishes wheel odometry from actual travel. Repositioning the battery does not redistribute mass. Mounted MPU6050 readings include forward acceleration and yaw rate when scene inputs are enabled. The [motion tests](tests/chassis.test.ts) use synthetic cases. No hardware comparison is implied.
+
+For a reproducible test, open **Projects & history → Examples → Rover measurement run**. Follow the [load sequence](ideas.md#rover-measurement-run) and pause when prompted. Open **Serial plotter**, select **Wheel slip (cm/s)** or **Contact (N)** and choose **Compare**. Select an independent numeric CSV up to 4 MiB with increasing timestamps in milliseconds and the same time origin. Use the header `ms,slip,contactForce,amps,voltage` for cm/s, newtons, amperes and volts. Review the sample counts and choose **Download errors** to save the comparison. The file is processed in this browser.
 
 While running, choose **Serial plotter → Odometer vs travel (cm)**. Drive against a block and compare wheel travel with ground travel. Download the plot data as `rover.csv`. For a measured comparison, collect a second numeric CSV with an increasing `ms` column starting at the same event and one or more matching headers. For example, use `ms,left,right,voltage` with wheel speeds in RPM and pack voltage in volts. Leave unavailable samples empty.
 
@@ -167,22 +171,26 @@ For this experiment, U1’s configured voltage is its full-charge open-circuit v
 
 **Trace and probe → Logic → Decode protocol** reads CH1 data and CH2 clock for I²C or SPI. For UART, select CH1 and a matching 8N1 baud rate. SPI assumes byte alignment. Serial monitor text alone does not generate UART pin edges. Pause and shorten the capture window if the buffer fills.
 
-The [catalog tests](tests/catalog.test.ts) check that 50 of the 114 editable I/O modules have a device model or controller preview. The other 64 allow manual signals and wiring. These counts describe the selected operations below. They do not establish hardware equivalence.
+The [catalog tests](tests/catalog.test.ts) check that all 118 editable I/O modules have a model description. The [model guide](MODELS.md) lists the supported operations, example pins and limits. A preview may implement just a few registers or use a simulator-specific API. The separate Custom I/O index remains manual.
 
 | Group | What to try |
 | --- | --- |
-| 11 I²C devices | Use the BH1750, LCD, OLED page displays, MPU6050, BMP280 temperature and identity registers, RTCs or 24LC32 memory. The [climate example](tutorials/05-climate.md) reads an SHT40 at 0x44. The [SHT40](https://sensirion.com/media/documents/33FD6951/662A593A/HT_DS_Datasheet_SHT4x.pdf#page=11) and [SHT31](https://sensirion.com/media/documents/6F2E4D12/65D612C4/HT_Datasheet_SHT3xA_DIS.pdf#page=13) models use separate measurement commands, simulated conversion delays and a checksum for each word. |
+| 29 I²C devices | Try the 18 **Wire** examples for sensors, a display, expanders and a bus switch. Use the BH1750, LCD, OLED page displays, MPU6050, BMP280 temperature and identity registers, RTCs or 24LC32 memory. The [climate example](tutorials/05-climate.md) reads an SHT40 at 0x44. The [SHT40](https://sensirion.com/media/documents/33FD6951/662A593A/HT_DS_Datasheet_SHT4x.pdf#page=11) and [SHT31](https://sensirion.com/media/documents/6F2E4D12/65D612C4/HT_Datasheet_SHT3xA_DIS.pdf#page=13) models use separate measurement commands, simulated conversion delays and a checksum for each word. |
 | 5 displays | Animate the SPI matrix or open **Examples → Seven-segment counter**. Select U1 under **Add parts → On bench**. The single digit, four-digit common-cathode display and two LED bars show instantaneous voltage differences of at least 2 V. These indicators draw no simulated current and do not accumulate multiplexed frames. |
-| 12 motor drivers | Compare the four stepper carriers with DRV8833, L9110S, MX1508, DRV8871, MD10C, MDD10A, BTS7960 and VNH2SP30. DC stages use averaged PWM. Check both power and direction before testing enable inputs. |
+| 13 motor drivers | Wire the TB6600 in common-cathode mode for full steps. Compare the four stepper carriers with DRV8833, L9110S, MX1508, DRV8871, MD10C, MDD10A, BTS7960 and VNH2SP30. DC stages use averaged PWM. Check both power and direction before testing enable inputs. |
 | 10 regulators | Use fixed 7805 and AMS1117 stages or set an output voltage on adjustable models. Shared returns are required. Adjustable conversion is idealized and omits losses. |
 | 8 switching and passive models | Try a BC547, PNP, MOSFET, IRF520 or ULN2003 as a threshold switch. Reverse a rectifier or vary the resistance of a force sensor or rain plate. |
-| 4 controller previews | Choose an ADC blink example for the Nano, Mega, Pico or NodeMCU. |
+| 9 controller previews | Run **ADC blink** on an Uno, Nano, Mega, Pico, NodeMCU or one of four ESP32 variants. |
+| 9 digital logic models | Clock data through a 74HC595 or 74HC165, or probe decoder and flip-flop outputs. |
+| 9 electrical models | Try the solder mask, two USB supplies, MB102, logic level converter, amplifier, electromagnet, encoder and servo. |
+| 25 SimPort models | Open a **SimPort** example to write pixels or characters, read a sensor, exchange virtual messages, replay a route or inspect a winding. |
+| 1 capacitor | Plot the voltage across a grounded capacitor in **RC charge and discharge**. |
 
 ### Running a placed controller
 
-Open **Projects & history → Examples** and choose a board’s **ADC blink** project. The rotary sensor drives A0 on Nano, Mega and NodeMCU or GP26 on Pico. Set **Signal level** to 50% and expect about 512 counts and 465 ms per half-cycle. To activate your own board, select its original catalog module and choose **Run sketch here**. Leave the default pin labels and release manual drives first. Choose **Use main board** to return. Stop the simulation and switch to C++ before changing controllers. The rover uses its workspace board.
+Open **Projects & history → Examples** and choose a board’s **ADC blink** project. The rotary sensor drives the [first modeled analog input](MODELS.md#placed-controllers) on each board. Set **Signal level** to 50% and expect about 512 counts and 465 ms per half-cycle. To activate your own board, select its original catalog module and choose **Run sketch here**. Leave the default pin labels and release manual drives first. Choose **Use main board** to return. Stop the simulation and switch to C++ before changing controllers. The rover uses its workspace board.
 
-The previews implement GPIO, a 10-bit ADC, averaged PWM, timing and Serial with implicit power. The main board is idle while the placed controller runs. Nano and Mega also offer native verification with the Arduino AVR core. Pico and NodeMCU support API simulation only. Restart a running preview server after updating the compiler routes.
+The previews implement GPIO, a 10-bit ADC, averaged PWM, timing and Serial with implicit power. The main board is idle while the placed controller runs. Uno, Nano, Mega and ESP32 DevKitC offer native verification with the corresponding Arduino cores installed. Pico, NodeMCU, ESP32-S3, ESP32-C3 and ESP32-C6 support API simulation only. Restart a running preview server after updating the compiler routes.
 
 ### Regulated power
 
@@ -261,4 +269,4 @@ The local compiler and installer are for trusted use on this Linux x86-64 workst
 
 ## Checks
 
-Use `npm test`, `npm run build`, then `npm run preview`. With the server running, run `APP=http://127.0.0.1:4173/ npm run test:ui`, `npm run test:lessons`, `npm run test:lab` and `npm run test:tutorials` with the same APP environment variable using the printed preview address. The workbench check uses an in-memory project database. Set `CHROME_BIN` to a compatible Chromium executable or install Playwright Chromium. Set `HEADED=1` for a visible test window. Regenerate the packaged example after editing the sketch with `bash compile.sh < src/blink.ino > src/blink.hex`. See [plan.md](plan.md) for the broader roadmap.
+Use `npm test`, `npm run build`, then `npm run preview`. With the server running, run `APP=http://127.0.0.1:4173/ npm run test:ui`, `npm run test:lessons`, `npm run test:lab`, `npm run test:modules` and `npm run test:tutorials` with the same APP environment variable using the printed preview address. The workbench check uses an in-memory project database. Set `CHROME_BIN` to a compatible Chromium executable or install Playwright Chromium. Set `HEADED=1` for a visible test window. Regenerate the packaged example after editing the sketch with `bash compile.sh < src/blink.ino > src/blink.hex`. See [plan.md](plan.md) for the broader roadmap.
