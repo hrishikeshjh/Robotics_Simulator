@@ -296,6 +296,7 @@ function App({ initial }: { initial: Workspace }) {
   function commit(next: Circuit, record = true, liveLabEdit = false) {
     // Routing edits keep the simulated clock, serial output and actuator positions.
     const routingOnly =
+      circuit.controller===next.controller &&
       circuit.layout === next.layout &&
       circuit.parts.length === next.parts.length &&
       circuit.parts.every((p, i) => {
@@ -1066,7 +1067,7 @@ function App({ initial }: { initial: Workspace }) {
             />
           )}
           {block && (
-            <BlockInspector steps={steps[block.id]??0} bus={bus}
+            <BlockInspector canActivate={!py&&!circuit.course} steps={steps[block.id]??0} bus={bus}
               key={block.id}
               block={block}
               wiring={{ circuit, meter, rewire: commit, probe }}
@@ -1298,7 +1299,7 @@ function App({ initial }: { initial: Workspace }) {
             {compat && !py && (
               <div className="modelBar">
                 <span title="Run uses WebAssembly models. Verify uses the selected Arduino toolchain.">
-                  {activeBoard?controllers[activeBoard].name:target === 'uno' ? 'Uno' : 'ESP32'} · API simulation
+                  {activeBoard?controllers[activeBoard].name:target === 'uno' ? 'Uno' : 'ESP32'} · API simulation{activeBoard==='pico'||activeBoard==='nodemcu'?' · No native build':''}
                 </span>
                 {!activeBoard&&<button title="Generate project sketch" onClick={() => setPopup('generate')}>
                   <FilePlus2 size={15} />

@@ -1,3 +1,4 @@
+import { controllerType, controllers } from './controllers'
 import { regulator, automatic } from './regulators'
 import { compactDriver, autoBridge } from './blockSignals'
 import { matrixName } from './matrix'
@@ -744,6 +745,7 @@ function MotorReadings({ block, wiring }: { block: Block; wiring: WiringProps })
 }
 
 export function BlockInspector({
+  canActivate,
   steps,
   bus,
   block: b,
@@ -757,6 +759,7 @@ export function BlockInspector({
   steps: number
   bus?: BusFrame
   block: Block
+  canActivate: boolean
   wiring: WiringProps
   example: () => void
   target: Target
@@ -771,7 +774,8 @@ export function BlockInspector({
   useEffect(() => setNote(b.note), [b.note])
   const kind = family(b)
   const rail = regulator(b)
-  const supply = target === 'uno' ? 5 : 3.3
+  const current = controllerType(wiring.circuit.blocks?.find((x) => x.id === wiring.circuit.controller))
+  const supply = current ? controllers[current].rail : target === 'uno' ? 5 : 3.3
   const state = (value: number, live = true) => change({ ...b, state: value }, live)
   const drive = b.drive[0] ?? 0
   const read = (i: number) => wiring.meter.read(terminal(b, i))
@@ -797,6 +801,19 @@ export function BlockInspector({
               : 'Pin model'}{' '}
         · {b.pins.length} terminals
       </small>
+      {controllerType(b) && canActivate && (
+        <button
+          className="pressControl"
+          onClick={() =>
+            wiring.rewire({
+              ...wiring.circuit,
+              controller: wiring.circuit.controller === b.id ? undefined : b.id,
+            })
+          }
+        >
+          {wiring.circuit.controller === b.id ? 'Use main board' : 'Run sketch here'}
+        </button>
+      )}
       {wiring.circuit.controller === b.id && (
         <p>
           Active controller · GPIO, 10-bit ADC, averaged PWM and Serial. The main board is idle. Power rails
