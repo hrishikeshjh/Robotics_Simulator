@@ -27,3 +27,12 @@ test('comparator DO changes independently of AO and saved thresholds are bounded
   b.setting = 101
   assert.throws(() => readProject(encodeProject({ name: 'sensor', code: '', circuit: c })))
 })
+
+for (const name of ['Force Sensor', 'Rain Sensor Plate (YL-83 / FC-37)'])
+  test(name + ' follows divider loading', () => {
+    const c = circuit(name, { 1: '5V', 2: 'a1' })
+    c.parts.push({ id: 'fixed', a: 'b1', b: 'GND1', ohms: 10000, kind: 'resistor', color: '' })
+    assert.ok(Math.abs(Number(solveBench(c, {}).read('c1')) - 2.5) < 0.001)
+    c.blocks![0].setting = 40000
+    assert.ok(Math.abs(Number(solveBench(c, {}).read('c1')) - 1) < 0.001)
+  })
