@@ -121,7 +121,7 @@ export function evaluate(
   const volts = (k: string) => fixed.get(k) ?? solution[nodes.indexOf(k)]
   let solution = Array(n).fill(0),
     active = new Set<string>()
-  const drop = (color: string) => (color === '#217aff' ? 3 : 2)
+  const drop = (color: string) => (color === 'silicon' ? 0.7 : color === '#217aff' ? 3 : 2)
   // Modified conductance matrix with piecewise-linear diodes and very weak ground leakage.
   for (let pass = 0; pass <= branches.length + 2; pass++) {
     const matrix = nodes.map((_, i) =>
@@ -187,7 +187,7 @@ export function evaluate(
       unsafe.add(p.id)
       continue
     }
-    if (p.kind === 'led') {
+    if (p.kind === 'led' && p.color !== 'silicon') {
       if (p.u === p.v) fault(p.a, 'LED leads share one net. Move a lead to a separate strip.')
       else if (anchored.has(p.u) && !anchored.has(p.v) && ma < 0.001)
         fault(p.b, 'Missing return at ' + p.b + '. Connect its strip to GND.')

@@ -76,3 +76,13 @@ test('a transistor switches a pull-up and releases on floating input', () => {
     assert.ok(Number(solveBench(c, {}).read('b1')) > 4.99)
   }
 })
+
+test('rectifier conducts only in the forward direction without LED polarity errors', () => {
+  const c = circuit('Rectifier Diode', { 1: 'D7', 2: 'a1' })
+  c.parts.push({ kind: 'resistor', id: 'test', a: 'c1', b: 'D8', ohms: 1000, color: '' })
+  const forward = solveBench(c, { D7: 5, D8: 0 }),
+    reverse = solveBench(c, { D7: 0, D8: 5 })
+  assert.ok(Math.abs(forward.currents.test - 4.25) < 0.01)
+  assert.equal(reverse.currents.test, 0)
+  assert.equal(reverse.faults.length, 0)
+})
