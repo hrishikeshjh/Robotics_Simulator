@@ -108,6 +108,10 @@ For a traffic light, wire R, Y and G directly to D8, D9 and D10 and connect GND 
 
 The index contains public identifiers only. It cannot establish the contents of private libraries, validate dimensions or imply simulation compatibility. To refresh it, download the public sitemap and run `node scripts/index-parts.mjs /path/to/sitemap.xml`. Compare the picker separately against `src/parts-inventory.txt` and review the mapping tests. Source labels, counts and URL coverage are snapshots.
 
+## Project tutorials
+
+Open **Project menu → Project tutorials** for [ten detailed projects](tutorials/README.md), from a dial-controlled beacon to a line follower and a scanning robot. Preview the complete guide, start its wired project and follow six steps beside the editor. Each board remembers its own step locally. Starting or restarting saves the previous circuit and program to device history.
+
 ## Guided lessons
 
 Choose **Project menu → Guided lessons** on Uno or ESP32. Starting a lesson saves a local snapshot of your current project under **Projects & history → Device**. Each lesson checks three steps using the circuit, sketch and live readings. Try **Find a misplaced sensor lead** to practice diagnosing, repairing and undoing a fault.

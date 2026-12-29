@@ -20,6 +20,8 @@ Start with an Uno project. Save a copy of any sketch you want to keep. Add the l
 
 ## Rover and instrument challenges
 
+For full builds, follow the [ten project tutorials](tutorials/README.md) from the IDE. Try the greenhouse alarm at three readings around its threshold, or move the scanner obstacle and predict the next turn.
+
 Open **Project menu → Guided lessons** for eight exercises with live checks. For independent experiments, save a snapshot and open a local copy under **Projects & history → Examples**.
 
 | Experiment | Change | Evidence to collect |
