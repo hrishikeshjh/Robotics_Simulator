@@ -1,3 +1,5 @@
+import { componentName } from './components'
+import { installed } from './componentStore'
 import { regulator } from './regulators'
 import { compactDriver } from './blockSignals'
 import { matrixName } from './matrix'
@@ -67,7 +69,11 @@ export function Inventory({
       .catch(() => setFailed(true))
   }, [docs, paths, failed])
   useEffect(() => setLimit(pageSize), [query, docs, saved])
-  const source = saved ?? (docs ? paths : picker)
+  const catalog = useMemo<Reference[]>(
+    () => [...installed().map((component) => ({ name: componentName(component), component })), ...picker],
+    [],
+  )
+  const source = saved ?? (docs ? paths : catalog)
   const matches = useMemo(() => {
     const term = normalizePart(query)
     if (!term) return source ?? []
@@ -127,7 +133,7 @@ export function Inventory({
                     ? add(model)
                     : color || resistor
                       ? choose(color ? 'led' : 'resistor', color)
-                      : place({ name: item.name, path: item.path })
+                      : place(item)
               }
             >
               <Icon />
@@ -135,23 +141,25 @@ export function Inventory({
                 {existing ? existing.id + ' · ' : ''}
                 {item.name}
                 <small>
-                  {model
-                    ? 'Simulate · ' + model
-                    : color || resistor
-                      ? 'Breadboard component'
-                      : item.path
-                        ? 'Custom I/O · ' + key.slice(0, 8)
-                        : rail
-                          ? 'Regulator · ' + rail.out + ' V output'
-                          : compactDriver(item.name)
-                            ? 'Dual H-bridge · Averaged PWM'
-                            : item.name === matrixName
-                              ? 'SPI · 8 × 8 LED matrix'
-                              : stepperDriver(item.name)
-                                ? 'STEP / DIR · Commanded angle'
-                                : chip(item)
-                                  ? 'I²C · Register or display model'
-                                  : descriptions[kind]}
+                  {'component' in item
+                    ? 'Verified logic · Installed'
+                    : model
+                      ? 'Simulate · ' + model
+                      : color || resistor
+                        ? 'Breadboard component'
+                        : item.path
+                          ? 'Custom I/O · ' + key.slice(0, 8)
+                          : rail
+                            ? 'Regulator · ' + rail.out + ' V output'
+                            : compactDriver(item.name)
+                              ? 'Dual H-bridge · Averaged PWM'
+                              : item.name === matrixName
+                                ? 'SPI · 8 × 8 LED matrix'
+                                : stepperDriver(item.name)
+                                  ? 'STEP / DIR · Commanded angle'
+                                  : chip(item)
+                                    ? 'I²C · Register or display model'
+                                    : descriptions[kind]}
                 </small>
               </span>
               {!existing && <Plus />}

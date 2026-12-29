@@ -834,7 +834,14 @@ export function BlockInspector({
             : 'Manual I/O active. Restore the original pin labels and release all drives to simulate this bridge.'}
         </p>
       )}
+      {b.component && (
+        <small>
+          Verified {b.component.model} · v{b.component.version} · {b.component.rows.length} combinations
+          checked. Connect VCC, GND and all inputs. Release manual drives for automatic output.
+        </small>
+      )}
       {kind === 'io' &&
+        !b.component &&
         !rail &&
         (!compactDriver(b.name) || b.path) &&
         !chip(b) &&
@@ -1000,7 +1007,7 @@ export function BlockInspector({
         </label>
       )}
       {b.pins.length > 0 && <Terminals block={b} change={change} {...wiring} />}
-      {kind === 'io' && (
+      {kind === 'io' && !b.component && (
         <label>
           Terminal names
           <input
