@@ -1,3 +1,4 @@
+import {controllers,controllerType,mappedPin} from './controllers.ts'
 import { packVoltage, packChannels } from './pack.ts'
 import {Matrix,matrixName} from './matrix.ts'
 import {advanceStepper,stepperDriver} from './stepper.ts'
@@ -106,7 +107,31 @@ export class Hardware {
       }
     }
   }
+  private controller(){
+    const c=this.circuit
+    if(!c?.controller)return
+    const b=c.blocks?.find(b=>b.id===c.controller)
+    const k=controllerType(b)
+    if(!b||!k)throw Error('Check controller pin labels and release manual drives.')
+    return {b,k,spec:controllers[k]}
+  }
   drive = (kind: number, pin: number, value: number) => {
+    const active=this.controller()
+    if(active){
+      if(kind>2)throw Error('This controller supports digital I/O and averaged PWM only.')
+      const id=mappedPin(active.b,active.k,pin)
+      this.solved=undefined
+      if(kind===0){
+        this.modes[id]=value===2?'Output':value===3?'Pull-up':'Input'
+        if(value===2)this.pins[id]??=0
+        else delete this.pins[id]
+      }else{
+        this.modes[id]=kind===2?'PWM':'Output'
+        this.pins[id]=active.spec.rail*(kind===2?Math.min(1,Math.max(0,value/255)):Number(!!value))
+      }
+      this.capture.record(id,this.us,this.pins[id]===undefined||kind===2?null:this.pins[id]?1:0)
+      return
+    }
     const esp = this.target === 'esp32'
     if (
       pin < 0 ||
@@ -171,6 +196,15 @@ export class Hardware {
     }
   }
   sense = (kind: number, pin: number, arg: number) => {
+    const active=this.controller()
+    if(active&&kind!==8&&kind!==9){
+      if(kind!==1&&kind!==2)throw Error('This controller supports GPIO, ADC, averaged PWM and Serial only.')
+      const id=mappedPin(active.b,active.k,pin,kind===1)
+      const v=this.network()?.read(id)
+      if(v==='Conflict')throw Error('Conflicting signals on '+id)
+      const volts=typeof v==='number'?v:this.modes[id]==='Pull-up'?active.spec.rail:0
+      return kind===1?Math.round(1023*Math.min(1,Math.max(0,volts/active.spec.rail))):Number(volts>=active.spec.rail/2)
+    }
     if (kind === 1 && this.target === 'uno' && pin >= 0 && pin <= 5) pin += 14
     if(kind===17)return this.bus.duration
     if(kind===18){this.bus.period=arg===400000?2.5:10;return 0}

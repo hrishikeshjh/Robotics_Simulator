@@ -185,6 +185,9 @@ export function copper(c: Circuit, read?: (pin: string) => unknown) {
         ohms: 0,
       })
     }
+    if(b.id===c.controller)b.pins.forEach((name,i)=>{
+      if(/^GND\d*$/.test(name))parts.push({kind:'wire',id:'~ground'+i,a:terminal(b,i),b:'GND',color:'#222222',ohms:0})
+    })
     if (kind === 'bread')
       for (let i = 0; i < count; i++) {
         if (i % 5) link(i, i - (i % 5))
@@ -214,6 +217,9 @@ export function sources(c: Circuit) {
       if (v !== null) out[terminal(b, i)] = v
     })
     const kind = family(b)
+    if(b.id===c.controller)b.pins.forEach((name,i)=>{
+      if(name==='3V3'||name==='5V')out[terminal(b,i)]=name==='5V'?5:3.3
+    })
     if (kind === 'digital') out[terminal(b, 0)] = b.state ? supply : 0
     if (kind === 'analog')
       out[terminal(b, 0)] = b.name.startsWith('Pressure Transducer')

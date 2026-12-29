@@ -29,3 +29,18 @@ test('a selected controller round trips and clears safely', () => {
   b.drive[0] = 5
   assert.throws(() => readProject(encodeProject(p)), /controller/)
 })
+
+import { Hardware } from '../src/compat.ts'
+for (const k of profileKeys)
+  test(k + ' writes reach physical module terminals with the correct rail', () => {
+    const spec = controllers[k],
+      b = createBlock(start, { name: spec.name })
+    const c = { ...start, parts: [], controller: b.id, blocks: [b] }
+    const hw = new Hardware('uno', [], c)
+    hw.drive(1, spec.led, 1)
+    assert.equal(hw.pins[mappedPin(b, k, spec.led)], spec.rail)
+    hw.drive(2, spec.led, 128)
+    assert.equal(hw.pins[mappedPin(b, k, spec.led)], spec.rail * (128 / 255))
+    hw.drive(0, spec.led, 1)
+    assert.equal(hw.pins[mappedPin(b, k, spec.led)], undefined)
+  })
