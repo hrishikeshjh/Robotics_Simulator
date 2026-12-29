@@ -126,3 +126,14 @@ test('trace export uses ms and leaves missing voltages blank', async () => {
   assert.equal(rows[1].split(',')[0], '120')
   assert.equal(rows[1].split(',')[rows[0].split(',').indexOf('voltage')], '')
 })
+
+test('calibration aligns unequal clocks without extrapolation or data imputation', async () => {
+  const { compareTraces } = await import('../src/calibration.ts')
+  const sim = 'ms,left,amps\n10,5,\n20,9,1'
+  assert.deepEqual(compareTraces(sim, 'ms,amps,left\n0,3,4\n15,4,8\n20,1,8'), [
+    { channel: 'left', samples: 2, rmse: 1, maxError: 1 },
+    { channel: 'amps', samples: 1, rmse: 0, maxError: 0 },
+  ])
+  assert.throws(() => compareTraces(sim, 'ms,left\n1,2\n2,3'), /overlap/)
+  assert.throws(() => compareTraces(sim, 'ms,left\n2,3\n2,9'), /increasing/)
+})
