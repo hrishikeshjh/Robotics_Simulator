@@ -205,6 +205,7 @@ Build one **two-wheel rover** before offering a general robot designer. Use the 
 - [x] Exchange free versioned component examples on a configured server with author, license, target board, part validation and a preview. Built-in examples work offline after setup.
 - [ ] Extend the example exchange to installable component packages with independently verified behavior. Community programs currently require user review.
 - [x] Provide an interactive LED tutorial and a timed rover challenge with a saved starting pose and clean-finish scoring.
+- [x] Resume an unfinished lesson from each board’s local autosave after a reload or board switch. Repeat measurements that require continuous movement.
 - [x] Ship [eight guided lessons](README.md#guided-lessons) with automatic checks, a snapshot before each lesson and completion tracking on this device.
 
 **Acceptance test.** Share a challenge with a second user. They can run it and save a copy without modifying the original. Invited editors can collaborate, resolve overlapping changes and restore an earlier version.

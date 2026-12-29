@@ -1,4 +1,5 @@
-import type { Target } from './hardware.ts'
+import { applyEdit, sourceEdits } from './sourceFix.ts'
+import { gpio, type Target } from './hardware.ts'
 import type { Project } from './project.ts'
 import type { BusFrame } from './bus.ts'
 import { roverLab, timedCourse, type Pose } from './rover.ts'
@@ -68,7 +69,7 @@ export const lessons = {
     title: 'Coast down a ramp',
     topic: 'Physics',
     steps: [
-      'Set Ramp height to 4 cm in Course settings, then run towards the crest.',
+      'Turn motor power on, set Ramp height to 4 cm in Course settings, then run towards the crest.',
       'Switch off Motor power while moving over the ramp. If you miss it, reset and try again.',
       'Leave power off until travel increases by at least 2 cm without motor current.',
     ],
@@ -121,6 +122,27 @@ export function exercise(id: LessonId, target: Target) {
 export function reconnectCoil(p: Project) {
   return connect(p.circuit, { kind: 'new', from: 'U2:9', color: '#217aff' }, 'U3:1')
 }
+// Revert only the repaired binding. The normal undo stack may contain
+// unrelated changes or be empty after a board switch or reload.
+export function restoreRepair(project: Project, editedCode = false) {
+  const c = project.circuit
+  const device = c.devices?.find((d) => d.id === 'line-left' && d.model === 'IR line sensor')
+  const target = c.target ?? 'uno'
+  const [original, intended] = target === 'uno' ? [16, 14] : [27, 32]
+  if (!device || device.pins[0] !== (editedCode ? original : intended)) return
+  const edit = { kind: 'module', device, index: 0 } as const
+  if (!editedCode) {
+    const circuit = connect(c, edit, gpio(original, target))
+    return circuit === c ? undefined : { ...project, circuit }
+  }
+  if (project.language === 'python') return
+  const wired = connect(c, edit, gpio(intended, target))
+  const correction = sourceEdits(wired, c, project.code).find((e) => e.device === device.id)
+  if (!correction) return
+  const code = applyEdit(project.code, correction)
+  if (code !== project.code) return { ...project, code }
+}
+
 export function assess(progress: Progress, e: Evidence): Progress {
   const { id, results } = progress
   const step = results.length
@@ -166,6 +188,7 @@ export function assess(progress: Progress, e: Evidence): Progress {
   }
   if (id === 'tune' && step === 1 && !e.running && /const float kp = 60\s*,/.test(e.project.code))
     return next('kp = 60', progress.value)
+  if (id === 'coast' && !e.running && step) return { id, results: [] }
   if (!s || !e.running || course.manual) return progress
   if (id === 'tune' && s.cleanFinish && s.laps === 1) {
     if (!step && /const float kp = 65\s*,/.test(e.project.code))
@@ -196,6 +219,7 @@ export function assess(progress: Progress, e: Evidence): Progress {
     if (!step && power && s.travel > 5) return next('Approaching ramp')
     if (step === 1 && !power && Math.abs(s.x - (course.rampX ?? 0)) < 24 && s.left > 20)
       return next('Power off', s.travel)
+    if (step === 2 && power) return { id, results: results.slice(0, 1) }
     if (step === 2 && !power && s.amps === 0 && s.travel >= progress.value! + 2) return next('Coasted 2 cm')
   }
   return progress

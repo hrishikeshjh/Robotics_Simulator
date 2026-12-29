@@ -39,6 +39,6 @@ Open **Project menu → Guided lessons** for eight exercises with live checks. F
 
 - Derive IMU acceleration from the moving chassis and compare it with wheel odometry.
 - Model supply limits, motor stall current and a flyback circuit. Validate against measured waveforms.
-- Resume an unfinished lesson after reload and compare measurements across saved attempts.
+- Compare measurements across completed attempts, including steering gains and finish times.
 
 The [Arduino Starter Kit component list](https://store.arduino.cc/products/arduino-starter-kit-classroom-pack) informed the basic controls and motor circuit ideas. The [Pololu Zumo 2040 user’s guide](https://www.pololu.com/docs/0J87/all) shows how a small robot combines line sensing, motor drive, encoders and inertial sensing.

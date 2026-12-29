@@ -24,11 +24,12 @@ export function clearBreadboard(project: Project): Project {
   return { ...project, circuit }
 }
 
-export function encodeProject(
-  { name, code, circuit, lab, planned, python, language }: Project,
-  indent?: number,
-) {
-  return JSON.stringify({ version: 1, name, code, circuit, lab, planned, python, language }, null, indent)
+export function projectRecord({ name, code, circuit, lab, planned, python, language }: Project) {
+  return { version: 1, name, code, circuit, lab, planned, python, language }
+}
+
+export function encodeProject(project: Project, indent?: number) {
+  return JSON.stringify(projectRecord(project), null, indent)
 }
 
 const validBend = (bend: unknown) =>

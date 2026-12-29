@@ -112,7 +112,9 @@ The index contains public identifiers only. It cannot establish the contents of 
 
 Choose **Project menu → Guided lessons** on Uno or ESP32. Starting a lesson saves a local snapshot of your current project under **Projects & history → Device**. Each lesson checks three steps using the circuit, sketch and live readings. Try **Find a misplaced sensor lead** to practice diagnosing, repairing and undoing a fault.
 
-The eight lessons cover the light meter, a missing stepper winding, pin repair, sonar angle, wheel encoders, battery sag, coasting and PID tuning. Completion marks stay in this browser. Reloading preserves the autosaved project but ends the active lesson.
+The eight lessons cover the light meter, a missing stepper winding, pin repair, sonar angle, wheel encoders, battery sag, coasting and PID tuning. Each board remembers its own unfinished lesson in the browser autosave. Reload or switch back to that board to see the next step with its previous measurements. Run the simulation again to resume live readings. The coasting exercise starts its measurement over because it needs one continuous run. **End lesson** removes the checkpoint and keeps your project.
+
+For the pin repair lesson, **Stop and undo** returns just the sensor lead to its original pin. **Restore irL** reverses the sketch correction even after reloading clears editor history. Completion marks stay in this browser. Exports, snapshots and shared projects exclude lesson progress.
 
 ## Rover course
 
@@ -129,7 +131,7 @@ The template binds two motors (U4/U5), a rocker (U2), two encoder outputs (U6/U7
 
 Open **Projects & history → Examples → Scanning sonar → Open local copy**. Run once and watch the beam, bearing and Serial Monitor. The SG90 aims left and right, then the sketch turns toward the longer range and drives a short distance. Missing echoes, equal distances or two readings under 55 cm keep the motors stopped. Stop and rerun to repeat.
 
-Under **Course settings → Sonar mount**, choose **Fixed** or an SG90 on the bench. The mount follows the simulated horn as it turns at up to 500°/s. A 90° command points ahead with zero trim. The trim adds a fixed offset. Try the fixed mount in the sample scene to get two identical readings.
+Under **Course settings → Sonar mount**, choose **Fixed** or an SG90 on the bench. Clearing the breadboard keeps the sketch and course geometry and returns the mount to **Fixed**. The mount follows the simulated horn as it turns at up to 500°/s. A 90° command points ahead with zero trim. The trim adds a fixed offset. Try the fixed mount in the sample scene to get two identical readings.
 
 ### Battery sag
 

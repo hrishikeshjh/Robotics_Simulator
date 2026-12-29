@@ -1,5 +1,6 @@
 import { LessonPicker, LessonCard, useLesson } from './Lessons'
-import { reconnectCoil } from './lessons'
+import { reconnectCoil, restoreRepair } from './lessons'
+import { encodeWorkspace, readWorkspace, type Workspace } from './workspace'
 import { boardKey } from './snapshots'
 import {matrixLab} from './matrixLab'
 import {driverLab} from './driverLab'
@@ -126,11 +127,11 @@ while True:
     await sleep_ms(500)
 `
 const palette = ['#ec2722', '#242226', '#217aff', '#16a061', '#efac15', '#994dd4']
-function load(t: Target = 'uno') {
+function load(t: Target): Workspace {
   try {
-    return readProject(localStorage.getItem(boardKey(t)) || '')
+    return readWorkspace(localStorage.getItem(boardKey(t)) || '')
   } catch {
-    return starter(t)
+    return { project: starter(t) }
   }
 }
 function download(name: string, content: string) {
@@ -174,14 +175,15 @@ function Button({
   )
 }
 const format = (ms: number) => new Date(ms).toISOString().slice(14, 23)
-function App() {
-  const [project, setProject] = useState(() => {
-      try {
-        return load(localStorage.getItem('flux.active') === 'esp32' ? 'esp32' : 'uno')
-      } catch {
-        return demo
-      }
-    }),
+function initialWorkspace(): Workspace {
+  try {
+    return load(localStorage.getItem('flux.active') === 'esp32' ? 'esp32' : 'uno')
+  } catch {
+    return { project: demo }
+  }
+}
+function App({ initial }: { initial: Workspace }) {
+  const [project, setProject] = useState(initial.project),
     { code, circuit, name } = project
   const target = circuit.target || 'uno',
     devices = circuit.devices || []
@@ -226,14 +228,14 @@ function App() {
   const [sample, setSample] = useState<Sample | null>(null)
   const [dismissed, dismiss] = useState<string[]>([])
   const packState = circuit.course?.pack ? rover : undefined
-  const {lesson,setLesson}=useLesson({project,rover,bus,steps,ms,running:status==='Running'||status==='Paused'})
+  const {lesson,setLesson}=useLesson({project,rover,bus,steps,ms,running:status==='Running'||status==='Paused'}, initial.lesson)
   const meter = useMemo(() => measure(circuit, sample, packState), [circuit, sample, packState])
   const issue = sample && meter.faults.find((fault) => !dismissed.includes(fault.message))
   const warning = issue?.message ?? ''
   const [notice, setNotice] = useState(''),
     [saved, setSaved] = useState(true)
   const [expanded, expand] = useState(false),
-    [showIDE, show] = useState(innerWidth > 720),
+    [showIDE, show] = useState(!!initial.lesson || innerWidth > 720),
     [grid, setGrid] = useState(true)
   const [width, setWidth] = useState(34),
     [font, setFont] = useState(15)
@@ -574,13 +576,13 @@ function App() {
   }, [meter, sample, backend])
   useEffect(() => {
     try {
-      localStorage.setItem(boardKey(target), encodeProject(project))
+      localStorage.setItem(boardKey(target), encodeWorkspace(project, lesson))
       localStorage.setItem('flux.active', target)
       setSaved(true)
     } catch {
       setSaved(false)
     }
-  }, [project])
+  }, [project, lesson])
   useEffect(() => {
     if (monitor.current) monitor.current.scrollTop = monitor.current.scrollHeight
   }, [serial,bus,busView])
@@ -848,7 +850,15 @@ function App() {
                 <button
                   key={t}
                   className={t === target ? 'active' : ''}
-                  onClick={() => (t === target ? setPopup('') : open(load(t)))}
+                  onClick={() => {
+                    if (t === target) return setPopup('')
+                    const workspace = load(t)
+                    open(workspace.project)
+                    if (workspace.lesson) {
+                      setLesson(workspace.lesson)
+                      show(true)
+                    }
+                  }}
                 >
                   <Cpu />
                   {boards[t]}
@@ -1259,7 +1269,16 @@ function App() {
               close={()=>setLesson(undefined)}
               pick={()=>toggle('lessons')}
               diagnose={()=>toggle('diagnostics')}
-              undo={()=>{stop();undo()}}
+              running={inRun}
+              undo={()=>{
+                const restored = restoreRepair(project, lesson.editedCode)
+                if (!restored) return toast(lesson.editedCode
+                  ? 'Check the irL constant and the original sensor pins before restoring.'
+                  : 'Check the sensor lead and free its original pin before restoring.')
+                stop()
+                if (lesson.editedCode) changeCode(restored.code)
+                else commit(restored.circuit)
+              }}
               findGain={()=>{
                 const lines=code.split('\n')
                 const i=lines.findIndex(line=>/^\s*const float kp = 65\s*,/.test(line))
@@ -1600,4 +1619,4 @@ function App() {
     </div>
   )
 }
-createRoot(document.getElementById('root')!).render(<App />)
+createRoot(document.getElementById('root')!).render(<App initial={initialWorkspace()} />)

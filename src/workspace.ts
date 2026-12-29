@@ -1,0 +1,41 @@
+import { lessons, type Progress } from './lessons.ts'
+import { projectRecord, readProject, type Project } from './project.ts'
+
+export type Workspace = { project: Project; lesson?: Progress }
+
+// A checkpoint belongs to exactly one board autosave. Keep it in the same
+// storage write as its circuit, outside the portable project and share format.
+export function encodeWorkspace(project: Project, lesson?: Progress) {
+  const active = lesson && lesson.results.length < lessons[lesson.id].steps.length
+  return JSON.stringify({
+    ...projectRecord(project),
+    checkpoint: active ? { version: 1, ...lesson } : undefined,
+  })
+}
+
+function checkpoint(data: unknown): Progress | undefined {
+  if (!data || typeof data !== 'object') return
+  const { version, id, results, value, editedCode } = data as Partial<Progress> & { version?: number }
+  if (
+    version !== 1 ||
+    typeof id !== 'string' ||
+    !Object.hasOwn(lessons, id) ||
+    !Array.isArray(results) ||
+    results.length >= lessons[id].steps.length ||
+    results.some((r) => typeof r !== 'string' || !r.length || r.length > 80) ||
+    (value !== undefined && !Number.isFinite(value)) ||
+    (results.length && (id === 'battery' || id === 'tune') && value === undefined) ||
+    (editedCode !== undefined && (id !== 'repair' || typeof editedCode !== 'boolean'))
+  )
+    return
+  // The power-off position belongs to a running simulation. A new run
+  // cannot be compared against the previous run's travel counter.
+  if (id === 'coast' && results.length) return { id, results: [] }
+  return { id, results, ...(value !== undefined && { value }), ...(editedCode && { editedCode }) }
+}
+
+export function readWorkspace(text: string): Workspace {
+  const project = readProject(text)
+  const lesson = checkpoint(JSON.parse(text).checkpoint)
+  return { project, lesson }
+}

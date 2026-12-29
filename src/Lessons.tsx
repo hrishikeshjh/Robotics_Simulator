@@ -14,8 +14,8 @@ function completed(id: LessonId) {
     return false
   }
 }
-export function useLesson({ project, rover, bus, steps, ms, running }: Evidence) {
-  const [lesson, setLesson] = useState<Progress>()
+export function useLesson({ project, rover, bus, steps, ms, running }: Evidence, initial?: Progress) {
+  const [lesson, setLesson] = useState<Progress | undefined>(initial)
   useEffect(() => {
     if (lesson && lesson.results.length === lessons[lesson.id].steps.length) {
       try {
@@ -104,6 +104,7 @@ export function LessonCard({
   diagnose,
   findGain,
   reconnect,
+  running,
   undo,
 }: {
   progress: Progress
@@ -112,6 +113,7 @@ export function LessonCard({
   diagnose: () => void
   findGain: () => void
   reconnect: () => void
+  running: boolean
   undo: () => void
 }) {
   const [expanded, expand] = useState(true)
@@ -137,8 +139,11 @@ export function LessonCard({
             <p>{results.join(' · ')}</p>
           ) : (
             <p>
+              {!running && index > 0 && ['sonar', 'battery', 'load'].includes(id) && (
+                <strong>Run the simulation to continue. </strong>
+              )}
               {progress.editedCode && index === 2
-                ? 'Stop, then undo the code edit in the sketch with Ctrl+Z.'
+                ? 'Stop, then undo the code edit with Ctrl+Z or restore the original irL value below.'
                 : steps[index]}
             </p>
           )}
@@ -152,8 +157,8 @@ export function LessonCard({
           )}
           {id === 'tune' && index === 1 && <button onClick={findGain}>Select kp value</button>}
           {id === 'coil' && index === 1 && <button onClick={reconnect}>Connect U2 A1 → U3 A1</button>}
-          {id === 'repair' && index === 2 && !progress.editedCode && (
-            <button onClick={undo}>Stop and undo</button>
+          {id === 'repair' && index === 2 && (
+            <button onClick={undo}>{progress.editedCode ? 'Restore irL' : 'Stop and undo'}</button>
           )}
         </div>
       )}
