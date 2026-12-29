@@ -1,4 +1,4 @@
-import { packChannels } from './pack.ts'
+import { packVoltage, packChannels } from './pack.ts'
 import {Matrix,matrixName} from './matrix.ts'
 import {advanceStepper,stepperDriver} from './stepper.ts'
 import {Bus} from './bus.ts'
@@ -262,6 +262,7 @@ export class Hardware {
         this.pins[id]=level*(this.target==='esp32'?3.3:5)
         this.capture.record(id,this.us+time,level)
       }, c.course.pack ? packChannels(c,network.net) : undefined)
+      this.rover.voltage=packVoltage(c,this.rover)??NaN
       this.sceneSensors()
       this.solved=undefined
     }

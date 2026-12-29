@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { series, motionSeries, type MotionPoint } from './plot'
+import { motionCsv, series, motionSeries, type MotionPoint } from './plot'
 const colors = ['#285ce7', '#e65412', '#0c8974', '#9146da', '#213047', '#ba2584']
 export function Plot({ serial, history }: { serial: string; history?: MotionPoint[] }) {
   const [source, select] = useState('serial')
@@ -43,6 +43,17 @@ export function Plot({ serial, history }: { serial: string; history?: MotionPoin
     <div className="serialPlot">
       <div>
         {controls}
+        {live && history?.length ? (
+          <a
+            download="rover.csv"
+            href="#"
+            onClick={(e) => {
+              e.currentTarget.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(motionCsv(history))
+            }}
+          >
+            CSV
+          </a>
+        ) : null}
         {lines.map(({ name, values }, i) => (
           <span key={name} style={{ color: colors[i] }}>
             {name} {values.at(-1)}
@@ -58,6 +69,17 @@ export function Plot({ serial, history }: { serial: string; history?: MotionPoin
         {[10, 35, 60, 85, 110].map((y) => (
           <path key={y} d={'M0 ' + y + 'H400'} stroke="#dce1e8" />
         ))}
+        {live && history?.length ? (
+          <a
+            download="rover.csv"
+            href="#"
+            onClick={(e) => {
+              e.currentTarget.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(motionCsv(history))
+            }}
+          >
+            CSV
+          </a>
+        ) : null}
         {lines.map(({ name, values }, i) => (
           <polyline
             key={name}

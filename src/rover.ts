@@ -162,6 +162,7 @@ export function pose(c?: Course) {
     departures: 0,
     charge: c?.pack?.initial ?? 100,
     amps: 0,
+    voltage: NaN,
   }
 }
 export type Pose = ReturnType<typeof pose>

@@ -23,6 +23,8 @@ export type MotionPoint = Pick<
   | 'left'
   | 'right'
   | 'elapsed'
+  | 'velocity'
+  | 'voltage'
   | 'odometry'
   | 'travel'
   | 'acceleration'
@@ -40,6 +42,8 @@ export function recordMotion(
     left,
     right,
     elapsed,
+    velocity,
+    voltage,
     odometry,
     travel,
     acceleration,
@@ -55,7 +59,23 @@ export function recordMotion(
   else if (prev && elapsed - prev.elapsed < 100000) return history
   return [
     ...history.slice(-199),
-    { x, z, left, right, elapsed, odometry, travel, acceleration, yawRate, contactForce, slip, amps, range },
+    {
+      x,
+      z,
+      left,
+      right,
+      elapsed,
+      velocity,
+      voltage,
+      odometry,
+      travel,
+      acceleration,
+      yawRate,
+      contactForce,
+      slip,
+      amps,
+      range,
+    },
   ]
 }
 export function motionSeries(
@@ -79,4 +99,32 @@ export function motionSeries(
     values: history.map((p) => +p[key].toFixed(1)),
     positions: history.map((p) => (p.elapsed - start) / (duration || 1)),
   }))
+}
+
+export const channels = [
+  'left',
+  'right',
+  'velocity',
+  'slip',
+  'contactForce',
+  'amps',
+  'voltage',
+  'range',
+  'odometry',
+  'travel',
+  'acceleration',
+  'yawRate',
+] as const
+export function motionCsv(history: MotionPoint[]) {
+  return (
+    [
+      'ms,' + channels.join(','),
+      ...history.map((row) =>
+        [
+          row.elapsed / 1000,
+          ...channels.map((k) => (Number.isFinite(row[k]) ? Number(row[k].toFixed(6)) : '')),
+        ].join(','),
+      ),
+    ].join('\n') + '\n'
+  )
 }

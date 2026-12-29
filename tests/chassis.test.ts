@@ -117,3 +117,12 @@ test('plot samples retain independent wheel and chassis distances', async () => 
     [[20], [15]],
   )
 })
+
+test('trace export uses ms and leaves missing voltages blank', async () => {
+  const { motionCsv } = await import('../src/plot.ts')
+  const s = pose()
+  s.elapsed = 120000
+  const rows = motionCsv([s]).trim().split('\n')
+  assert.equal(rows[1].split(',')[0], '120')
+  assert.equal(rows[1].split(',')[rows[0].split(',').indexOf('voltage')], '')
+})
