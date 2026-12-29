@@ -1,3 +1,4 @@
+import { measurementLab } from './measurementLab'
 import { rcLab } from './transients'
 import { ports } from './ports'
 import { portLab } from './portLab'
@@ -28,6 +29,7 @@ const builtins = [
   ['Seven-segment counter', digitLab],
   ['A4988 + NEMA 17', driverLab],
   ['Two-wheel rover', roverLab],
+  ['Rover measurement run', measurementLab],
   ['Scanning sonar', scanLab],
   ['7805 + AMS1117 regulated power', regulatorLab],
   ...profileKeys.map(
