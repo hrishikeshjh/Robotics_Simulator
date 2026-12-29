@@ -55,3 +55,22 @@ test('wired half adder drives sum and carry on both voltage rails', () => {
     assert.equal(typeof solveBench(c, { D2: v }).read('U1:5'), 'string')
   }
 })
+
+import { changeInstall, installed } from '../src/componentStore.ts'
+test('installs are versioned, bounded and reverified when read', () => {
+  let data = ''
+  const store = {
+    getItem: () => data,
+    setItem: (_: string, s: string) => {
+      data = s
+    },
+  }
+  const c = referenceComponents[0]
+  changeInstall(c, true, store)
+  assert.throws(() => changeInstall(c, true, store), /Remove/)
+  changeInstall({ ...c, version: '2.0.0' }, true, store)
+  assert.equal(installed(store).length, 2)
+  assert.equal(changeInstall(c, false, store).length, 1)
+  data = JSON.stringify([{ ...c, rows: [0, 0, 0, 0] }, c, c])
+  assert.deepEqual(installed(store), [c])
+})
