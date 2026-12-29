@@ -1,3 +1,4 @@
+import { ChassisEditor } from './ChassisEditor'
 import { defaultPack, packVoltage, roverSource, type Pack } from './pack'
 import { useEffect, useState } from 'react'
 import { Cable, SlidersHorizontal, Power, Undo2, MapPin, Route, RotateCcw } from 'lucide-react'
@@ -186,6 +187,7 @@ export function CoursePanel({
       {settings && (
         <div className="courseSettings">
           <strong>Course settings</strong>
+          <ChassisEditor design={c.chassis} state={state} update={(chassis) => update({ chassis })} />
           <span>
             Reach the green marker without hitting a wall or losing the line. The timed course replaces the
             current track and removes the wall.

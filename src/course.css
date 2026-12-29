@@ -190,3 +190,37 @@
   color: #485771;
   line-height: 1.4;
 }
+
+.chassisEditor {
+  background: #f4f7fc;
+  border-radius: 9px;
+  padding: 10px;
+  font-size: 12px;
+}
+.chassisEditor summary {
+  font-weight: 650;
+  cursor: pointer;
+}
+.chassisEditor svg {
+  display: block;
+  width: 100%;
+  height: 144px;
+  background: #e9eff8;
+  margin-top: 8px;
+  border-radius: 6px;
+}
+.chassisEditor rect {
+  cursor: pointer;
+}
+.chassisEditor label,
+.chassisEditor button {
+  display: block;
+  margin-top: 10px;
+}
+.chassisEditor div {
+  display: flex;
+  gap: 6px;
+}
+.chassisEditor button {
+  font-size: 11px;
+}
