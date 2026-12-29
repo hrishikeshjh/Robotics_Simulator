@@ -1,14 +1,16 @@
+import { bookmark, type Bookmark } from './tutorials.ts'
 import { lessons, type Progress } from './lessons.ts'
 import { projectRecord, readProject, type Project } from './project.ts'
 
-export type Workspace = { project: Project; lesson?: Progress }
+export type Workspace = { project: Project; lesson?: Progress; guide?: Bookmark }
 
 // A checkpoint belongs to exactly one board autosave. Keep it in the same
 // storage write as its circuit, outside the portable project and share format.
-export function encodeWorkspace(project: Project, lesson?: Progress) {
+export function encodeWorkspace(project: Project, lesson?: Progress, guide?: Bookmark) {
   const active = lesson && lesson.results.length < lessons[lesson.id].steps.length
   return JSON.stringify({
     ...projectRecord(project),
+    guide: active ? undefined : bookmark(guide),
     checkpoint: active ? { version: 1, ...lesson } : undefined,
   })
 }
@@ -36,6 +38,8 @@ function checkpoint(data: unknown): Progress | undefined {
 
 export function readWorkspace(text: string): Workspace {
   const project = readProject(text)
-  const lesson = checkpoint(JSON.parse(text).checkpoint)
-  return { project, lesson }
+  const data = JSON.parse(text)
+  const lesson = checkpoint(data.checkpoint)
+  const guide = !lesson && bookmark(data.guide)
+  return { project, lesson, ...(guide && { guide }) }
 }

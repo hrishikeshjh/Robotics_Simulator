@@ -1,3 +1,4 @@
+import type {Bookmark} from './tutorials'
 import {controllerType,controllers} from './controllers'
 import { LessonPicker, LessonCard, useLesson } from './Lessons'
 import { reconnectCoil, restoreRepair } from './lessons'
@@ -183,6 +184,7 @@ function initialWorkspace(): Workspace {
     return { project: demo }
   }
 }
+const TutorialReader = React.lazy(() => import('./TutorialReader'))
 function App({ initial }: { initial: Workspace }) {
   const [project, setProject] = useState(initial.project),
     { code, circuit, name } = project
@@ -229,6 +231,7 @@ function App({ initial }: { initial: Workspace }) {
   const [sample, setSample] = useState<Sample | null>(null)
   const [dismissed, dismiss] = useState<string[]>([])
   const packState = circuit.course?.pack ? rover : undefined
+  const [guide,setGuide]=useState<Bookmark|undefined>(initial.guide)
   const {lesson,setLesson}=useLesson({project,rover,bus,steps,ms,running:status==='Running'||status==='Paused'}, initial.lesson)
   const meter = useMemo(() => measure(circuit, sample, packState), [circuit, sample, packState])
   const issue = sample && meter.faults.find((fault) => !dismissed.includes(fault.message))
@@ -236,7 +239,7 @@ function App({ initial }: { initial: Workspace }) {
   const [notice, setNotice] = useState(''),
     [saved, setSaved] = useState(true)
   const [expanded, expand] = useState(false),
-    [showIDE, show] = useState(!!initial.lesson || innerWidth > 720),
+    [showIDE, show] = useState(!!initial.guide || !!initial.lesson || innerWidth > 720),
     [grid, setGrid] = useState(true)
   const [width, setWidth] = useState(34),
     [font, setFont] = useState(15)
@@ -579,13 +582,13 @@ function App({ initial }: { initial: Workspace }) {
   }, [meter, sample, backend])
   useEffect(() => {
     try {
-      localStorage.setItem(boardKey(target), encodeWorkspace(project, lesson))
+      localStorage.setItem(boardKey(target), encodeWorkspace(project, lesson, guide))
       localStorage.setItem('flux.active', target)
       setSaved(true)
     } catch {
       setSaved(false)
     }
-  }, [project, lesson])
+  }, [project, lesson, guide])
   useEffect(() => {
     if (monitor.current) monitor.current.scrollTop = monitor.current.scrollHeight
   }, [serial,bus,busView])
@@ -700,6 +703,7 @@ function App({ initial }: { initial: Workspace }) {
     }
   }
   function open(next: Project) {
+    setGuide(undefined)
     setLesson(undefined)
     setEditorSession(session=>session+1)
     setJump(undefined)
@@ -777,6 +781,7 @@ function App({ initial }: { initial: Workspace }) {
               >
                 <Download /> Export project
               </button>
+              <button onClick={()=>{show(true);toggle('tutorials')}}><BookOpen/> Project tutorials</button>
               <button onClick={()=>toggle('lessons')}><BookOpen/> Guided lessons</button>
               <button onClick={()=>{show(true);toggle('diagnostics')}}><Activity/> Check circuit</button>
               <button onClick={()=>toggle('vault')}><FolderOpen/> Projects &amp; history</button>
@@ -857,6 +862,7 @@ function App({ initial }: { initial: Workspace }) {
                     if (t === target) return setPopup('')
                     const workspace = load(t)
                     open(workspace.project)
+                    if (workspace.guide) {setGuide(workspace.guide);show(true)}
                     if (workspace.lesson) {
                       setLesson(workspace.lesson)
                       show(true)
@@ -1266,6 +1272,19 @@ function App({ initial }: { initial: Workspace }) {
                 </div>
               )}
             </div>
+            {(guide || popup==='tutorials') && <React.Suspense fallback={<p role="status">Loading tutorials…</p>}>
+              <TutorialReader project={project} mark={guide} library={popup==='tutorials'}
+                close={()=>setPopup('')} show={()=>setPopup('tutorials')} update={setGuide}
+                start={(next,mark)=>{
+                  open(next)
+                  setPopup('')
+                  setGuide(mark)
+                  show(true)
+                  showPlot(false)
+                  expand(false)
+                }}
+              />
+            </React.Suspense>}
             {lesson && <LessonCard
               key={lesson.id}
               progress={lesson}

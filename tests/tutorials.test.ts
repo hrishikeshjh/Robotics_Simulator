@@ -45,3 +45,25 @@ for (const [slug, create] of Object.entries(tutorials))
       if (slug === '09-pid') assert.equal(c.course?.wall, 110)
     }
   })
+
+import { encodeWorkspace, readWorkspace } from '../src/workspace.ts'
+test('tutorial bookmarks are board-local, bounded and yield to active lessons', () => {
+  const p = tutorials['05-climate']('uno')
+  const mark = { slug: '05-climate', page: 5 }
+  const saved = readWorkspace(encodeWorkspace(p, undefined, mark))
+  assert.deepEqual(saved.guide, mark)
+  assert.equal(readWorkspace(encodeProject(saved.project)).guide, undefined)
+  for (const bad of [
+    { ...mark, slug: 'constructor' },
+    { ...mark, page: 6 },
+    { ...mark, page: -1 },
+    { ...mark, page: 0.5 },
+    null,
+  ]) {
+    assert.equal(
+      readWorkspace(JSON.stringify({ ...JSON.parse(encodeProject(p)), guide: bad })).guide,
+      undefined,
+    )
+  }
+  assert.equal(readWorkspace(encodeWorkspace(p, { id: 'light', results: [] }, mark)).guide, undefined)
+})

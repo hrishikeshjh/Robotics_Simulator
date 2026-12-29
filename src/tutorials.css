@@ -1,0 +1,192 @@
+.guideShelf {
+  width: min(880px, 95vw);
+  height: min(710px, 92dvh);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 0;
+  color: inherit;
+  box-shadow: 0 18px 60px #101c3640;
+}
+.guideShelf[open] {
+  display: flex;
+  flex-direction: column;
+}
+.guideShelf::backdrop {
+  background: #11213b55;
+}
+.guideHeading,
+.guideActions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.guideShelf > .guideHeading,
+.guideShelf > .guideActions {
+  padding: 15px 21px;
+}
+.guideShelf > .guideHeading {
+  border-bottom: 1px solid var(--border);
+  font-size: 17px;
+}
+.guideShelf > .guideHeading svg,
+.guideShelf article small {
+  color: var(--secondary-ink);
+}
+.guideShelf > .guideHeading button {
+  margin-left: auto;
+}
+.guideColumns {
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  min-height: 0;
+  flex: 1;
+  grid-template-rows: minmax(0, 1fr);
+}
+.guideColumns nav {
+  background: #f5f7fb;
+  padding: 14px 10px;
+  overflow: auto;
+}
+.guideColumns nav button {
+  width: 100%;
+  padding: 12px 10px;
+  text-align: left;
+  justify-content: flex-start;
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1.35;
+}
+.guideColumns nav span {
+  font-variant-numeric: tabular-nums;
+  color: #60708c;
+}
+.guideColumns nav [aria-pressed='true'] {
+  background: white;
+  box-shadow: var(--shadow);
+  color: var(--secondary-ink);
+}
+.guideColumns article {
+  padding: 24px 28px;
+  overflow: auto;
+  min-width: 0;
+}
+.guideColumns h2 {
+  font-size: 24px;
+  letter-spacing: -0.6px;
+  margin: 8px 0 10px;
+}
+.guideColumns h3 {
+  font-size: 16px;
+  margin: 24px 0 8px;
+}
+.guideColumns select {
+  display: none;
+}
+.guideColumns p,
+.guidePage p {
+  line-height: 1.65;
+  margin: 9px 0 14px;
+  overflow-wrap: anywhere;
+  color: #31415b;
+}
+.guideColumns p {
+  font-size: 14px;
+}
+.guideColumns code,
+.guidePage code {
+  font-family: 'JetBrains Mono', monospace;
+  background: #eaf1ff;
+  border-radius: 4px;
+  padding: 1px 3px;
+  font-size: 0.94em;
+}
+.guideActions {
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: #405170;
+}
+.guideShelf > .guideActions > span {
+  margin-right: auto;
+}
+.guideShelf .run {
+  white-space: nowrap;
+}
+.guideCard {
+  display: flex;
+  flex-direction: column;
+  max-height: 36%;
+  border-bottom: 1px solid var(--secondary-border);
+  color: var(--secondary-ink);
+  background: #f6f9ff;
+  font-size: 12px;
+}
+.guideCard .guideHeading,
+.guideCard .guideActions {
+  padding: 5px 11px;
+  gap: 3px;
+}
+.guideCard .guideHeading button:first-child {
+  margin-right: auto;
+  min-width: 0;
+}
+.guideCard strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.guideCard button {
+  padding: 4px 6px;
+  font-size: 12px;
+  gap: 4px;
+  color: var(--secondary-ink);
+}
+.guideCard .guideActions {
+  justify-content: space-between;
+}
+.guidePage {
+  overflow: auto;
+  padding: 0 16px;
+}
+.guidePage h3 {
+  margin: 5px 0;
+  color: #142a4c;
+  font-size: 14px;
+}
+.guidePage p {
+  margin: 6px 0 11px;
+}
+.guidePage strong {
+  white-space: normal;
+}
+@media (max-width: 680px) {
+  .guideColumns {
+    display: flex;
+    flex-direction: column;
+  }
+  .guideColumns nav {
+    display: none;
+  }
+  .guideColumns select {
+    display: block;
+    min-height: 37px;
+    margin: 9px 14px;
+    background: var(--secondary-soft);
+    border: none;
+    border-radius: 6px;
+    font-size: 13px;
+    padding: 6px;
+  }
+  .guideColumns article {
+    padding: 10px 15px;
+  }
+  .guideShelf > .guideActions,
+  .guideShelf > .guideHeading {
+    padding: 10px 14px;
+  }
+  .guideShelf > .guideActions {
+    flex-wrap: wrap;
+  }
+  .guideShelf > .guideActions span {
+    width: 100%;
+  }
+}
