@@ -1,3 +1,4 @@
+import { electricalOutputs } from './benchExtras.ts'
 import { moduleOutput } from './extraOutputs.ts'
 import { switches } from './electronics.ts'
 import { logicOutputs } from './components.ts'
@@ -89,6 +90,13 @@ export function solveBench(
   const faults: Fault[] = []
   const regulated = regulatedRails(c, supply, pins, faults)
   if (regulated.size) supply = evaluate(parts, pins, c.target, modes)
+  for (const b of c.blocks) {
+    const extra = electricalOutputs(b, supply, !!c.course)
+    if (Object.keys(extra).length) {
+      Object.assign(pins, extra)
+      supply = evaluate(parts, pins, c.target, modes)
+    }
+  }
   const gates = c.blocks.filter((b) => b.component && b.drive.every((v) => v === null))
   while (gates.length) {
     const before = gates.length

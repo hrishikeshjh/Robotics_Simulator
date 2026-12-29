@@ -930,23 +930,50 @@ export function BlockInspector({
           </button>
         </>
       )}
-      {adjust && (
-        <label className="range">
-          <span>
-            {adjust.label}
-            <strong>{parameter(b)}</strong>
-          </span>
-          <input
-            type="range"
-            aria-label={adjust.label}
-            min={adjust.min}
-            max={adjust.max}
-            step={adjust.step}
-            value={parameter(b)}
-            onChange={(e) => change({ ...b, setting: Number(e.target.value) }, true)}
-          />
-        </label>
+      {defaultModel(b) && /^(Micro USB|USB-C) Breakout/.test(b.name) && (
+        <button className="pressControl" aria-pressed={!!b.state} onClick={() => state(1 - b.state)}>
+          {b.state ? 'Disconnect USB' : 'Connect USB power'}
+        </button>
       )}
+      {defaultModel(b) &&
+        b.name.startsWith('Rotary Encoder') &&
+        !(wiring.circuit.course && ['U6', 'U7'].includes(b.id)) && (
+          <button className="pressControl" aria-pressed={!!b.state} onClick={() => state(1 - b.state)}>
+            {b.state ? 'Release knob' : 'Press knob'}
+          </button>
+        )}
+      {defaultModel(b) && b.name === 'Grove - Electromagnet' && (
+        <strong className="reading">
+          {typeof read(0) === 'number' &&
+          Number(read(0)) >= 3 &&
+          Number(read(0)) <= 5.5 &&
+          read(1) === 0 &&
+          Number(read(2)) >= 2
+            ? 'Magnet on'
+            : 'Magnet off'}
+        </strong>
+      )}
+      {defaultModel(b) && b.name === 'Servo' && (
+        <strong className="reading">{bus?.lcd[b.id] ?? 'Waiting for pulse'}</strong>
+      )}
+      {adjust &&
+        !(b.name.startsWith('Rotary Encoder') && wiring.circuit.course && ['U6', 'U7'].includes(b.id)) && (
+          <label className="range">
+            <span>
+              {adjust.label}
+              <strong>{parameter(b)}</strong>
+            </span>
+            <input
+              type="range"
+              aria-label={adjust.label}
+              min={adjust.min}
+              max={adjust.max}
+              step={adjust.step}
+              value={parameter(b)}
+              onChange={(e) => change({ ...b, setting: Number(e.target.value) }, true)}
+            />
+          </label>
+        )}
       {kind === 'analog' && (
         <>
           <label className="range">

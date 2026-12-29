@@ -190,6 +190,8 @@ export function copper(c: Circuit, read?: (pin: string) => unknown) {
         ohms: 0,
       })
     }
+    if(defaultModel(b)&&b.name==='Soldered board')for(let i=0;i<8;i++)if(parameter(b)&(1<<i))link(i*2,i*2+1)
+    if(defaultModel(b)&&b.state&&/^(Micro USB|USB-C) Breakout/.test(b.name))parts.push({kind:'wire',id:'~usb'+b.id,a:terminal(b,count-1),b:'GND',color:'',ohms:0})
     if(defaultModel(b)&&b.name==='Rectifier Diode')parts.push({kind:'led',id:'~diode'+b.id,a:terminal(b,0),b:terminal(b,1),ohms:0,color:'silicon'})
     if(defaultModel(b)&&b.pins.join(' ')==='IN+ IN− OUT+ OUT−')link(1,3)
     if(defaultModel(b)&&adjustment(b)?.label==='Resistance (Ω)')parts.push({id:'~'+b.id,kind:'resistor',a:terminal(b,0),b:terminal(b,1),ohms:parameter(b),color:''})
@@ -233,6 +235,7 @@ export function sources(c: Circuit) {
     if(b.id===c.controller)b.pins.forEach((name,i)=>{
       if(name==='3V3'||name==='5V')out[terminal(b,i)]=name==='5V'?5:3.3
     })
+    if(defaultModel(b)&&b.state&&/^(Micro USB|USB-C) Breakout/.test(b.name))out[terminal(b,0)]=5
     if (kind === 'digital') out[terminal(b, 0)] = b.state ? supply : 0
     if (kind==='analog'&&b.pins[3]==='DO')out[terminal(b,3)]=b.state>=parameter(b)?supply:0
     if (kind === 'analog')

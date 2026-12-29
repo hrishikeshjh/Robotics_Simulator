@@ -214,6 +214,15 @@ export class Hardware {
       this.generator.set(id, this.us, 20000, value)
     }
     this.updateLogic()
+    if(kind===3&&this.circuit?.blocks){
+     for(const b of this.circuit.blocks)if(b.name==='Servo'&&!b.path&&b.pins.join(' ')==='PWM VCC GND'&&b.drive.every(v=>v===null)){
+       const net=this.network()!,v=net.read(b.id+':2')
+       if(net.net(id)!==net.net(b.id+':1'))continue
+       const ok=typeof v==='number'&&v>=4.5&&v<=6&&net.net(b.id+':3')===net.net('GND')&&net.read(b.id+':3')===0
+       this.bus.frame.lcd[b.id]=ok?Math.round(value)+'° commanded':'Check servo power'
+       this.bus.dirty=true
+     }
+    }
     if(rising&&this.circuit?.blocks){
       for(const b of this.circuit.blocks){
         if(b.name===matrixName&&!b.path){
