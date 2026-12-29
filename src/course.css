@@ -224,3 +224,6 @@
 .chassisEditor button {
   font-size: 11px;
 }
+.chassisEditor details {
+  margin: 12px 0;
+}

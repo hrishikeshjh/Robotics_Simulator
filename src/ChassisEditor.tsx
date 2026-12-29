@@ -81,6 +81,12 @@ export function ChassisEditor({
         />
         <path d="M-1 -4V4L3 0Z" transform={'translate(' + d.sonarX + ' ' + d.sonarZ + ')'} fill="#ff7025" />
       </svg>
+      {state && (
+        <p>
+          Slip {state.slip.toFixed(1)} cm/s · Contact {state.contactForce.toFixed(2)} N · Last impact{' '}
+          {state.impact.toFixed(3)} N·s
+        </p>
+      )}
       {!state && (
         <>
           <label>
@@ -117,6 +123,34 @@ export function ChassisEditor({
           {slider('Panel width', p.width, 2, 40, (width) => change({ width }))}
           {slider('Panel X', p.x, -20, 20, (x) => change({ x }))}
           {slider('Panel Z', p.z, -20, 20, (z) => change({ z }))}
+          <details>
+            <summary>Wheel drive</summary>
+            {slider('Track width', d.track, 8, 40, (track) => patch({ track }))}
+            {slider(
+              'Gear reduction',
+              d.driveRatio,
+              0.25,
+              3,
+              (driveRatio) => patch({ driveRatio }),
+              0.05,
+              '×',
+            )}
+            {slider('Total mass', d.mass, 100, 5000, (mass) => patch({ mass }), 50, ' g')}
+            {slider('Friction', d.friction, 0.05, 1.5, (friction) => patch({ friction }), 0.05, '')}
+            {(['reverseLeft', 'reverseRight'] as const).map((key) => (
+              <label key={key}>
+                <input type="checkbox" checked={d[key]} onChange={() => patch({ [key]: !d[key] })} /> Reverse{' '}
+                {key === 'reverseLeft' ? 'left' : 'right'} motor
+              </label>
+            ))}
+          </details>
+          <details>
+            <summary>Component mounts</summary>
+            {slider('Sonar X', d.sonarX, -25, 25, (sonarX) => patch({ sonarX }))}
+            {slider('Sonar Z', d.sonarZ, -20, 20, (sonarZ) => patch({ sonarZ }))}
+            {slider('Battery X', d.batteryX, -20, 20, (batteryX) => patch({ batteryX }))}
+            {slider('Battery Z', d.batteryZ, -20, 20, (batteryZ) => patch({ batteryZ }))}
+          </details>
           <button
             onClick={() => {
               select(0)
