@@ -17,3 +17,15 @@ test('profiles resolve physical header labels and reject unavailable pins', () =
     assert.equal(controllerType(b), undefined)
   }
 })
+
+import { readProject, encodeProject, clearBreadboard } from '../src/project.ts'
+import { removeBlock } from '../src/blocks.ts'
+test('a selected controller round trips and clears safely', () => {
+  const b = createBlock(start, { name: controllers.pico.name })
+  const p = { name: 'port', code: '', circuit: { ...start, blocks: [b], controller: b.id } }
+  assert.equal(readProject(encodeProject(p)).circuit.controller, b.id)
+  assert.equal(clearBreadboard(p).circuit.controller, undefined)
+  assert.equal(removeBlock(p.circuit, b.id).controller, undefined)
+  b.drive[0] = 5
+  assert.throws(() => readProject(encodeProject(p)), /controller/)
+})

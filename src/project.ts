@@ -1,3 +1,4 @@
+import { controllerType } from './controllers.ts'
 import { validCourse } from './rover.ts'
 import { breadStrip, validBlocks, socketMap } from './blocks.ts'
 import { validList, type Planned } from './inventory.ts'
@@ -17,6 +18,7 @@ export const kinds = { led: 'LED', wire: 'Jumper wire', resistor: 'Resistor' }
 
 export function clearBreadboard(project: Project): Project {
   const circuit = { ...project.circuit, parts: [], devices: [], blocks: [] }
+  delete circuit.controller
   if (circuit.course?.sonarServo) {
     circuit.course = { ...circuit.course }
     delete circuit.course.sonarServo
@@ -43,6 +45,14 @@ export function readProject(text: string): Project {
   if (data.circuit.course !== undefined && !validCourse(data.circuit.course))
     throw Error('Invalid rover course')
   if (!validBlocks(blocks)) throw Error('Invalid prototype terminals')
+  const controller = data.circuit.controller
+  if (
+    controller !== undefined &&
+    (typeof controller !== 'string' ||
+      !controllerType(blocks.find((b) => b.id === controller)) ||
+      data.language === 'python')
+  )
+    throw Error('Invalid active controller')
   const sockets = { ...boardPins(target), ...socketMap(blocks) }
   if (
     (data.python !== undefined &&

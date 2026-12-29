@@ -162,6 +162,7 @@ export function validBlocks(items: unknown): items is Block[] {
 export function removeBlock(c: Circuit, id: string) {
   return {
     ...c,
+    ...(c.controller===id?{controller:undefined}:{}),
     blocks: c.blocks?.filter((b) => b.id !== id),
     parts: c.parts.filter((p) => ![p.a, p.b].some((n) => n.startsWith(id + ':'))),
   }
