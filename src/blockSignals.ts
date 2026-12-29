@@ -1,3 +1,4 @@
+import { regulatedRails } from './regulators.ts'
 import { packVoltage, type PackState } from './pack.ts'
 import { allowed, type SketchPin } from './hardware.ts'
 import { boardPins, connectivity, evaluate, type Circuit, type Fault, type PinModes } from './circuit.ts'
@@ -19,6 +20,7 @@ function powerFault(
   supply: ReturnType<typeof evaluate>,
   pwm: Set<string>,
   rail: number,
+  regulated: Set<string>,
 ): Fault | undefined {
   const { net, read } = supply
   const fault = (i: number, reason: string) => ({
@@ -47,7 +49,7 @@ function powerFault(
   const [minMotor, maxMotor] = tb ? [2.5, 13.5] : b.pins[0] === 'VCC2' ? [logic, 36] : [peak + 2.5, 46]
   if (typeof vm !== 'number' || vm < minMotor || vm > maxMotor)
     return fault(0, 'needs ' + minMotor + '–' + maxMotor + ' V. Check the motor supply and switch.')
-  const supplies = new Set([net('5V'), net('3V3')])
+  const supplies = new Set([net('5V'), net('3V3'), ...regulated])
   for (const source of c.blocks ?? []) {
     if (family(source) !== 'source') continue
     const pos = net(terminal(source, 0))
@@ -81,8 +83,14 @@ export function solveBench(
     supply = evaluate(parts, pins, c.target, modes)
   }
   const drivers = c.blocks.filter((b) => family(b) === 'driver' || autoBridge(b))
-  if (!drivers.length) return supply
   const faults: Fault[] = []
+  const regulated = regulatedRails(c, supply, pins, faults)
+  if (regulated.size) supply = evaluate(parts, pins, c.target, modes)
+  if (!drivers.length) {
+    supply.faults.push(...faults)
+    supply.warning = supply.faults[0]?.message || ''
+    return supply
+  }
   const rail = c.target === 'esp32' ? 3.3 : 5
   const pwm = new Set(
     Object.keys(modes)
@@ -122,7 +130,7 @@ export function solveBench(
       }
       continue
     }
-    const issue = b.state && powerFault(c, b, supply, pwm, rail)
+    const issue = b.state && powerFault(c, b, supply, pwm, rail, regulated)
     if (issue) {
       faults.push(issue)
       continue
