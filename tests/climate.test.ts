@@ -1,0 +1,18 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Climate, sensorWord } from '../src/climate.ts'
+test('sensor reference word, conversion time and one-shot reads', () => {
+  assert.deepEqual(sensorWord(0xbeef), [190, 239, 146])
+  for (const s4 of [false, true]) {
+    const dev = new Climate()
+    const name = s4 ? 'SHT40' : 'SHT31'
+    assert.equal(dev.command(name, [1], 0, 0, 0), false)
+    assert.ok(dev.command(name, s4 ? [253] : [36, 0], 0, 24, 55))
+    assert.deepEqual(dev.read(1000, 6), [])
+    const bytes = dev.read(16000, 6)
+    assert.equal(bytes.length, 6)
+    assert.ok(Math.abs(-45 + (175 * (bytes[0] * 256 + bytes[1])) / 65535 - 24) < 0.01)
+    assert.ok(Math.abs((s4 ? -6 : 0) + ((s4 ? 125 : 100) * (bytes[3] * 256 + bytes[4])) / 65535 - 55) < 0.01)
+    assert.equal(dev.read(17000, 6).length, 0)
+  }
+})

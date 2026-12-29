@@ -1,3 +1,5 @@
+import { Climate, climateChips } from './climate.ts'
+import { parameter } from './electronics.ts'
 import type { Pose } from './rover.ts'
 import type { EdgeCapture } from './signals.ts'
 import { terminal, type Block } from './blocks.ts'
@@ -9,6 +11,7 @@ export const chips: Record<
   string,
   { address: number; label?: string; min?: number; max?: number; value?: number }
 > = {
+  ...climateChips,
   '16x2 I2C LCD': { address: 0x27 },
   'BH1750 Light Sensor (GY-302)': { address: 0x23, label: 'Light · lx', min: 0, max: 5000, value: 720 },
   'MPU6050 Accelerometer + Gyroscope': { address: 0x68, label: 'Tilt X · °', min: -90, max: 90, value: 0 },
@@ -42,7 +45,7 @@ export function busStatus(
   if (
     typeof v !== 'number' ||
     v < 2.7 ||
-    v > (b.name.startsWith('BMP') ? 3.6 : 5.5) ||
+    v > (/^(BMP|SHT40)/.test(b.name) ? 3.6 : 5.5) ||
     net.read(terminal(b, 1)) !== 0 ||
     net.net(terminal(b, 1)) !== net.net('GND')
   )
@@ -66,6 +69,7 @@ export type BusFrame = {
   oled: Record<string, Uint8Array>
 }
 class Memory {
+  climate = new Climate()
   data = new Uint8Array(4096)
   at = 0
   page = 0
@@ -181,6 +185,16 @@ export class Bus {
     const word = (i: number, v: number) => {
       data[i] = v >> 8
       data[i + 1] = v
+    }
+    if (Object.hasOwn(climateChips, b.name)) {
+      if (read) {
+        this.rx = m.climate.read(us, Math.min(128, Math.max(0, arg | 0)))
+        trace(this.rx.length ? this.rx.map(hex).join(' ') : 'No sample ready')
+        return this.rx.length
+      }
+      const ok = !this.tx.length || m.climate.command(b.name, this.tx, us, value, parameter(b))
+      trace(ok ? this.tx.map(hex).join(' ') || 'ACK' : 'Unsupported command')
+      return ok ? 0 : 3
     }
     const eeprom = b.name.startsWith('Adafruit 24LC32')
     const oled = b.name.includes('OLED')
