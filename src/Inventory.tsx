@@ -1,3 +1,4 @@
+import { regulator } from './regulators'
 import { compactDriver } from './blockSignals'
 import { matrixName } from './matrix'
 import { stepperDriver } from './stepper'
@@ -107,6 +108,7 @@ export function Inventory({
           const color = !item.path ? ledColors.get(item.name) : undefined
           const resistor = !item.path && item.name === 'Resistor'
           const kind = family(item)
+          const rail = regulator(item)
           const Icon =
             model || color || resistor
               ? CircuitBoard
@@ -139,15 +141,17 @@ export function Inventory({
                       ? 'Breadboard component'
                       : item.path
                         ? 'Custom I/O · ' + key.slice(0, 8)
-                        : compactDriver(item.name)
-                          ? 'Dual H-bridge · Averaged PWM'
-                          : item.name === matrixName
-                            ? 'SPI · 8 × 8 LED matrix'
-                            : stepperDriver(item.name)
-                              ? 'STEP / DIR · Commanded angle'
-                              : chip(item)
-                                ? 'I²C · Register or display model'
-                                : descriptions[kind]}
+                        : rail
+                          ? 'Regulator · ' + rail.out + ' V output'
+                          : compactDriver(item.name)
+                            ? 'Dual H-bridge · Averaged PWM'
+                            : item.name === matrixName
+                              ? 'SPI · 8 × 8 LED matrix'
+                              : stepperDriver(item.name)
+                                ? 'STEP / DIR · Commanded angle'
+                                : chip(item)
+                                  ? 'I²C · Register or display model'
+                                  : descriptions[kind]}
                 </small>
               </span>
               {!existing && <Plus />}

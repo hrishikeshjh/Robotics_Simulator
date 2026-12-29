@@ -1,3 +1,4 @@
+import { regulatorLab } from './regulatorLab'
 import { useEffect, useState } from 'react'
 import { matrixLab } from './matrixLab'
 import { driverLab } from './driverLab'
@@ -12,6 +13,7 @@ const builtins = [
   ['MAX7219 matrix', matrixLab],
   ['A4988 + NEMA 17', driverLab],
   ['Two-wheel rover', roverLab],
+  ['7805 + AMS1117 regulated power', regulatorLab],
 ] as const
 const catalog = () => request<{ items: PackageInfo[] }>('packages')
 export function Examples({

@@ -1,3 +1,4 @@
+import { regulator, automatic } from './regulators'
 import { compactDriver, autoBridge } from './blockSignals'
 import { matrixName } from './matrix'
 import { stepperDriver, stepperReady } from './stepper'
@@ -769,6 +770,7 @@ export function BlockInspector({
   useEffect(() => setPins(b.pins.join(' ')), [b.pins])
   useEffect(() => setNote(b.note), [b.note])
   const kind = family(b)
+  const rail = regulator(b)
   const supply = target === 'uno' ? 5 : 3.3
   const state = (value: number, live = true) => change({ ...b, state: value }, live)
   const drive = b.drive[0] ?? 0
@@ -810,6 +812,21 @@ export function BlockInspector({
           </small>
         </>
       )}
+      {rail &&
+        (automatic(b) ? (
+          <>
+            <strong className="reading">
+              OUT · {typeof read(2) === 'number' ? Number(read(2)).toFixed(2) + ' V' : read(2)}
+            </strong>
+            <small>
+              {rail.out} V regulator · Use {rail.min}–{rail.max} V on IN with a shared ground. Outside this
+              modeled range the output is released.
+            </small>
+            <small>{wiring.meter.faults.find((f) => f.pin.startsWith(b.id + ':'))?.message}</small>
+          </>
+        ) : (
+          <small>Manual I/O active. Restore IN GND OUT and release all drives to model this regulator.</small>
+        ))}
       {compactDriver(b.name) && !b.path && (
         <p>
           {autoBridge(b)
@@ -818,6 +835,7 @@ export function BlockInspector({
         </p>
       )}
       {kind === 'io' &&
+        !rail &&
         (!compactDriver(b.name) || b.path) &&
         !chip(b) &&
         b.name !== matrixName &&
