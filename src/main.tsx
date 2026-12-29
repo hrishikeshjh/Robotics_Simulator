@@ -1153,7 +1153,7 @@ function App({ initial }: { initial: Workspace }) {
                     <label>
                       Resistance
                       <select value={part.ohms} onChange={(e) => edit({ ohms: Number(e.target.value) })}>
-                        {[...new Set([100, 220, 330, 470, 1000, 2200, 4700, 10000, part.ohms])].map((n) => (
+                        {[...new Set([100, 220, 330, 470, 1000, 2200, 4700, 10000, 20000, 47000, 100000, part.ohms])].map((n) => (
                           <option key={n} value={n}>
                             {n} Ω
                           </option>

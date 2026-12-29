@@ -24,7 +24,7 @@ Serial Monitor should show `output_V:3.30` about four times a second. If it show
 
 A divider produces `Vtap = Vout × Rbottom / (Rtop + Rbottom)`. Equal resistances halve the rail. The sketch first calculates volts from ADC counts, then doubles the result.
 
-Add `Serial.println(raw)` just after the analog read. A 1.65 V tap should produce about 338 counts on a 5 V, ten-bit Uno and about 2048 counts on the 3.3 V, twelve-bit ESP32 model. Rounding explains a difference of one count. Delete the extra print before using the plotter to compare voltage changes.
+Add `Serial.println(raw);` just after the analog read. A 1.65 V tap should produce about 338 counts on a 5 V, ten-bit Uno and about 2048 counts on the 3.3 V, twelve-bit ESP32 model. Rounding explains a difference of one count. Delete the extra print before using the plotter to compare voltage changes.
 
 ## 5. Trigger an input fault
 
@@ -34,6 +34,6 @@ Restore 9 V. The output should return to 3.30 V. Stop and temporarily disconnect
 
 ## 6. Design a new divider
 
-With the simulation stopped, change the upper resistor to 20 kΩ while keeping the bottom at 10 kΩ. Predict 1.10 V at the tap. Update the reconstruction multiplier from `2.0` to `3.0` and verify both readings.
+With the simulation stopped, change the upper resistor (c14 to c9) to **20000 Ω** while keeping the bottom at 10 kΩ. Predict 1.10 V at the tap. Update the reconstruction multiplier from `2.0` to `3.0` and verify both readings.
 
 Save the circuit and your measured values. This experiment tests fixed output levels and return paths. It omits regulator temperature, current limits, capacitor stability and continuous dropout curves. Use a physical reference circuit before relying on these results for a hardware design.

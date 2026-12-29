@@ -77,3 +77,13 @@ test('a regulated logic rail can power the TB6612 with wired power checks enable
   assert.deepEqual(m.faults, [])
   assert.equal(m.read('U4:1'), 6)
 })
+
+test('the power tutorial’s 20 kΩ upper resistor produces a third of the regulated voltage', () => {
+  for (const target of ['uno', 'esp32'] as const) {
+    const lab = regulatorLab(target)
+    lab.circuit.parts.find((p) => p.id === 'top')!.ohms = 20000
+    const result = solveBench(readProject(encodeProject(lab)).circuit, {})
+    const tap = result.read(target === 'uno' ? 'A0' : 'IO34')
+    assert.ok(typeof tap === 'number' && Math.abs(tap - 1.1) < 0.001)
+  }
+})
