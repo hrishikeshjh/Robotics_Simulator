@@ -6,9 +6,18 @@ using uint16_t=unsigned short;
 using uint32_t=unsigned int;
 using boolean=bool;
 constexpr int HIGH=1,LOW=0,INPUT=1,OUTPUT=2,INPUT_PULLUP=3;
-#ifdef ESP32
+#if defined(MEGA)
+constexpr int A0=54,A1=55,A2=56,A3=57,A4=58,A5=59,A6=60,A7=61,A8=62,A9=63,A10=64,A11=65,A12=66,A13=67,A14=68,A15=69,SDA=20,SCL=21,LED_BUILTIN=13;
+#elif defined(PICO)
+constexpr int A0=26,A1=27,A2=28,SDA=4,SCL=5;
+#elif defined(NODEMCU)
+constexpr int A0=17,D0=16,D1=5,D2=4,D3=0,D4=2,D5=14,D6=12,D7=13,D8=15,SDA=4,SCL=5,LED_BUILTIN=2;
+#elif defined(ESP32)
 constexpr int A0=36,A3=39,A4=32,A5=33,A6=34,A7=35,SDA=21,SCL=22;
 #else
+#ifdef NANO
+constexpr int A6=20,A7=21;
+#endif
 constexpr int A0=14,A1=15,A2=16,A3=17,A4=18,A5=19,SDA=18,SCL=19,LED_BUILTIN=13;
 #endif
 #define F(x) x

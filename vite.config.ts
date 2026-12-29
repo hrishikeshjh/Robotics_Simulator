@@ -1,3 +1,4 @@
+import { profileKeys } from './src/controllers.ts'
 import { diagnose } from './server/diagnose.ts'
 import { defineConfig, loadEnv, type ViteDevServer, type PreviewServer } from 'vite'
 import react from '@vitejs/plugin-react'
@@ -88,8 +89,11 @@ function compiler(server: ViteDevServer | PreviewServer) {
         return reply(200, JSON.stringify(after))
       }
       if (route !== '/compile') return reply(404, 'Unknown operation.')
-      const target = params.get('board') === 'esp32' ? 'esp32' : 'uno'
+      const key = params.get('board')
+      const target = profileKeys.find((p) => p === key) ?? (key === 'esp32' ? 'esp32' : 'uno')
       const sim = params.get('mode') === 'simulate'
+      if (!sim && (target === 'pico' || target === 'nodemcu'))
+        return reply(422, 'This preview supports simulation only.')
       const result = await new Promise<string>((resolve, reject) => {
         const task = execFile(
           'bash',

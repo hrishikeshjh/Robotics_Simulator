@@ -8,6 +8,8 @@ cat > "$work/sketch/sketch.ino"
 data="$HOME/.arduino15"
 target=arduino:avr:uno
 args=()
+if [[ ${1:-uno} == nano ]]; then target=arduino:avr:nano; fi
+if [[ ${1:-uno} == mega ]]; then target=arduino:avr:mega; fi
 if [[ ${1:-uno} == esp32 ]]; then
   target=esp32:esp32:esp32
   args+=(--ro-bind "$data/packages/esp32" /data/packages/esp32 --ro-bind "$data/package_esp32_index.json" /data/package_esp32_index.json)

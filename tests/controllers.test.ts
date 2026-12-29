@@ -44,3 +44,20 @@ for (const k of profileKeys)
     hw.drive(0, spec.led, 1)
     assert.equal(hw.pins[mappedPin(b, k, spec.led)], undefined)
   })
+
+import { execFileSync } from 'node:child_process'
+for (const k of profileKeys)
+  test(k + ' Arduino constants map to the selected ADC header', () => {
+    const input = 'void setup(){Serial.println(A0);} void loop(){}'
+    const binary = execFileSync('bash', ['simulator/simulate.sh', k.toUpperCase()], {
+      input,
+      encoding: 'utf8',
+    })
+    let pin = -1
+    const ex = new WebAssembly.Instance(
+      new WebAssembly.Module(new Uint8Array(Buffer.from(binary, 'base64'))),
+      { env: { number: (n: number) => (pin = n), message: () => {} } },
+    ).exports as Record<string, () => void>
+    ex.flux_setup()
+    assert.equal(pin, controllers[k].adc)
+  })
