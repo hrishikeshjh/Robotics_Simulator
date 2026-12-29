@@ -89,6 +89,8 @@ try {
   await p.locator('.inventoryRows button').first().click()
   await click('Run simulation')
   await p.getByRole('img', { name: 'Digit 1 lit · B C', exact: true }).waitFor()
+  const digit = p.getByRole('img', { name: /^Digit 1 lit/ })
+  assert.ok((await digit.boundingBox()).width >= 70, 'Digit must be wider than a menu icon')
   await shot('digit-counter')
   await click('Stop simulation')
   await open(/Full adder/)

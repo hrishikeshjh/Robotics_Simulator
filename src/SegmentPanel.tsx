@@ -34,6 +34,7 @@ export function SegmentPanel({ block, read }: { block: Block; read: (index: numb
           background: '#142138',
           borderRadius: 8,
           height: 94,
+          width: type.digits === 1 ? 84 : 240,
           maxWidth: '100%',
         }}
       >
