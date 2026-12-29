@@ -108,6 +108,12 @@ For a traffic light, wire R, Y and G directly to D8, D9 and D10 and connect GND 
 
 The index contains public identifiers only. It cannot establish the contents of private libraries, validate dimensions or imply simulation compatibility. To refresh it, download the public sitemap and run `node scripts/index-parts.mjs /path/to/sitemap.xml`. Compare the picker separately against `src/parts-inventory.txt` and review the mapping tests. Source labels, counts and URL coverage are snapshots.
 
+## Guided lessons
+
+Choose **Project menu → Guided lessons** on Uno or ESP32. Starting a lesson saves a local snapshot of your current project under **Projects & history → Device**. Each lesson checks three steps using the circuit, sketch and live readings. Try **Find a misplaced sensor lead** to practice diagnosing, repairing and undoing a fault.
+
+The eight lessons cover the light meter, a missing stepper winding, pin repair, sonar angle, wheel encoders, battery sag, coasting and PID tuning. Completion marks stay in this browser. Reloading preserves the autosaved project but ends the active lesson.
+
 ## Rover course
 
 Open **Project menu → Projects & history → Device → Save snapshot** before replacing your circuit. Choose **Project menu → Rover course → Open rover course** on Uno or ESP32.
@@ -117,7 +123,19 @@ Open **Project menu → Projects & history → Device → Save snapshot** before
 3. Draw a track or place obstacles from the toolbar. Set the wall position, ramp height and location, wheel radius, drag, traction, sonar angle or IR sensor spacing. Try turning motor power off on a slope. **Circuit** opens the linked bench. Use **Rover** to return.
 4. In the sketch, change `kp`, `ki`, `kd` or `stopCm`. The serial output includes line error and counts from polling the two encoder signals. Short pulses can be missed during a delay. The telemetry counts signed wheel rotation directly.
 
-The template binds two motors (U4/U5), a rocker (U2), two encoder outputs (U6/U7), sonar and two line sensors by stable ID. Moving the associated leads changes what the sketch can read. **Use manual sensor inputs** overrides the course for bench checks. The solver uses averaged motor voltage, first-order wheel inertia, a 15 cm axle, a traction factor and a smooth full-width ramp. Gravity acts along the heading. The sonar uses a single horizontal ray against obstacle footprints. Collision checks use a circular body. Charge and current are estimates. The model omits suspension, lateral slide, motor stall, load-dependent supply sag and detailed acoustic effects.
+The template binds two motors (U4/U5), a rocker (U2), two encoder outputs (U6/U7), sonar and two line sensors by stable ID. Moving the associated leads changes what the sketch can read. **Use manual sensor inputs** overrides the course for bench checks. The solver uses averaged motor voltage, first-order wheel inertia, a 15 cm axle, a traction factor and a smooth full-width ramp. Gravity acts along the heading. The sonar uses a single horizontal ray against obstacle footprints. Collision checks use a circular body. Charge and current are estimates. The model omits suspension, lateral slide, motor stall and detailed acoustic effects.
+
+### Scanning sonar
+
+Open **Projects & history → Examples → Scanning sonar → Open local copy**. Run once and watch the beam, bearing and Serial Monitor. The SG90 aims left and right, then the sketch turns toward the longer range and drives a short distance. Missing echoes, equal distances or two readings under 55 cm keep the motors stopped. Stop and rerun to repeat.
+
+Under **Course settings → Sonar mount**, choose **Fixed** or an SG90 on the bench. The mount follows the simulated horn as it turns at up to 500°/s. A 90° command points ahead with zero trim. The trim adds a fixed offset. Try the fixed mount in the sample scene to get two identical readings.
+
+### Battery sag
+
+With the rover stopped, enable **Course settings → Model battery sag**. Set the starting charge and capacity, then run and adjust internal resistance. Switch motor power off and watch the voltage rise as current falls. Existing projects default to an ideal source.
+
+For this experiment, U1’s configured voltage is its full-charge open-circuit voltage. The solver multiplies that voltage by `0.8 + 0.002 × charge_percent`, subtracts `current × resistance`, and cuts output at empty. Only the template U4/U5 motors fed through U3 contribute to estimated drain. Charge starts over on each run. The estimates omit other loads, chemistry and thermal effects and have not been calibrated against hardware.
 
 ## Devices and instruments
 
@@ -129,14 +147,20 @@ The template binds two motors (U4/U5), a rocker (U2), two encoder outputs (U6/U7
 
 **Trace and probe → Logic → Decode protocol** reads CH1 data and CH2 clock for I²C or SPI. For UART, select CH1 and a matching 8N1 baud rate. SPI assumes byte alignment. Serial monitor text alone does not generate UART pin edges. Pause and shorten the capture window if the buffer fills.
 
-Of the 113 editable I/O entries, 17 now also have device behaviors. The nine I²C models include the light sensor and LCD, two monochrome OLED page displays, MPU6050 tilt, BMP280 identity and simulated temperature registers, two RTCs and in-run 24LC32 memory. The other eight are the four stepper carriers, MAX7219 and three two-channel motor drivers (DRV8833, L9110S and MX1508). These implement selected operations. Check the inspector for required labels and manual overrides. Device-specific tests cover [I²C](tests/bus.test.ts), [SPI](tests/matrix.test.ts), [steppers](tests/stepper.test.ts) and [motor drivers](tests/blocks.test.ts).
+Of the 113 editable I/O entries, 19 now also have device behaviors. The nine I²C models include the light sensor and LCD, two monochrome OLED page displays, MPU6050 tilt, BMP280 identity and simulated temperature registers, two RTCs and in-run 24LC32 memory. The other ten are the four stepper carriers, MAX7219, three two-channel motor drivers (DRV8833, L9110S and MX1508) and two regulators. These implement selected operations. Check the inspector for required labels and manual overrides. Device-specific tests cover [I²C](tests/bus.test.ts), [SPI](tests/matrix.test.ts), [steppers](tests/stepper.test.ts) and [motor drivers](tests/blocks.test.ts).
+
+### Regulated power
+
+Open **Projects & history → Examples → 7805 + AMS1117 regulated power**. A 9 V battery feeds a 5 V stage and a 3.3 V stage. The sketch reconstructs the final voltage from a 10 kΩ / 10 kΩ divider on A0 or IO34. Lower the battery to 7 V to see the output disappear, then restore 9 V and check for `output_V:3.30`.
+
+The [regulator model](tests/regulator.test.ts) requires a common return and the original IN, GND and OUT labels with no manual drive. It uses the output-voltage test windows of 7.5–20 V for the [TI LM7805, section 6.6](https://www.ti.com/lit/ds/symlink/lm7800.pdf#page=6) and 4.75–12 V for the [AMS1117-3.3, page 2](https://stacktronics.com/wp-content/uploads/2024/08/AMS1117.pdf#page=2). Outside these windows the simulator releases OUT and flags the input. This simplification omits dropout curves, load limits, stability and heat dissipation.
 
 ## Code and diagnostics
 
 - Press **Ctrl+Space** for completions and **Ctrl+F** to search. Recognized compiler locations link back to the editor. Print numbers or labeled fields such as `lux:720` for **Serial plotter**.
 - Insert `simBreak();` in an API-mode C++ sketch to pause at a source line. **Step 20 ms** advances virtual time at supported yield points. Remove simulation-only calls before compiling for real hardware.
 - On ESP32, switch **sketch.ino** to **main.py**. The browser loads MicroPython WebAssembly on demand. The two files save together. The simulator provides a subset of `machine.Pin`, `ADC` and `PWM`. Use `from simtronix import sleep_ms` and `await sleep_ms(50)` to yield, exchange GPIO updates and refresh inputs. This is a cooperative simulator API.
-- **Project menu → Check circuit** previews default I²C connections and selected literal pin assignments, including rover sensor constants. Apply the proposal as one undoable edit. Ambiguous assignments require review.
+- **Project menu → Check circuit** previews default I²C connections and selected literal pin assignments, including rover sensor constants. Apply the wiring proposal as one undoable edit. For an unambiguous SG90 or DHT pin literal or a named rover sensor constant, you can also jump to the source, probe the connected lead and review a one-line diff. **Apply code edit** stops the run and changes the sketch. Undo in the editor with **Ctrl+Z**. Complex macros and ambiguous assignments require manual review.
 - **Explain with local AI** optionally sends a bounded sample of Arduino code, pin measurements, connections and recent output to the local server, which queries Ollama at loopback with `llama3.2:3b`. It runs only on request. The model can confuse pin names and voltages. Check every suggestion with the probe. The text cannot apply edits.
 
 ## Projects, examples and collaboration
@@ -196,4 +220,4 @@ The local compiler and installer are for trusted use on this Linux x86-64 workst
 
 ## Checks
 
-Use `npm test`, `npm run build`, then `npm run preview`. With the server running, run `APP=http://127.0.0.1:4173/ npm run test:ui` using the printed preview address. The Playwright check uses an in-memory project database. Set `CHROME_BIN` to a compatible Chromium executable or install Playwright Chromium. Set `HEADED=1` for a visible test window. Regenerate the packaged example after editing the sketch with `bash compile.sh < src/blink.ino > src/blink.hex`. See [plan.md](plan.md) for the broader roadmap.
+Use `npm test`, `npm run build`, then `npm run preview`. With the server running, run `APP=http://127.0.0.1:4173/ npm run test:ui` and `APP=http://127.0.0.1:4173/ npm run test:lessons` using the printed preview address. The workbench check uses an in-memory project database. Set `CHROME_BIN` to a compatible Chromium executable or install Playwright Chromium. Set `HEADED=1` for a visible test window. Regenerate the packaged example after editing the sketch with `bash compile.sh < src/blink.ino > src/blink.hex`. See [plan.md](plan.md) for the broader roadmap.

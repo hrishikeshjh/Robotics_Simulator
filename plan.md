@@ -6,7 +6,7 @@ Build a virtual electronics workbench where a user can place parts on a breadboa
 
 **Component coverage.** All 242 observed entries in the [catalog](README.md#component-catalog) now have a placement action. They include 38 existing models or variants, 90 pin models, 113 editable I/O modules and a comment tool. The separate documentation index offers configurable I/O under 14,131 public source IDs. Users can connect catalog terminals, apply signals, probe nets, run generated sketches and save their wiring. The [prototype tests](tests/blocks.test.ts) exercise placement, persistence, breadboards, GPIO readings and an ideal motor driver.
 
-**Remaining catalog work.** Replace manual pin models with device-specific behavior in stages. Seventeen editable entries now include [selected device behaviors](README.md#devices-and-instruments). Extend the remaining I/O models and validate the modeled subsets. Keep each device usable for wiring throughout. Validate the exact variant, physical footprint, signal range, timing and library support against manufacturer documentation. Test generated sketches on each supported board. Track beta components and diagramming-only parts separately.
+**Remaining catalog work.** Replace manual pin models with device-specific behavior in stages. Nineteen editable entries now include [selected device behaviors](README.md#devices-and-instruments). Extend the remaining I/O models and validate the modeled subsets. Keep each device usable for wiring throughout. Validate the exact variant, physical footprint, signal range, timing and library support against manufacturer documentation. Test generated sketches on each supported board. Track beta components and diagramming-only parts separately.
 
 **Instrument milestone.** Both boards support the [PWM and servo lab](README.md#oscilloscope-and-logic-analyzer). Compare pulse widths in the two-channel logic analyzer, pause and inspect a capture, or export its visible transitions. The [D9 lab](README.md#trace-and-measure) covers the DC probe and missing-ground diagnosis.
 
@@ -161,7 +161,7 @@ Build one **two-wheel rover** before offering a general robot designer. Use the 
 
 ### Phase 2 — Hardware and power
 
-**Implemented.** The prewired examples cover the TB6612FNG, switched power, common ground, a bipolar stepper, I²C light sensing, an LCD and an SPI matrix. Legacy implicit power remains supported. The rover estimates battery charge and motor load. Other table entries are targets and may only have manual I/O available.
+**Implemented.** The prewired examples cover the TB6612FNG, switched power, common ground, a bipolar stepper, I²C light sensing, an LCD and an SPI matrix. Legacy implicit power remains supported. The rover estimates battery charge and motor load. The [regulated power example](README.md#regulated-power) chains a 7805 and AMS1117 with a shared return and monitors the result through the ADC. Other table entries are targets and may only have manual I/O available.
 
 | Group | Planned additions | First experiment |
 | --- | --- | --- |
@@ -180,6 +180,8 @@ Build one **two-wheel rover** before offering a general robot designer. Use the 
 - [x] Supply a prewired two-wheel rover with a saved start pose, wheel radius, sonar angle and IR spacing and offset.
 - [ ] Support arbitrary chassis and mechanical component placement beyond the fixed rover template.
 - [x] Draw tracks, move a wall, place blocks and adjust a full-width ramp. Model longitudinal gravity, wheel inertia, traction, collisions, load and battery drain.
+- [x] Add [opt-in battery sag](README.md#battery-sag) with estimated current, resistance, capacity and initial charge for the template motor circuit.
+- [x] Mount the HC-SR04 on an SG90 and [choose the clearer side](README.md#scanning-sonar) from measured scene distances on Uno and ESP32.
 - [ ] Validate dynamic wheel slip, contact forces and battery sag against hardware.
 - [x] Sample each IR location and calculate range against scene obstacles. Keep manual inputs available for bench tests.
 - [x] Read encoder signals, plot RPM and position, tune PID gains in the sketch and score timed runs, departures and collisions.
@@ -192,7 +194,7 @@ Build one **two-wheel rover** before offering a general robot designer. Use the 
 - [x] Add serial plotting, API C++ source breakpoints and simulation-clock stepping at cooperative yield points.
 - [x] Preview an undoable wiring proposal for selected device and sketch patterns. Show blocked or ambiguous connections.
 - [x] Offer optional local AI explanations based on connections, measured values, pulse statistics and recent output. Keep automatic wiring proposals separate from model text.
-- [ ] Add reviewable source diffs and evidence links for suggested code fixes. The model currently has no write access.
+- [x] Preview source diffs for supported sensor and servo pin corrections, link to the sketch and probe, and allow editor undo. Local AI explanations remain read-only.
 
 **Acceptance test.** Open a rover template with an incorrect sensor pin, reproduce the fault, inspect the evidence, apply a proposed correction and rerun the same course. Undo must restore the original project.
 
@@ -203,7 +205,7 @@ Build one **two-wheel rover** before offering a general robot designer. Use the 
 - [x] Exchange free versioned component examples on a configured server with author, license, target board, part validation and a preview. Built-in examples work offline after setup.
 - [ ] Extend the example exchange to installable component packages with independently verified behavior. Community programs currently require user review.
 - [x] Provide an interactive LED tutorial and a timed rover challenge with a saved starting pose and clean-finish scoring.
-- [ ] Convert the remaining [bench challenges](ideas.md#rover-and-instrument-challenges) into guided lessons with automatic checks.
+- [x] Ship [eight guided lessons](README.md#guided-lessons) with automatic checks, a snapshot before each lesson and completion tracking on this device.
 
 **Acceptance test.** Share a challenge with a second user. They can run it and save a copy without modifying the original. Invited editors can collaborate, resolve overlapping changes and restore an earlier version.
 

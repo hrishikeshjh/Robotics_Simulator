@@ -20,7 +20,7 @@ Start with an Uno project. Save a copy of any sketch you want to keep. Add the l
 
 ## Rover and instrument challenges
 
-Use **Projects & history → Examples** to open a local copy before experimenting. Record a snapshot for each version of your sketch.
+Open **Project menu → Guided lessons** for eight exercises with live checks. For independent experiments, save a snapshot and open a local copy under **Projects & history → Examples**.
 
 | Experiment | Change | Evidence to collect |
 | --- | --- | --- |
@@ -31,12 +31,14 @@ Use **Projects & history → Examples** to open a local copy before experimentin
 | Wiring repair | In the Uno rover sketch, change irL from 14 to 16. Open Check circuit. | Verify the proposed left lead, apply, run, undo and compare. |
 | Bus fault | Open the light meter, disconnect SDA and run again. | Compare the serial error, I²C log and decoded A4/A5 capture. |
 | Stepper fault | Open the stepper lab and remove a coil lead. | Check the driver message and shaft angle. Reconnect and compare. |
+| Battery sag | Enable sag, set the pack to 65% and switch off motor power while driving. | Compare running and idle voltage at the same resistance. |
+| Scanning sonar | Run the scanning example, then switch the mount to Fixed and rerun. | Compare left and right distances and the resulting turn. |
+| Regulator chain | Drop the 9 V battery to 7 V and restore it. | Probe each stage and compare with the reconstructed ADC voltage. |
 
 ## What to build next
 
-- Add a servo-mounted scanning sonar and a course where the robot chooses the more open side.
 - Derive IMU acceleration from the moving chassis and compare it with wheel odometry.
 - Model supply limits, motor stall current and a flyback circuit. Validate against measured waveforms.
-- Extend step-by-step checks from the D9 experiment to the sensor and motor challenges.
+- Resume an unfinished lesson after reload and compare measurements across saved attempts.
 
 The [Arduino Starter Kit component list](https://store.arduino.cc/products/arduino-starter-kit-classroom-pack) informed the basic controls and motor circuit ideas. The [Pololu Zumo 2040 user’s guide](https://www.pololu.com/docs/0J87/all) shows how a small robot combines line sensing, motor drive, encoders and inertial sensing.
