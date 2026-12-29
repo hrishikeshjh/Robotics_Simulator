@@ -1,3 +1,4 @@
+import { moduleOutput } from './extraOutputs.ts'
 import { switches } from './electronics.ts'
 import { logicOutputs } from './components.ts'
 import { regulatedRails } from './regulators.ts'
@@ -102,17 +103,22 @@ export function solveBench(
     if (gates.length === before) break
     supply = evaluate(parts, pins, c.target, modes)
   }
+  const pulseNets = new Set(
+    Object.keys(modes)
+      .filter((pin) => modes[pin] === 'PWM')
+      .map(supply.net),
+  )
+  let extra = false
+  for (const b of c.blocks)
+    if (moduleOutput(b, supply, pins, pulseNets, c.target === 'esp32' ? 3.3 : 5)) extra = true
+  if (extra) supply = evaluate(parts, pins, c.target, modes)
   if (!drivers.length) {
     supply.faults.push(...faults)
     supply.warning = supply.faults[0]?.message || ''
     return supply
   }
   const rail = c.target === 'esp32' ? 3.3 : 5
-  const pwm = new Set(
-    Object.keys(modes)
-      .filter((pin) => modes[pin] === 'PWM')
-      .map(supply.net),
-  )
+  const pwm = pulseNets
   for (const b of drivers) {
     if (autoBridge(b)) {
       // Average voltage model. A pair of undriven inputs never commands motion.

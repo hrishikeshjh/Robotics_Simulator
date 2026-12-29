@@ -86,3 +86,14 @@ test('rectifier conducts only in the forward direction without LED polarity erro
   assert.equal(reverse.currents.test, 0)
   assert.equal(reverse.faults.length, 0)
 })
+
+import { bridges } from '../src/extraOutputs.ts'
+test('PWM drive, open inputs and direction use the actual motor terminal pairs', () => {
+  for (const name of bridges.slice(0, 3)) {
+    const c = circuit(name, { 1: '5V', 2: 'GND1', 3: 'D5', 4: 'D6' })
+    const pin = name.includes('MDD') ? 'U1:7' : 'U1:5'
+    assert.equal(solveBench(c, { D5: 2.5, D6: 0 }, { D5: 'PWM' }).read(pin), 2.5)
+    assert.equal(solveBench(c, { D5: 5 }).read(pin), 'Floating')
+    assert.equal(solveBench(c, { D5: 0, D6: 5 }).read(pin), 0)
+  }
+})
