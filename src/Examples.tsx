@@ -1,3 +1,4 @@
+import { climateLab } from './climateLab'
 import { controllerLab } from './controllerLab'
 import { profileKeys, controllers } from './controllers'
 import type { Target } from './hardware'
@@ -16,6 +17,7 @@ import { request } from './projectApi'
 
 const builtins = [
   ['BH1750 + LCD', lightLab],
+  ['SHT40 climate alarm', climateLab],
   ['Full adder · Logic package', adderLab],
   ['MAX7219 matrix', matrixLab],
   ['A4988 + NEMA 17', driverLab],

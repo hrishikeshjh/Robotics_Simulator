@@ -16,3 +16,35 @@ test('sensor reference word, conversion time and one-shot reads', () => {
     assert.equal(dev.read(17000, 6).length, 0)
   }
 })
+
+import { Hardware } from '../src/compat.ts'
+import { climateLab } from '../src/climateLab.ts'
+import { execFileSync } from 'node:child_process'
+import { readProject, encodeProject } from '../src/project.ts'
+for (const target of ['uno', 'esp32'] as const)
+  test(target + ' climate alarm crosses the configured threshold', () => {
+    const p = readProject(encodeProject(climateLab(target)))
+    const c = p.circuit,
+      hw = new Hardware(target, [], c)
+    const wasm = execFileSync('bash', ['simulator/simulate.sh', target.toUpperCase()], {
+      input: p.code,
+      encoding: 'utf8',
+    })
+    const ex = new WebAssembly.Instance(new WebAssembly.Module(new Uint8Array(Buffer.from(wasm, 'base64'))), {
+      env: {
+        drive: hw.drive,
+        sense: hw.sense,
+        clock_us: () => hw.us,
+        wait_us: (n: number) => hw.advance(n),
+        number: () => {},
+        message: () => {},
+      },
+    }).exports as Record<string, () => void>
+    ex.flux_setup()
+    ex.flux_loop()
+    assert.match(hw.bus.frame.lcd.U2, /Humidity 55%.*\nNormal/)
+    c.blocks![0].setting = 70
+    hw.setCircuit(c)
+    ex.flux_loop()
+    assert.match(hw.bus.frame.lcd.U2, /Humidity 70%.*\nHIGH HUMIDITY/)
+  })
