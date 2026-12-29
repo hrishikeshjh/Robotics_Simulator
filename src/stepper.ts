@@ -1,7 +1,12 @@
 import { terminal, type Block } from './blocks.ts'
 import type { Circuit, evaluate } from './circuit.ts'
 export const stepperDriver = (name: string) =>
-  ['A4988', 'DRV8825', 'TMC2208', 'TMC2209'].some((model) => name === model + ' Stepper Motor Driver Carrier')
+  [
+    'A4988 Stepper Motor Driver Carrier',
+    'DRV8825 Stepper Motor Driver Carrier',
+    'TMC2208 Stepper Motor Driver',
+    'TMC2209 Stepper Motor Driver',
+  ].includes(name)
 type Net = ReturnType<typeof evaluate>
 export function stepperReady(b: Block, c: Circuit, net: Net) {
   const v = (i: number) => net.read(terminal(b, i))

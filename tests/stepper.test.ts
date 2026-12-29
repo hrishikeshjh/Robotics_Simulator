@@ -33,4 +33,13 @@ for (const target of ['esp32', 'uno'] as const)
     hw.setCircuit({ ...p.circuit, parts: p.circuit.parts.filter((p) => p.b !== 'U2:1') })
     ex.flux_loop()
     assert.equal(hw.steps.U2, 0)
+    for (const model of ['TMC2208', 'TMC2209']) {
+      const variant = structuredClone(p.circuit)
+      variant.blocks![1].name = model + ' Stepper Motor Driver'
+      hw.setCircuit(variant)
+      ex.flux_loop()
+      assert.equal(Math.abs(hw.steps.U2), 6.25, model + ' should take 50 eighth steps')
+      ex.flux_loop()
+      assert.equal(hw.steps.U2, 0)
+    }
   })
