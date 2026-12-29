@@ -4,7 +4,8 @@ import { profiles } from './profiles.ts'
 export type Control = { label: string; min: number; max: number; initial: number; step: number }
 export function adjustment(b: Reference): Control | undefined {
   if (b.path) return
-  if (b.name.startsWith('SHT')) return { label: 'Humidity (%)', min: 0, max: 100, initial: 55, step: 1 }
+  if (/^(SHT|BME280|SCD41|AHT20)/.test(b.name))
+    return { label: 'Humidity (%)', min: 0, max: 100, initial: 55, step: 1 }
   if (profiles.get(b.name) === 'io IN+ IN− OUT+ OUT−' || b.name === 'Voltage Regulator')
     return {
       label: 'Output setpoint (V)',

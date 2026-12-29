@@ -75,6 +75,7 @@ export class Hardware {
       }
       this.sceneSensors()
     }
+    if(this.busOutputs.length)this.syncOutputs()
     this.sampleChips()
   }
   private digital=new Map<string,DigitalChip>()
@@ -99,6 +100,17 @@ export class Hardware {
       this.solved=undefined
     }
     throw Error('Logic feedback did not settle. Check the digital output connections.')
+  }
+  private busOutputs:string[]=[]
+  private syncOutputs(){
+    if(!this.circuit?.blocks?.length)return
+    for(const id of this.busOutputs)delete this.pins[id]
+    this.solved=undefined
+    const values=this.bus.outputs(this.circuit,this.network()!)
+    this.busOutputs=Object.keys(values)
+    Object.assign(this.pins,values)
+    this.solved=undefined
+    this.sampleChips()
   }
   private network(){
     if(!this.circuit?.blocks?.length)return
@@ -245,6 +257,7 @@ export class Hardware {
       const net=this.network()
       if(!this.circuit||!net)return kind===13?2:0
       const value=this.bus.access(kind,pin,arg,this.us,this.circuit,net,this.rover)
+      if(kind===13&&value===0)this.syncOutputs()
       if(kind===13||kind===14)this.bus.capture(this.capture,this.target,this.us,pin,kind===14,kind===13?value===0:value>0)
       return value
     }

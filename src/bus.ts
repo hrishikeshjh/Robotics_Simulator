@@ -1,3 +1,5 @@
+import { Instrument, instruments, busPins } from './instruments.ts'
+import { defaultModel } from './electronics.ts'
 import { Climate, climateChips } from './climate.ts'
 import { parameter } from './electronics.ts'
 import type { Pose } from './rover.ts'
@@ -12,6 +14,7 @@ export const chips: Record<
   { address: number; label?: string; min?: number; max?: number; value?: number }
 > = {
   ...climateChips,
+  ...instruments,
   '16x2 I2C LCD': { address: 0x27 },
   'BH1750 Light Sensor (GY-302)': { address: 0x23, label: 'Light · lx', min: 0, max: 5000, value: 720 },
   'MPU6050 Accelerometer + Gyroscope': { address: 0x68, label: 'Tilt X · °', min: -90, max: 90, value: 0 },
@@ -37,25 +40,26 @@ export function busStatus(
   t: Target,
   sda = t === 'uno' ? 18 : 21,
   scl = t === 'uno' ? 19 : 22,
+  branch?: string[],
 ) {
   if (!chip(b)) return 'Unsupported'
-  if (b.pins.slice(0, 4).join(' ') !== 'VCC GND SDA SCL' || b.drive.some((v) => v !== null))
-    return 'Restore default pins and release manual drives'
+  if (!defaultModel(b)) return 'Restore default pins and release manual drives'
+  const [gnd, data, clock] = busPins(b)
   const v = net.read(terminal(b, 0))
   if (
     typeof v !== 'number' ||
     v < 2.7 ||
     v > (/^(BMP|SHT40)/.test(b.name) ? 3.6 : 5.5) ||
-    net.read(terminal(b, 1)) !== 0 ||
-    net.net(terminal(b, 1)) !== net.net('GND')
+    net.read(terminal(b, gnd)) !== 0 ||
+    net.net(terminal(b, gnd)) !== net.net('GND')
   )
     return 'Check VCC and common GND'
-  const a = gpio(sda, t),
-    k = gpio(scl, t)
+  const a = branch?.[0] ?? gpio(sda, t),
+    k = branch?.[1] ?? gpio(scl, t)
   if (
     net.net(a) === net.net(k) ||
-    net.net(terminal(b, 2)) !== net.net(a) ||
-    net.net(terminal(b, 3)) !== net.net(k)
+    net.net(terminal(b, data)) !== net.net(a) ||
+    net.net(terminal(b, clock)) !== net.net(k)
   )
     return 'Connect SDA to ' + a + ' and SCL to ' + k
   if ([a, k].some((p) => net.read(p) === 'Conflict' || net.read(p) === 0)) return 'Bus held low or shorted'
@@ -69,6 +73,10 @@ export type BusFrame = {
   oled: Record<string, Uint8Array>
 }
 class Memory {
+  instrument: Instrument
+  constructor(name: string) {
+    this.instrument = new Instrument(name)
+  }
   climate = new Climate()
   data = new Uint8Array(4096)
   at = 0
@@ -144,6 +152,34 @@ export class Bus {
     this.frame.log.push(message)
     if (this.frame.log.length > 64) this.frame.log.shift()
   }
+  private routes(c: Circuit, pins: Pins) {
+    const branches: string[][] = []
+    for (const b of c.blocks ?? []) {
+      if (
+        !b.name.startsWith('TCA9548A') ||
+        busStatus(b, pins, c.target ?? 'uno', this.sda, this.scl) !== 'Connected'
+      )
+        continue
+      const mask = this.devices.get(b.id)?.instrument.mask ?? 0
+      for (let k = 0; k < 8; k++)
+        if (mask & (1 << k)) branches.push([terminal(b, 8 + 2 * k), terminal(b, 9 + 2 * k)])
+    }
+    return branches
+  }
+  private connected(b: Block, c: Circuit, pins: Pins, branches: string[][]) {
+    const active = (branch?: string[]) =>
+      busStatus(b, pins, c.target ?? 'uno', this.sda, this.scl, branch) === 'Connected'
+    return active() || branches.some(active)
+  }
+  outputs(c: Circuit, pins: Pins) {
+    const out: Record<string, number> = {}
+    const branches = this.routes(c, pins)
+    for (const b of c.blocks ?? []) {
+      const m = this.devices.get(b.id)
+      if (m && this.connected(b, c, pins, branches)) Object.assign(out, m.instrument.outputs(b, pins))
+    }
+    return out
+  }
   access(kind: number, address: number, arg: number, us: number, c: Circuit, pins: Pins, rover?: Pose) {
     if (kind === 10) {
       this.sda = address
@@ -163,12 +199,9 @@ export class Bus {
     if (kind === 16) return this.rx.shift() ?? -1
     const read = kind === 14
     if (read) this.rx = []
+    const branches = this.routes(c, pins)
     const list =
-      c.blocks?.filter(
-        (b) =>
-          chip(b)?.address === address &&
-          busStatus(b, pins, c.target ?? 'uno', this.sda, this.scl) === 'Connected',
-      ) ?? []
+      c.blocks?.filter((b) => chip(b)?.address === address && this.connected(b, c, pins, branches)) ?? []
     const b = list[0]
     const trace = (result: string) =>
       this.record(
@@ -178,7 +211,7 @@ export class Bus {
       trace(list.length ? 'Address conflict' : 'NACK')
       return read ? 0 : 2
     }
-    const m = this.devices.get(b.id) ?? new Memory()
+    const m = this.devices.get(b.id) ?? new Memory(b.name)
     this.devices.set(b.id, m)
     const value = b.input ?? chip(b)!.value ?? 0
     const data = m.data
@@ -195,6 +228,23 @@ export class Bus {
       const ok = !this.tx.length || m.climate.command(b.name, this.tx, us, value, parameter(b))
       trace(ok ? this.tx.map(hex).join(' ') || 'ACK' : 'Unsupported command')
       return ok ? 0 : 3
+    }
+    if (Object.hasOwn(instruments, b.name)) {
+      const bytes = m.instrument.access(
+        b,
+        value,
+        parameter(b),
+        us,
+        pins,
+        this.tx,
+        read ? Math.min(128, Math.max(0, arg | 0)) : undefined,
+        (text) => {
+          this.frame.lcd[b.id] = text
+        },
+      )
+      if (read) this.rx = bytes ?? []
+      trace(!bytes ? 'Unsupported command' : (read ? this.rx : this.tx).map(hex).join(' ') || 'ACK')
+      return read ? this.rx.length : bytes ? 0 : 3
     }
     const eeprom = b.name.startsWith('Adafruit 24LC32')
     const oled = b.name.includes('OLED')

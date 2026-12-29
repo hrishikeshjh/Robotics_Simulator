@@ -68,7 +68,9 @@ export function BusPanel({
           />
         </label>
       )}
-      {b.name === '16x2 I2C LCD' && <pre className="lcdScreen">{bus?.lcd[b.id] || 'Waiting for data'}</pre>}
+      {(b.name === '16x2 I2C LCD' || b.name.startsWith('Adafruit 0.56')) && (
+        <pre className="lcdScreen">{bus?.lcd[b.id] || 'Waiting for data'}</pre>
+      )}
       {b.name.includes('OLED') && (
         <canvas aria-label="OLED pixels" className="oledScreen" ref={canvas} width={128} height={64} />
       )}
