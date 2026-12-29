@@ -1,3 +1,4 @@
+import { validChassis, type Chassis } from './chassis.ts'
 import { discharge, validPack, type Pack } from './pack.ts'
 import type { Circuit } from './circuit.ts'
 import { createDevice, gpio, type Target } from './hardware.ts'
@@ -7,6 +8,7 @@ import type { Project } from './project.ts'
 
 export type XY = [number, number]
 export type Course = {
+  chassis?: Chassis
   pack?: Pack
   start?: [number, number, number]
   rampX?: number
@@ -60,6 +62,7 @@ export function validCourse(o: Course) {
     a.every((p) => Array.isArray(p) && p.length === 2 && within(p[0], -110, 110) && within(p[1], -75, 75))
   return (
     !!o &&
+    (o.chassis === undefined || validChassis(o.chassis)) &&
     (o.pack === undefined || validPack(o.pack)) &&
     (o.start === undefined ||
       (Array.isArray(o.start) &&
@@ -70,7 +73,8 @@ export function validCourse(o: Course) {
     (o.rampX === undefined || within(o.rampX, -72, 72)) &&
     (o.rampHeight === undefined || within(o.rampHeight, 0, 6)) &&
     (o.sonarAngle === undefined || within(o.sonarAngle, -90, 90)) &&
-    (o.sonarServo === undefined || (typeof o.sonarServo === 'string' && /^[a-z0-9-]{1,64}$/i.test(o.sonarServo))) &&
+    (o.sonarServo === undefined ||
+      (typeof o.sonarServo === 'string' && /^[a-z0-9-]{1,64}$/i.test(o.sonarServo))) &&
     (o.spacing === undefined || within(o.spacing, 1, 10)) &&
     within(o.wall, -40, 115) &&
     within(o.drag, 0, 90) &&
