@@ -11,6 +11,7 @@
     "webgpu": "node launch.mjs",
     "test:ui": "node --experimental-strip-types scripts/check-workbench.mjs",
     "test:lab": "node scripts/check-lab.mjs",
+    "test:tutorials": "node scripts/check-tutorials.mjs",
     "test:lessons": "node scripts/check-lessons.mjs"
   },
   "keywords": [],
