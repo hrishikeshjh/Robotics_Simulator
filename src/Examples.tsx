@@ -1,3 +1,4 @@
+import { adderLab } from './adderLab'
 import { ComponentManager } from './ComponentManager'
 import { regulatorLab } from './regulatorLab'
 import { useEffect, useState } from 'react'
@@ -12,6 +13,7 @@ import { request } from './projectApi'
 
 const builtins = [
   ['BH1750 + LCD', lightLab],
+  ['Full adder · Logic package', adderLab],
   ['MAX7219 matrix', matrixLab],
   ['A4988 + NEMA 17', driverLab],
   ['Two-wheel rover', roverLab],

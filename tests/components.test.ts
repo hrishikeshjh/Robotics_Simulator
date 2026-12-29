@@ -74,3 +74,30 @@ test('installs are versioned, bounded and reverified when read', () => {
   data = JSON.stringify([{ ...c, rows: [0, 0, 0, 0] }, c, c])
   assert.deepEqual(installed(store), [c])
 })
+
+import { adderLab } from '../src/adderLab.ts'
+import { Hardware } from '../src/compat.ts'
+import { execFileSync } from 'node:child_process'
+for (const target of ['uno', 'esp32'] as const)
+  test(target + ' reads all eight packaged full-adder rows through firmware', () => {
+    const p = readProject(encodeProject(adderLab(target)))
+    const hw = new Hardware(target, [], p.circuit)
+    const out: number[] = []
+    const wasm = execFileSync('bash', ['simulator/simulate.sh', target.toUpperCase()], {
+      input: p.code,
+      encoding: 'utf8',
+    })
+    const ex = new WebAssembly.Instance(new WebAssembly.Module(new Uint8Array(Buffer.from(wasm, 'base64'))), {
+      env: {
+        drive: hw.drive,
+        sense: hw.sense,
+        clock_us: () => hw.us,
+        wait_us: (n: number) => hw.advance(n),
+        number: (n: number) => out.push(n),
+        message: () => {},
+      },
+    }).exports as Record<string, () => void>
+    ex.flux_setup()
+    ex.flux_loop()
+    assert.deepEqual(out, [0, 0, 1, 1, 2, 1, 3, 2, 4, 1, 5, 2, 6, 2, 7, 3])
+  })
