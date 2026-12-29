@@ -3,6 +3,30 @@ import type { Circuit } from './circuit.ts'
 import { gpio, type Target } from './hardware.ts'
 import type { Project } from './project.ts'
 
+function motorPins(target: Target) {
+  const esp = target === 'esp32'
+  return {
+    PWMA: esp ? 25 : 5,
+    AIN1: esp ? 18 : 7,
+    AIN2: esp ? 19 : 8,
+    PWMB: esp ? 26 : 6,
+    BIN1: esp ? 21 : 9,
+    BIN2: esp ? 22 : 10,
+    STBY: esp ? 23 : 4,
+  }
+}
+
+export function motorDeclarations(target: Target) {
+  const controls = motorPins(target)
+  return `// U2 switches motor power. The controller stays on.
+const int pwmA = ${controls.PWMA}, pwmB = ${controls.PWMB};
+const int a1 = ${controls.AIN1}, a2 = ${controls.AIN2};
+const int b1 = ${controls.BIN1}, b2 = ${controls.BIN2};
+const int standbyPin = ${controls.STBY};
+
+`
+}
+
 export function motorLab(target: Target): Project {
   const esp = target === 'esp32'
   const blocks: Block[] = []
@@ -30,15 +54,7 @@ export function motorLab(target: Target): Project {
   wire(pin('GND'), 'c13', black)
   wire('GND1', 'a13', black)
   wire(esp ? '3V3' : '5V', pin('VCC'), red)
-  const controls = {
-    PWMA: esp ? 25 : 5,
-    AIN1: esp ? 18 : 7,
-    AIN2: esp ? 19 : 8,
-    PWMB: esp ? 26 : 6,
-    BIN1: esp ? 21 : 9,
-    BIN2: esp ? 22 : 10,
-    STBY: esp ? 23 : 4,
-  }
+  const controls = motorPins(target)
   for (const [name, n] of Object.entries(controls))
     wire(gpio(n, target), pin(name), name.startsWith('PWM') ? '#8957e5' : '#2477ff')
   wire(pin('A01'), terminal(motorA, 0), '#159961')
@@ -48,13 +64,7 @@ export function motorLab(target: Target): Project {
   return {
     name: 'Dual motor lab',
     circuit,
-    code: `// U2 switches motor power. The controller stays on.
-const int pwmA = ${controls.PWMA}, pwmB = ${controls.PWMB};
-const int a1 = ${controls.AIN1}, a2 = ${controls.AIN2};
-const int b1 = ${controls.BIN1}, b2 = ${controls.BIN2};
-const int standbyPin = ${controls.STBY};
-
-void setup() {
+    code: `${motorDeclarations(target)}void setup() {
   Serial.begin(9600);
   pinMode(standbyPin, OUTPUT);
   pinMode(pwmA, OUTPUT);

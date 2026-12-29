@@ -424,7 +424,12 @@ function App() {
       return
     }
     if (devices.some((d) => d.id === id)) {
-      commit({ ...circuit, devices: devices.filter((d) => d.id !== id) })
+      const course = circuit.course
+      commit({
+        ...circuit,
+        ...(course?.sonarServo === id ? {course: {...course, sonarServo: undefined}} : {}),
+        devices: devices.filter((d) => d.id !== id),
+      })
       setSelected('')
       requestAnimationFrame(() => scene.current?.fit())
       return

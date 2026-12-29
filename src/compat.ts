@@ -42,6 +42,8 @@ export class Hardware {
   private sceneSensors(){
     const c=this.circuit, s=this.rover
     if (!c?.course || !s) return
+    const mount = c.course.sonarServo
+    s.pan = mount ? (this.motion[mount] ?? 90) - 90 : 0
     sampleWorld(s,c.course)
     if(c.course.manual)return
     for (const d of this.devices){
@@ -227,6 +229,11 @@ export class Hardware {
   }
   advance(dt: number) {
     for (const d of this.devices) {
+      if (d.model === 'SG90') {
+        const angle = this.motion[d.id] ?? 90,
+          step = dt * 0.0005
+        this.motion[d.id] = angle + Math.max(-step, Math.min(step, (this.targets[d.id] ?? 90) - angle))
+      }
       const level = digitalInput(d)
       if (level === undefined) continue
       const id = gpio(d.pins.at(-1)!, this.target)
@@ -266,11 +273,6 @@ export class Hardware {
           Math.round((255 * (this.pins[gpio(pin, this.target)] || 0)) / (this.target === 'esp32' ? 3.3 : 5)),
         )
         this.motion[d.id] = (r << 16) | (g << 8) | b
-      }
-      if (d.model === 'SG90') {
-        const angle = this.motion[d.id] ?? 90,
-          step = dt * 0.0005
-        this.motion[d.id] = angle + Math.max(-step, Math.min(step, (this.targets[d.id] ?? 90) - angle))
       }
       if (d.model === 'DC motor') {
         const [p, q] = d.pins.map((pin) => this.pins[gpio(pin, this.target)] || 0)

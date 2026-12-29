@@ -188,7 +188,7 @@ export function makeWorld(environment: T.Texture) {
         sensors[i].position.z = (i - 0.5) * (c.spacing ?? 3.6)
         sensors[i].material.color.setHex(p.ir[i] ? 0x14d693 : 0xe85e25)
       })
-      sonar.rotation.y = (-(c.sonarAngle ?? 0) * Math.PI) / 180
+      sonar.rotation.y = (-((c.sonarAngle ?? 0) + p.pan) * Math.PI) / 180
       const points = beam.geometry.attributes.position
       const angle = p.yaw - sonar.rotation.y
       const dx = Math.cos(angle),

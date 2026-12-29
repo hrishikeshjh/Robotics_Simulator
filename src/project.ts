@@ -110,6 +110,9 @@ export function readProject(text: string): Project {
       used.add(id)
     })
   }
+  const mount = data.circuit.course?.sonarServo
+  if (mount !== undefined && !devices.some((d) => d.id === mount && d.model === 'SG90'))
+    throw Error('Invalid sonar mount')
   return {
     ...(data.python !== undefined ? { python: data.python } : {}),
     ...(data.language ? { language: data.language } : {}),

@@ -1,7 +1,7 @@
 import { discharge, validPack, type Pack } from './pack.ts'
 import type { Circuit } from './circuit.ts'
 import { createDevice, gpio, type Target } from './hardware.ts'
-import { motorLab } from './motorLab.ts'
+import { motorLab, motorDeclarations } from './motorLab.ts'
 import { createBlock } from './blocks.ts'
 import type { Project } from './project.ts'
 
@@ -12,6 +12,7 @@ export type Course = {
   rampX?: number
   rampHeight?: number
   sonarAngle?: number
+  sonarServo?: string
   spacing?: number
   wall: number
   drag: number
@@ -69,6 +70,7 @@ export function validCourse(o: Course) {
     (o.rampX === undefined || within(o.rampX, -72, 72)) &&
     (o.rampHeight === undefined || within(o.rampHeight, 0, 6)) &&
     (o.sonarAngle === undefined || within(o.sonarAngle, -90, 90)) &&
+    (o.sonarServo === undefined || (typeof o.sonarServo === 'string' && /^[a-z0-9-]{1,64}$/i.test(o.sonarServo))) &&
     (o.spacing === undefined || within(o.spacing, 1, 10)) &&
     within(o.wall, -40, 115) &&
     within(o.drag, 0, 90) &&
@@ -139,6 +141,7 @@ export function pose(c?: Course) {
     turns: [0, 0],
     ticks: [0, 0],
     range: 0,
+    pan: 0,
     ir: [0, 0],
     travel: 0,
     hits: 0,
@@ -153,7 +156,7 @@ export type Pose = ReturnType<typeof pose>
 export function sampleWorld(s: Pose, c: Course, boxes = walls(c)) {
   const dx = Math.cos(s.yaw),
     dz = Math.sin(s.yaw)
-  const bearing = s.yaw + ((c.sonarAngle ?? 0) * Math.PI) / 180
+  const bearing = s.yaw + (((c.sonarAngle ?? 0) + s.pan) * Math.PI) / 180
   const sx = Math.cos(bearing),
     sz = Math.sin(bearing)
   s.range = clamp(
@@ -165,7 +168,7 @@ export function sampleWorld(s: Pose, c: Course, boxes = walls(c)) {
   s.ir = [-half, half].map((k) =>
     Number(onLine(c.line, s.x + dx * c.offset - dz * k, s.z + dz * c.offset + dx * k)),
   )
-  const lost = !s.ir[0] && !s.ir[1]
+  const lost = c.line.length > 1 && !s.ir[0] && !s.ir[1]
   if (lost && !s.lost) s.departures++
   s.lost = lost
   return s
@@ -247,6 +250,16 @@ export function wheelVoltage(c: Circuit, read: (pin: string) => unknown) {
     return motor && typeof a === 'number' && typeof b === 'number' ? a - b : 0
   })
 }
+export const wheelFunction = `void wheels(int left, int right) {
+  digitalWrite(a1, left >= 0);
+  digitalWrite(a2, left < 0);
+  digitalWrite(b1, right >= 0);
+  digitalWrite(b2, right < 0);
+  analogWrite(pwmA, left < 0 ? -left : left);
+  analogWrite(pwmB, right < 0 ? -right : right);
+}
+
+`
 export function roverLab(target: Target): Project {
   const p = motorLab(target),
     c = p.circuit,
@@ -281,7 +294,7 @@ export function roverLab(target: Target): Project {
     })
   }
   p.code =
-    p.code.slice(0, p.code.indexOf('void setup')) +
+    motorDeclarations(target) +
     `const int trig = ${trig}, echo = ${echo};
 const int irL = ${left}, irR = ${right};
 const int encL = ${encL}, encR = ${encR};
@@ -322,16 +335,7 @@ void setup() {
   digitalWrite(standbyPin, HIGH);
 }
 
-void wheels(int left, int right) {
-  digitalWrite(a1, left >= 0);
-  digitalWrite(a2, left < 0);
-  digitalWrite(b1, right >= 0);
-  digitalWrite(b2, right < 0);
-  analogWrite(pwmA, left < 0 ? -left : left);
-  analogWrite(pwmB, right < 0 ? -right : right);
-}
-
-void loop() {
+${wheelFunction}void loop() {
   digitalWrite(trig, HIGH);
   delayMicroseconds(10);
   digitalWrite(trig, LOW);
