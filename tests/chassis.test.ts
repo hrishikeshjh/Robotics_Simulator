@@ -95,3 +95,14 @@ test('a powered jam draws current, reports an impact and releases on cutoff', ()
   advanceRover(s, c, [0, 0], 2000)
   assert.equal(s.contactForce, 0)
 })
+
+test('odometry diverges on ice and rotation has signed yaw', () => {
+  const c = custom(),
+    s = pose(c)
+  c.chassis.friction = 0.1
+  advanceRover(s, c, [6, 6], 160000)
+  assert.ok(s.odometry > s.travel && s.acceleration > 0)
+  assert.equal(s.yawRate, 0)
+  advanceRover(s, c, [6, -6], 300000)
+  assert.ok(s.yawRate > 0)
+})

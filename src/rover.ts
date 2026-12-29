@@ -150,6 +150,10 @@ export function pose(c?: Course) {
     pan: 0,
     ir: [0, 0],
     travel: 0,
+    velocity: 0,
+    acceleration: 0,
+    yawRate: 0,
+    odometry: 0,
     impact: 0,
     contactForce: 0,
     hits: 0,
@@ -271,6 +275,11 @@ export function advanceRover(
           Math.min(1, (Math.abs(volts[0]) + Math.abs(volts[1])) / 12)
         : 0
     }
+    const velocity = blocked ? 0 : move / dt
+    s.acceleration = (velocity - s.velocity) / dt / 100
+    s.velocity = velocity
+    s.yawRate = blocked && panels ? 0 : ((turn / dt) * 180) / Math.PI
+    s.odometry += Math.abs(((s.left + s.right) * Math.PI * c.radius * dt) / 60)
     s.blocked = blocked
     if (!blocked) {
       s.x = x
