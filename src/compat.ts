@@ -44,7 +44,8 @@ export class Hardware {
     const c=this.circuit, s=this.rover
     if (!c?.course || !s) return
     const mount = c.course.sonarServo
-    s.pan = mount ? (this.motion[mount] ?? 90) - 90 : 0
+    s.angles={...this.motion}
+    s.pan = mount && !c.course.chassis?.joints?.some(j=>j.id==='sonar'&&j.servo===mount) ? (this.motion[mount] ?? 90) - 90 : 0
     sampleWorld(s,c.course)
     if(c.course.manual)return
     for (const d of this.devices){

@@ -1,6 +1,7 @@
+import { validAssembly, wheels, type Assembly } from './assembly.ts'
 // Centimetres relative to the axle midpoint. Positive z is right.
 export type Panel = { x: number; z: number; length: number; width: number }
-export type Chassis = {
+export type Chassis = Assembly & {
   panels: Panel[]
   track: number
   sonarX: number
@@ -30,6 +31,7 @@ export function validChassis(v: Chassis) {
   const inRange = (n: number, min: number, max: number) => Number.isFinite(n) && n >= min && n <= max
   return (
     !!v &&
+    validAssembly(v) &&
     Array.isArray(v.panels) &&
     v.panels.length >= 1 &&
     v.panels.length <= 12 &&
@@ -54,9 +56,13 @@ export function validChassis(v: Chassis) {
   )
 }
 
-export function sonarOrigin(s: { x: number; z: number; yaw: number }, c?: Chassis) {
-  const x = c?.sonarX ?? 7,
-    z = c?.sonarZ ?? 0,
+export function sonarOrigin(
+  s: { x: number; z: number; yaw: number },
+  c?: Chassis,
+  mount?: { x: number; z: number },
+) {
+  const x = mount?.x ?? c?.sonarX ?? 7,
+    z = mount?.z ?? c?.sonarZ ?? 0,
     dx = Math.cos(s.yaw),
     dz = Math.sin(s.yaw)
   return { x: s.x + dx * x - dz * z, z: s.z + dz * x + dx * z }
@@ -86,7 +92,7 @@ export function contact(
 export function footprint(c: Chassis, radius: number) {
   return [
     ...c.panels,
-    ...[-1, 1].map((side) => ({ x: 0, z: (side * c.track) / 2, length: radius * 2, width: 3.8 })),
+    ...wheels(c.drive).map(({ x, side }) => ({ x, z: (side * c.track) / 2, length: radius * 2, width: 3.8 })),
   ]
 }
 

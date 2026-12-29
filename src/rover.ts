@@ -1,3 +1,4 @@
+import { resolveMounts, steering, type Angles } from './assembly.ts'
 import { traction, contact, footprint, sonarOrigin, validChassis, type Chassis } from './chassis.ts'
 import { discharge, validPack, type Pack } from './pack.ts'
 import type { Circuit } from './circuit.ts'
@@ -148,6 +149,7 @@ export function pose(c?: Course) {
     ticks: [0, 0],
     range: 0,
     pan: 0,
+    angles: {} as Angles,
     ir: [0, 0],
     travel: 0,
     velocity: 0,
@@ -169,15 +171,20 @@ export type Pose = ReturnType<typeof pose>
 export function sampleWorld(s: Pose, c: Course, boxes = walls(c)) {
   const dx = Math.cos(s.yaw),
     dz = Math.sin(s.yaw)
-  const origin = sonarOrigin(s, c.chassis)
-  const bearing = s.yaw + (((c.sonarAngle ?? 0) + s.pan) * Math.PI) / 180
+  const mounts = resolveMounts(c.chassis, s.angles)
+  const sonar = mounts.get('sonar')
+  const origin = sonarOrigin(s, c.chassis, sonar)
+  const bearing = s.yaw + (sonar?.angle ?? 0) + (((c.sonarAngle ?? 0) + s.pan) * Math.PI) / 180
   const sx = Math.cos(bearing),
     sz = Math.sin(bearing)
   s.range = clamp(Math.min(...boxes.map((b) => ray(origin.x + sx * 2, origin.z + sz * 2, sx, sz, b))), 2, 400)
   const half = (c.spacing ?? 3.6) / 2
-  s.ir = [-half, half].map((k) =>
-    Number(onLine(c.line, s.x + dx * c.offset - dz * k, s.z + dz * c.offset + dx * k)),
-  )
+  s.ir = [-half, half].map((k, i) => {
+    const m = mounts.get(i ? 'line-right' : 'line-left')
+    const x = m?.x ?? c.offset,
+      z = m?.z ?? k
+    return Number(onLine(c.line, s.x + dx * x - dz * z, s.z + dz * x + dx * z))
+  })
   const lost = c.line.length > 1 && !s.ir[0] && !s.ir[1]
   if (lost && !s.lost) s.departures++
   s.lost = lost
@@ -195,6 +202,8 @@ export function advanceRover(
 ) {
   const panels = c.chassis && footprint(c.chassis, c.radius)
   const boxes = walls(c)
+  const driveMode = c.chassis?.drive
+  const steer = steering(driveMode, s.angles)
   for (let elapsed = 0; elapsed < us;) {
     const step = Math.min(c.chassis ? 1000 : 2000, us - elapsed),
       dt = step / 1e6
@@ -237,7 +246,11 @@ export function advanceRover(
         s.slip += Math.abs(speedAtRim - s.ground[i]) / 2
       }
       move = ((s.ground[0] + s.ground[1]) * dt) / 2
-      turn = ((s.ground[0] - s.ground[1]) * dt) / c.chassis.track
+      turn =
+        driveMode?.kind === 'steer'
+          ? (move * Math.tan(steer)) / driveMode.wheelbase
+          : ((s.ground[0] - s.ground[1]) * dt) /
+            (c.chassis.track + (driveMode?.kind === 'skid' ? driveMode.wheelbase * 0.25 : 0))
     }
     const projected = move * Math.cos(incline)
     const x = s.x + projected * Math.cos(s.yaw + turn / 2),

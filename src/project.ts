@@ -1,3 +1,4 @@
+import { pruneAssembly } from './assembly.ts'
 import { controllerType } from './controllers.ts'
 import { validCourse } from './rover.ts'
 import { breadStrip, validBlocks, socketMap } from './blocks.ts'
@@ -23,7 +24,7 @@ export function clearBreadboard(project: Project): Project {
     circuit.course = { ...circuit.course }
     delete circuit.course.sonarServo
   }
-  return { ...project, circuit }
+  return { ...project, circuit: pruneAssembly(circuit) }
 }
 
 export function projectRecord({ name, code, circuit, lab, planned, python, language }: Project) {
@@ -142,7 +143,7 @@ export function readProject(text: string): Project {
     ...(data.planned ? { planned: data.planned } : {}),
     name: data.name,
     code: data.code,
-    circuit: data.circuit,
+    circuit: pruneAssembly(data.circuit),
     ...(data.lab ? { lab: data.lab } : {}),
   }
 }
