@@ -1,3 +1,5 @@
+import { PortPanel } from './PortPanel'
+import { portSpec } from './ports'
 import { SegmentPanel } from './SegmentPanel'
 import { displayType } from './segments'
 import { extraBehavior } from './behavior'
@@ -807,6 +809,7 @@ export function BlockInspector({
               : 'Pin model'}{' '}
         · {b.pins.length} terminals
       </small>
+      {portSpec(b) && <PortPanel block={b} wiring={wiring} bus={bus} change={change} />}
       <SegmentPanel block={b} read={read} />
       {controllerType(b) && canActivate && (
         <button
@@ -877,6 +880,7 @@ export function BlockInspector({
         !b.component &&
         !rail &&
         !displayType(b) &&
+        !portSpec(b) &&
         (!compactDriver(b.name) || b.path) &&
         !chip(b) &&
         b.name !== matrixName &&
@@ -1126,7 +1130,7 @@ export function BlockInspector({
             value={note}
             onChange={(e) => setNote(e.target.value)}
             onBlur={() => {
-              if (note !== b.note) change({ ...b, note }, false)
+              if (note !== b.note) change({ ...b, note }, portSpec(b)?.kind === 'radio')
             }}
           />
         </label>

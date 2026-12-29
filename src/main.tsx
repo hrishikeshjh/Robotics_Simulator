@@ -262,6 +262,7 @@ function App({ initial }: { initial: Workspace }) {
   const part = circuit.parts.find((p) => p.id === selected)
   const device = devices.find((d) => d.id === selected)
   const block = circuit.blocks?.find((b) => b.id === selected)
+  const simLibrary=/^\s*#include\s*[<"]Simtronix\.h[>"]/m.test(code)
   const activeBoard=circuit.controller?controllerType(circuit.blocks?.find(b=>b.id===circuit.controller)):undefined
   const compat = target === 'esp32' || devices.length > 0 || !!circuit.blocks?.length
   const inRun = ['Running', 'Compiling', 'Paused'].includes(status)
@@ -1251,7 +1252,7 @@ function App({ initial }: { initial: Workspace }) {
                 <Library />
                 <span>Libraries</span>
               </Button>
-              <Button title="Verify sketch" onClick={() => run(true)} disabled={inRun||py||!!activeBoard&&previewOnly(activeBoard)}>
+              <Button title="Verify sketch" onClick={() => run(true)} disabled={inRun||py||simLibrary||!!activeBoard&&previewOnly(activeBoard)}>
                 <FileCode2 />
               </Button>
               <Button title="Download sketch" onClick={() => download(py?'main.py':'sketch.ino',py?project.python!:code)}>
@@ -1324,7 +1325,7 @@ function App({ initial }: { initial: Workspace }) {
             {compat && !py && (
               <div className="modelBar">
                 <span title="Run uses WebAssembly models. Verify uses the selected Arduino toolchain.">
-                  {activeBoard?controllers[activeBoard].name:target === 'uno' ? 'Uno' : 'ESP32'} · API simulation{!!activeBoard&&previewOnly(activeBoard)?' · No native build':''}
+                  {activeBoard?controllers[activeBoard].name:target === 'uno' ? 'Uno' : 'ESP32'} · API simulation{simLibrary||!!activeBoard&&previewOnly(activeBoard)?' · No native build':''}
                 </span>
                 {!activeBoard&&<button title="Generate project sketch" onClick={() => setPopup('generate')}>
                   <FilePlus2 size={15} />

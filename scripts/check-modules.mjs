@@ -1,0 +1,81 @@
+import { chromium } from 'playwright'
+import assert from 'node:assert/strict'
+const address = process.env.APP || 'http://127.0.0.1:5173/'
+assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(new URL(address).hostname))
+const browser = await chromium.launch({
+  headless: !process.env.HEADED,
+  executablePath: process.env.CHROME_BIN,
+  args: process.env.HEADED ? ['--enable-features=Vulkan'] : ['--enable-unsafe-swiftshader'],
+})
+const p = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+p.setDefaultTimeout(15000)
+const errors = []
+p.on('pageerror', (e) => errors.push(e.message))
+const click = (name) => p.getByRole('button', { name, exact: true }).click()
+const label = (name) => p.getByLabel(name, { exact: true })
+const examples = async () => {
+  await click('Project menu')
+  await click('Projects & history')
+  await click('Examples')
+}
+const open = async (name) => {
+  await examples()
+  await p.getByRole('button', { name }).click()
+  await click('Open local copy')
+}
+const shot = async (name) => {
+  if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + '/' + name + '.png' })
+}
+const output = p.locator('.serial pre')
+const inspect = async (name) => {
+  await click('Add parts')
+  await click('On bench')
+  await label('Search parts').fill(name)
+  await p.locator('.inventoryRows button').first().click()
+}
+try {
+  await p.route('**/api/auth/projects', (r) => r.fulfill({ json: { items: [] } }))
+  await p.goto(address)
+  await click('Skip tour')
+  await open(/ST7735/)
+  await click('Run simulation')
+  await inspect('ST7735')
+  await p.waitForFunction(
+    () =>
+      document.querySelector('.portView canvas')?.getContext('2d').getImageData(1, 1, 1, 1).data[3] === 255,
+  )
+  await shot('port-screen')
+  await click('Stop simulation')
+  await open(/DS18B20/)
+  await click('Run simulation')
+  await output.getByText(/sample:23.0000/).waitFor()
+  await inspect('DS18B20')
+  await label('Temperature (°C)').fill('38.5')
+  await output.getByText(/sample:38.5000/).waitFor()
+  await shot('port-sensor')
+  await click('Stop simulation')
+  await open(/HC-05/)
+  await click('Run simulation')
+  await inspect('HC-05')
+  await label('Note').fill('Ready')
+  await click('Send to sketch')
+  await p.locator('.portView pre').getByText('Ready').waitFor()
+  await shot('port-radio')
+  await click('Stop simulation')
+  for (const title of ['ESP32-C3', 'ESP32-S3', 'ESP32-C6', 'Arduino UNO', 'ESP32 DevKitC']) {
+    await open(new RegExp(title + ' · ADC blink'))
+    await click('Run simulation')
+    await output.getByText(/adc:512 interval_ms:465/).waitFor()
+    await click('Stop simulation')
+  }
+  assert.deepEqual(errors, [])
+  console.log(
+    'Verified TFT pixels, live sensor changes, radio messages and five additional controller previews.',
+  )
+} catch (e) {
+  await shot('module-error')
+  console.error((await p.locator('body').innerText()).slice(-620))
+  throw e
+} finally {
+  await browser.close()
+}

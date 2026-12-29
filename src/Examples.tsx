@@ -1,3 +1,5 @@
+import { ports } from './ports'
+import { portLab } from './portLab'
 import { digitLab } from './digitLab'
 import { climateLab } from './climateLab'
 import { controllerLab } from './controllerLab'
@@ -29,6 +31,9 @@ const builtins = [
   ...profileKeys.map(
     (key) =>
       [controllers[key].name + ' · ADC blink', (target: Target) => controllerLab(key, target)] as const,
+  ),
+  ...Object.keys(ports).map(
+    (name) => [name + ' · SimPort', (target: Target) => portLab(name, target)] as const,
   ),
 ] as const
 const catalog = () => request<{ items: PackageInfo[] }>('packages')

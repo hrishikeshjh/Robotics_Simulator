@@ -807,3 +807,7 @@ aside {
 .matrixDisplay i{aspect-ratio:1;border-radius:50%;background:#3b2932}
 .matrixDisplay i.lit{background:#ff6850;box-shadow:0 0 9px #ff3a1d}
 .serialPlot select {margin-right:8px;border:1px solid var(--border);border-radius:5px;color:var(--secondary);font-size:12px;padding:2px 3px}
+.portView {display:grid;gap:7px;margin:10px 0;overflow-wrap:anywhere}
+.portView code {font-size:12px;background:#eaf1ff;color:#1c4daa;border-radius:5px;padding:6px}
+.portView pre {white-space:pre-wrap;overflow-wrap:anywhere;min-width:0;max-height:110px;overflow:auto}
+.portView canvas {border:5px solid #1c2d44;box-shadow:0 2px 6px #15254433}
