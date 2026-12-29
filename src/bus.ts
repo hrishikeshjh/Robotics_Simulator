@@ -1,3 +1,4 @@
+import type { PortFrame } from './ports.ts'
 import { Instrument, instruments, busPins } from './instruments.ts'
 import { defaultModel } from './electronics.ts'
 import { Climate, climateChips } from './climate.ts'
@@ -67,6 +68,7 @@ export function busStatus(
 }
 const hex = (value: number) => value.toString(16).toUpperCase().padStart(2, '0')
 export type BusFrame = {
+  ports?: Record<string, PortFrame>
   matrix: Record<string, Uint8Array>
   log: string[]
   lcd: Record<string, string>

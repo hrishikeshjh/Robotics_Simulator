@@ -1,3 +1,4 @@
+import { portSpec } from './ports.ts'
 import { electrical } from './benchExtras.ts'
 import { digitalKinds } from './digital.ts'
 import { displayType } from './segments.ts'
@@ -27,6 +28,7 @@ export function extraBehavior(item: Reference) {
 }
 export function behavior(item: Reference) {
   if (item.path) return
+  if (portSpec(item)) return 'Simtronix API · Wired ' + portSpec(item)!.kind + ' example'
   const rail = regulator(item)
   if (rail) return 'Regulator · ' + rail.out + ' V output'
   if (compactDriver(item.name)) return 'Dual H-bridge · Averaged PWM'

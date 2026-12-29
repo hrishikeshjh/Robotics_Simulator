@@ -1,3 +1,4 @@
+import {PortHub} from './ports.ts'
 import {DigitalChip,digitalKinds} from './digital.ts'
 import {logicRail} from './blocks.ts'
 import {controllers,controllerType,mappedPin} from './controllers.ts'
@@ -65,6 +66,7 @@ export class Hardware {
   private solved?:ReturnType<typeof solveBench>
   setCircuit(c:Circuit){
     this.circuit=c
+    this.ports.update(c)
     this.solved=undefined
     if(c.course){
       this.rover??=pose(c.course)
@@ -78,6 +80,7 @@ export class Hardware {
     if(this.busOutputs.length)this.syncOutputs()
     this.sampleChips()
   }
+  ports=new PortHub()
   private digital=new Map<string,DigitalChip>()
   private chipPins=new Set<string>()
   private sampleChips(){
@@ -118,6 +121,7 @@ export class Hardware {
   }
   constructor(t: Target, devices: Device[], circuit?:Circuit) {
     this.circuit=circuit
+    if(circuit)this.ports.update(circuit)
     this.bus=new Bus(t)
     this.target = t
     this.devices = devices
@@ -260,6 +264,10 @@ export class Hardware {
       return kind===1?Math.round(1023*Math.min(1,Math.max(0,volts/active.spec.rail))):Number(volts>=active.spec.rail/2)
     }
     if (kind === 1 && this.target === 'uno' && pin >= 0 && pin <= 5) pin += 14
+    if(kind>=20&&kind<=27){
+      const net=this.network()
+      return this.circuit&&net?this.ports.access(kind,pin,arg,this.circuit,net):kind===22?-1:NaN
+    }
     if(kind===17)return this.bus.duration
     if(kind===18){this.bus.period=arg===400000?2.5:10;return 0}
     if(kind>=10&&kind<=16){
@@ -410,8 +418,9 @@ export async function runModel(
           rpm: hw.velocities,
           rover: hw.rover,
           steps: hw.steps,
-          bus: hw.bus.dirty?hw.bus.frame:undefined,
+          bus: hw.bus.dirty||hw.ports.dirty?{...hw.bus.frame,ports:hw.ports.frames}:undefined,
         })
+        hw.ports.dirty=false
         hw.bus.dirty=false
         hw.serial = ''
         await sleep(elapsed)

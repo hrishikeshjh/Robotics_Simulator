@@ -1,9 +1,13 @@
+import { portSpec } from './ports.ts'
 import type { Block } from './blocks.ts'
 import type { Reference } from './inventory.ts'
 import { profiles } from './profiles.ts'
 export type Control = { label: string; min: number; max: number; initial: number; step: number }
 export function adjustment(b: Reference): Control | undefined {
   if (b.path) return
+  const port = portSpec(b)
+  if (port?.label)
+    return { label: port.label, min: port.min!, max: port.max!, initial: port.initial!, step: port.step! }
   if (b.name === 'Soldered board') return { label: 'Solder mask', min: 0, max: 255, initial: 0, step: 1 }
   if (b.name === 'Rotary Encoder Knob with Push Button')
     return { label: 'Encoder position', min: 0, max: 79, initial: 0, step: 1 }
