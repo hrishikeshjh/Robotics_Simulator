@@ -37,6 +37,18 @@ try {
   await p.route('**/api/auth/projects', (r) => r.fulfill({ json: { items: [] } }))
   await p.goto(address)
   await click('Skip tour')
+  await open(/Rover measurement run/)
+  await click('Run simulation')
+  await output.getByText(/Pause and compare the trace/).waitFor()
+  await shot('rover-bench')
+  await click('Stop simulation')
+  await open(/VL53L0X · Wire/)
+  await click('Run simulation')
+  await output.getByText(/bytes 1 194/).waitFor()
+  await inspect('VL53L0X')
+  await label('Range · mm').fill('1000')
+  await output.getByText(/bytes 3 232/).waitFor()
+  await click('Stop simulation')
   await open(/ST7735/)
   await click('Run simulation')
   await inspect('ST7735')
@@ -85,7 +97,7 @@ try {
   await click('Stop simulation')
   assert.deepEqual(errors, [])
   console.log(
-    'Verified TFT pixels, live sensor changes, radio messages and five additional controller previews.',
+    'Verified rover load steps, live I²C range, TFT pixels, sensor changes, radio, controllers, RC plots and flyback.',
   )
 } catch (e) {
   await shot('module-error')
