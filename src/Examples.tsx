@@ -1,3 +1,4 @@
+import { instrumentExamples } from './instrumentLab'
 import { measurementLab } from './measurementLab'
 import { rcLab } from './transients'
 import { ports } from './ports'
@@ -36,6 +37,7 @@ const builtins = [
     (key) =>
       [controllers[key].name + ' · ADC blink', (target: Target) => controllerLab(key, target)] as const,
   ),
+  ...instrumentExamples,
   ...Object.keys(ports).map(
     (name) => [name + ' · SimPort', (target: Target) => portLab(name, target)] as const,
   ),
