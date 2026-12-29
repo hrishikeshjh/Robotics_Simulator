@@ -1,3 +1,4 @@
+import { rcLab } from './transients'
 import { ports } from './ports'
 import { portLab } from './portLab'
 import { digitLab } from './digitLab'
@@ -19,6 +20,7 @@ import { encodeProject, readProject, type Project } from './project'
 import { request } from './projectApi'
 
 const builtins = [
+  ['RC charge and discharge', rcLab],
   ['BH1750 + LCD', lightLab],
   ['SHT40 climate alarm', climateLab],
   ['Full adder · Logic package', adderLab],

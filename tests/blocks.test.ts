@@ -30,11 +30,11 @@ function roundTrip(c: Circuit) {
   return readProject(encodeProject({ name: 'Test', code: '', circuit: c })).circuit
 }
 
-test('all 243 picker entries have a placement path, terminal coordinates and a valid save format', () => {
+test('all 247 picker entries have a placement path, terminal coordinates and a valid save format', () => {
   const names = readFileSync(new URL('../src/parts-inventory.txt', import.meta.url), 'utf8')
     .trim()
     .split('\n')
-  assert.equal(profiles.size, 205)
+  assert.equal(profiles.size, 209)
   for (const name of names) {
     if (benchModel({ name }) || name === 'Resistor' || /^LED Two Pin \((Red|Blue|Green|Yellow)\)$/.test(name))
       continue

@@ -1,3 +1,5 @@
+import {charge,winding} from './transients.ts'
+import {defaultModel,parameter} from './electronics.ts'
 import {PortHub} from './ports.ts'
 import {DigitalChip,digitalKinds} from './digital.ts'
 import {logicRail} from './blocks.ts'
@@ -325,6 +327,21 @@ export class Hardware {
     return kind === 4 ? d.value : d.humidity
   }
   advance(dt: number) {
+    const circuit=this.circuit
+    if(circuit?.blocks?.length){
+      if(charge(circuit,this.pins,this.modes,dt))this.solved=undefined
+      for(const b of circuit.blocks){
+        if(b.name==='GPS route replay'&&defaultModel(b)){
+          this.ports.meters.set(b.id,(this.ports.meters.get(b.id)??0)+parameter(b)*dt/1e6)
+        }
+        if(b.name==='Motor winding lab'&&defaultModel(b)){
+          const net=this.network()!
+          const input=net.read(b.id+':3'),v=net.read(b.id+':1')
+          const volts=typeof input==='number'&&input>=2&&typeof v==='number'&&net.net(b.id+':2')===net.net('GND')?v:0
+          this.ports.coils.set(b.id,winding(this.ports.coils.get(b.id)?.current??0,volts,parameter(b)===1 ? 0.7 : 24,dt))
+        }
+      }
+    }
     for (const d of this.devices) {
       if (d.model === 'SG90') {
         const angle = this.motion[d.id] ?? 90,

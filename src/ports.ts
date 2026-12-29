@@ -4,7 +4,7 @@ import type { Circuit, evaluate } from './circuit.ts'
 import { gpio } from './hardware.ts'
 type Spec = {
   lines: string
-  kind: 'rgb' | 'gray' | 'ink' | 'mono' | 'bar' | 'digits' | 'text' | 'radio' | 'sensor'
+  kind: 'gps' | 'winding' | 'rgb' | 'gray' | 'ink' | 'mono' | 'bar' | 'digits' | 'text' | 'radio' | 'sensor'
   width?: number
   height?: number
   label?: string
@@ -30,6 +30,25 @@ const sensor = (lines: string, label: string, min: number, max: number, initial:
 })
 const radio: Spec = { kind: 'radio', lines: 'TX RX' }
 export const ports: Record<string, Spec> = {
+  'GPS route replay': {
+    kind: 'gps',
+    lines: 'TX RX',
+    label: 'Route speed (m/s)',
+    min: 0,
+    max: 30,
+    initial: 5,
+    step: 1,
+  },
+  'LoRa link': { ...radio, label: 'Virtual channel', min: 0, max: 15, initial: 1, step: 1 },
+  'Motor winding lab': {
+    kind: 'winding',
+    lines: 'IN',
+    label: 'Flyback diode (0 off, 1 on)',
+    min: 0,
+    max: 1,
+    initial: 1,
+    step: 1,
+  },
   '1.8" ST7735 TFT Display (128x160 SPI)': rgb(128, 160),
   '2.0" ST7789 IPS TFT Display (240x320 SPI)': rgb(240, 320),
   '2.9" Greyscale eInk': { ...rgb(296, 128), kind: 'gray' },
@@ -104,6 +123,8 @@ export class PortHub {
   private last = new Map<string, number>()
   private selected: number[] = []
   frames: Record<string, PortFrame> = {}
+  coils = new Map<string, { current: number; voltage: number }>()
+  meters = new Map<string, number>()
   dirty = false
   private lookup(ids: number[], c: Circuit, net: Net) {
     const lines = ids.map((i) => net.net(gpio(i, c.target ?? 'uno')))
@@ -155,6 +176,17 @@ export class PortHub {
     const w = spec.width ?? 1,
       h = spec.height ?? 1
     if (kind === 23) {
+      if (spec.kind === 'winding') {
+        const coil = this.coils.get(b.id)
+        return (arg ? coil?.voltage : coil?.current) ?? 0
+      }
+      if (spec.kind === 'gps') {
+        // Four 100 metre legs around a local square, starting due east.
+        const t = (this.meters.get(b.id) ?? 0) % 400
+        const east = Math.max(0, Math.min(100, t, 300 - t)),
+          north = Math.max(0, Math.min(100, t - 100, 400 - t))
+        return arg === 0 ? 37 + north / 111320 : -122 + east / (111320 * Math.cos((37 * Math.PI) / 180))
+      }
       if (spec.kind === 'radio') return this.incoming.get(b.id)?.shift() ?? -1
       if (spec.kind !== 'sensor') return NaN
       return b.setting ?? spec.initial!
@@ -166,6 +198,11 @@ export class PortHub {
       f.text = ((f.text ?? '') + String.fromCharCode(byte)).slice(-160)
       for (const peer of c.blocks ?? []) {
         if (peer.id === b.id || portSpec(peer)?.kind !== 'radio' || !Array.isArray(portWiring(peer, net)))
+          continue
+        if (
+          (peer.name === 'LoRa link' || b.name === 'LoRa link') &&
+          (peer.name !== b.name || (b.setting ?? 1) !== (peer.setting ?? 1))
+        )
           continue
         if (peer.name !== b.name && !peer.name.startsWith('Phone') && !b.name.startsWith('Phone')) continue
         this.incoming.set(peer.id, [...(this.incoming.get(peer.id) ?? []), byte].slice(-256))

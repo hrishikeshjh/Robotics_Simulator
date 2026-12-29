@@ -16,6 +16,8 @@ import { stepperDriver } from './stepper.ts'
 // Search results from the external documentation index always use custom I/O.
 export function extraBehavior(item: Reference) {
   if (item.path) return
+  if (item.name === 'Capacitor')
+    return 'RC model · Ground − and wire + through a resistor to a GPIO or supply.'
   if (Object.hasOwn(electrical, item.name)) return electrical[item.name]
   if (Object.hasOwn(digitalKinds, item.name)) return digitalKinds[item.name]
   if (displayType(item)) return 'LED display · Live segment voltages'

@@ -1,5 +1,9 @@
 // Logical terminals for prototyping. Order is schematic, not a physical footprint.
 export const profiles = new Map<string,string>([
+  ["Capacitor","io + −"],
+  ["Motor winding lab","io VCC GND IN"],
+  ["GPS route replay","io VCC GND TX RX"],
+  ["LoRa link","io VCC GND TX RX"],
   ["Half Breadboard", "bread 30"],
   ["Full Breadboard", "bread 63"],
   ["Mini Breadboard", "bread 17"],

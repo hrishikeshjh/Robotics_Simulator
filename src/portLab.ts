@@ -33,7 +33,20 @@ export function portLab(name: string, target: Target): Project {
   const w = spec.width ?? 1,
     h = spec.height ?? 1
   let body = ''
-  if (spec.kind === 'sensor') body = 'Serial.print("sample:");\n  Serial.println(port.read(), 4);'
+  if (spec.kind === 'gps')
+    body = `Serial.print("latitude:");
+  Serial.print(port.read(0),6);
+  Serial.print(" longitude:");
+  Serial.println(port.read(1),6);`
+  else if (spec.kind === 'winding')
+    body = `// 120 mH, 12 ohm model. Toggle the diode on U1.
+  digitalWrite(${pins[0]},frame%100<50?HIGH:LOW);
+  delay(1);
+  Serial.print("amps:");
+  Serial.print(port.read(0),4);
+  Serial.print(" winding_V:");
+  Serial.println(port.read(1),2);`
+  else if (spec.kind === 'sensor') body = 'Serial.print("sample:");\n  Serial.println(port.read(), 4);'
   else if (spec.kind === 'radio') {
     b.note = 'Ping'
     body =
@@ -65,7 +78,7 @@ export function portLab(name: string, target: Target): Project {
 SimPort port(${pins.join(', ')});
 int frame = 0;
 void setup() {
-  Serial.begin(9600);
+  Serial.begin(9600);${spec.kind === 'winding' ? '\n  pinMode(' + pins[0] + ', OUTPUT);' : ''}
 }
 void loop() {
   if (!port.begin()) {
@@ -75,7 +88,7 @@ void loop() {
   }
   ${body}
   frame = (frame+1)%10000;
-  delay(${spec.kind === 'radio' ? 40 : 200});
+  ${spec.kind === 'winding' ? '' : 'delay(' + (spec.kind === 'radio' ? 40 : 200) + ');'}
 }
 `,
   }

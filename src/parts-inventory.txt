@@ -241,3 +241,7 @@ XL4015 Buck Converter
 XL6009 Boost Converter
 XT60 Connector Pair (Male + Female, Plugged)
 YF-S201 Water Flow Sensor (G1/2)
+Capacitor
+Motor winding lab
+GPS route replay
+LoRa link

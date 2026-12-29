@@ -39,7 +39,14 @@ for (const [name, spec] of Object.entries(ports))
       ex.flux_setup()
       ex.flux_loop()
       assert.doesNotMatch(message, /Check power/)
-      if (spec.kind === 'sensor') {
+      if (spec.kind === 'gps') {
+        assert.deepEqual(samples, [37, -122])
+        ex.flux_loop()
+        assert.ok(samples[3] > -122)
+      } else if (spec.kind === 'winding') {
+        assert.ok(samples[0] > 0)
+        assert.equal(samples[1], 3.3)
+      } else if (spec.kind === 'sensor') {
         assert.equal(samples[0], spec.initial)
         b.setting = spec.max
         hw.setCircuit(c)

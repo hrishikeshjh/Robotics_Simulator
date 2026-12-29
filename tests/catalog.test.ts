@@ -17,8 +17,8 @@ const lines = (file: string) =>
 const entries = lines('parts-inventory')
 const paths = lines('component-paths')
 test('stable picker inventory and documentation URLs stay distinct from runnable models', () => {
-  assert.equal(new Set(entries).size, 243)
-  assert.equal(entries.length, 243)
+  assert.equal(new Set(entries).size, 247)
+  assert.equal(entries.length, 247)
   assert.ok(paths.length >= 14131)
   assert.ok(paths.every((p) => validPath.test(p)))
   assert.equal(new Set(paths.map((p) => referenceKey(fromPath(p)))).size, paths.length)
@@ -156,8 +156,8 @@ import { profiles } from '../src/profiles.ts'
 import { behavior } from '../src/behavior.ts'
 test('catalog behavior descriptions distinguish active models and generic I/O with the same name', () => {
   const modules = entries.filter((n) => profiles.get(n)?.startsWith('io '))
-  assert.equal(modules.length, 114)
-  assert.equal(modules.filter((name) => behavior({ name })).length, 114)
+  assert.equal(modules.length, 118)
+  assert.equal(modules.filter((name) => behavior({ name })).length, 118)
   for (const name of modules) assert.equal(behavior({ name, path: paths[0] }), undefined)
   assert.match(behavior({ name: 'Raspberry Pi Pico' })!, /Controller/)
   assert.match(behavior({ name: 'BTS7960 Motor Driver (IBT-2)' })!, /PWM/)

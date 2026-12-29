@@ -5,6 +5,7 @@ import { profiles } from './profiles.ts'
 export type Control = { label: string; min: number; max: number; initial: number; step: number }
 export function adjustment(b: Reference): Control | undefined {
   if (b.path) return
+  if (b.name === 'Capacitor') return { label: 'Capacitance (µF)', min: 1, max: 1000, initial: 10, step: 1 }
   const port = portSpec(b)
   if (port?.label)
     return { label: port.label, min: port.min!, max: port.max!, initial: port.initial!, step: port.step! }
