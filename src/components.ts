@@ -72,3 +72,20 @@ export const referenceComponents: Component[] = Object.entries({
   version: '1.0.0',
   rows,
 }))
+
+export function logicOutputs(c: Component, read: (index: number) => unknown) {
+  const input = models[c.model].inputs,
+    voltage = read(0)
+  if (typeof voltage !== 'number' || voltage < 2.7 || voltage > 5.5 || read(1) !== 0) return
+  let row = 0
+  for (let i = 0; i < input.length; i++) {
+    const value = read(i + 2)
+    if (typeof value !== 'number' || value < 0 || value > voltage + 0.3) return
+    if (value >= voltage * 0.7) row |= 1 << i
+    else if (value > voltage * 0.3) return
+  }
+  return models[c.model].outputs.map((_, i) => ({
+    index: 2 + input.length + i,
+    value: c.rows[row] & (1 << i) ? voltage : 0,
+  }))
+}

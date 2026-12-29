@@ -32,3 +32,26 @@ test('a component survives uninstall and altered pin order cannot change behavio
     assert.throws(() => readProject(encodeProject(p)))
   }
 })
+
+import { solveBench } from '../src/blockSignals.ts'
+test('wired half adder drives sum and carry on both voltage rails', () => {
+  const component = referenceComponents[0]
+  const b = createBlock(start, { name: componentName(component), component })
+  for (const v of [3.3, 5]) {
+    const parts = [v === 5 ? '5V' : '3V3', 'GND1', 'D2', 'D3'].map((a, i) => ({
+      a,
+      b: 'U1:' + (i + 1),
+      id: 'w' + i,
+      kind: 'wire' as const,
+      color: '#332211',
+      ohms: 0,
+    }))
+    const c = { ...start, parts, blocks: [b] }
+    for (const n of [0, 1, 2, 3]) {
+      const net = solveBench(c, { D2: n & 1 ? v : 0, D3: n & 2 ? v : 0 })
+      assert.equal(net.read('U1:5'), n === 1 || n === 2 ? v : 0)
+      assert.equal(net.read('U1:6'), n === 3 ? v : 0)
+    }
+    assert.equal(typeof solveBench(c, { D2: v }).read('U1:5'), 'string')
+  }
+})

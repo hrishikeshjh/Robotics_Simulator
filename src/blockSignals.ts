@@ -1,3 +1,4 @@
+import { logicOutputs } from './components.ts'
 import { regulatedRails } from './regulators.ts'
 import { packVoltage, type PackState } from './pack.ts'
 import { allowed, type SketchPin } from './hardware.ts'
@@ -86,6 +87,20 @@ export function solveBench(
   const faults: Fault[] = []
   const regulated = regulatedRails(c, supply, pins, faults)
   if (regulated.size) supply = evaluate(parts, pins, c.target, modes)
+  const gates = c.blocks.filter((b) => b.component && b.drive.every((v) => v === null))
+  while (gates.length) {
+    const before = gates.length
+    for (let i = gates.length - 1; i >= 0; i--) {
+      const b = gates[i]
+      if (supply.net(terminal(b, 1)) !== supply.net('GND')) continue
+      const outputs = logicOutputs(b.component!, (j) => supply.read(terminal(b, j)))
+      if (!outputs) continue
+      for (const out of outputs) pins[terminal(b, out.index)] = out.value
+      gates.splice(i, 1)
+    }
+    if (gates.length === before) break
+    supply = evaluate(parts, pins, c.target, modes)
+  }
   if (!drivers.length) {
     supply.faults.push(...faults)
     supply.warning = supply.faults[0]?.message || ''
