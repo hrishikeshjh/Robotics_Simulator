@@ -80,10 +80,12 @@ export function recordMotion(
 }
 export function motionSeries(
   history: MotionPoint[],
-  mode: 'speed' | 'position' | 'distance' | 'force' | 'imu' | 'yaw',
+  mode: 'slip' | 'current' | 'speed' | 'position' | 'distance' | 'force' | 'imu' | 'yaw',
 ) {
   const keys = (
     {
+      slip: ['slip'],
+      current: ['amps'],
       speed: ['left', 'right'],
       position: ['x', 'z'],
       distance: ['odometry', 'travel'],

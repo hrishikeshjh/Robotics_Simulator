@@ -1,10 +1,15 @@
+import { TraceReview } from './TraceReview'
+import { createPortal } from 'react-dom'
 import { useState } from 'react'
 import { motionCsv, series, motionSeries, type MotionPoint } from './plot'
 const colors = ['#285ce7', '#e65412', '#0c8974', '#9146da', '#213047', '#ba2584']
 export function Plot({ serial, history }: { serial: string; history?: MotionPoint[] }) {
+  const [frozen, freeze] = useState<MotionPoint[]>()
   const [source, select] = useState('serial')
   const mode = history ? source : 'serial'
   const live =
+    mode === 'slip' ||
+    mode === 'current' ||
     mode === 'speed' ||
     mode === 'distance' ||
     mode === 'force' ||
@@ -20,6 +25,8 @@ export function Plot({ serial, history }: { serial: string; history?: MotionPoin
       <option value="speed">Wheel RPM</option>
       <option value="position">Position (cm)</option>
       <option value="distance">Odometer vs travel (cm)</option>
+      <option value="slip">Wheel slip (cm/s)</option>
+      <option value="current">Motor current (A)</option>
       <option value="force">Contact (N)</option>
       <option value="imu">Acceleration (m/s²)</option>
       <option value="yaw">Yaw rate (°/s)</option>
@@ -54,6 +61,13 @@ export function Plot({ serial, history }: { serial: string; history?: MotionPoin
             CSV
           </a>
         ) : null}
+        {live && history && history.length > 1 && (
+          <button className="compareTrace" onClick={() => freeze(history)}>
+            Compare
+          </button>
+        )}
+        {frozen &&
+          createPortal(<TraceReview history={frozen} close={() => freeze(undefined)} />, document.body)}
         {lines.map(({ name, values }, i) => (
           <span key={name} style={{ color: colors[i] }}>
             {name} {values.at(-1)}

@@ -65,6 +65,28 @@ try {
   const download = p.waitForEvent('download').catch(() => undefined)
   await p.locator('.serialPlot a').click()
   assert.equal((await download).suggestedFilename(), 'rover.csv')
+  await label('Plot source').selectOption('slip')
+  await click('Compare')
+  const csv = label('Measured CSV')
+  await csv.setInputFiles({
+    name: 'bad.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('time,amps\n0,0\n10,1\n'),
+  })
+  await p.getByText(/recognized measurement columns/).waitFor()
+  const points = Array.from({ length: 501 }, (_, i) => [i * 10, 1, 0, 0.4].join(',')).join('\n')
+  await csv.setInputFiles({
+    name: 'synthetic-test.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('ms,slip,contactForce,amps\n' + points),
+  })
+  await p.getByText('slip (cm/s)', { exact: true }).waitFor()
+  assert.equal(await p.locator('.traceReview tbody tr').count(), 3)
+  await shot('compare-measurements')
+  const errorsFile = p.waitForEvent('download')
+  await p.getByText('Download errors').click()
+  assert.equal((await errorsFile).suggestedFilename(), 'comparison.csv')
+  await click('Close comparison')
   await click('Stop simulation')
   await click('Serial plotter')
   await examples()

@@ -1,0 +1,60 @@
+.traceReview {
+  width: min(94vw, 520px);
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  padding: 20px;
+  color: #213047;
+  font-size: 13px;
+  line-height: 1.55;
+  box-shadow: 0 14px 52px #142a4c33;
+}
+.traceReview::backdrop {
+  background: #16274655;
+}
+.traceReview > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.traceReview h2 {
+  margin: 0;
+  font-size: 17px;
+}
+.traceReview input,
+.traceReview > code {
+  display: block;
+  width: 100%;
+  padding: 10px;
+  background: #edf4ff;
+  border-radius: 7px;
+  color: #164caa;
+  overflow-wrap: anywhere;
+}
+.traceReview table {
+  width: 100%;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  margin-top: 15px;
+  font-size: 12px;
+}
+.traceReview td,
+.traceReview th {
+  padding: 4px;
+  border-bottom: 1px solid #dce5f3;
+}
+.traceReview tr > :first-child {
+  text-align: left;
+}
+.traceReview [role='alert'] {
+  color: #ac3b20;
+}
+.traceReview a {
+  color: #134fc3;
+  font-weight: 600;
+}
+.serialPlot .compareTrace {
+  font-size: 12px;
+  padding: 2px 5px;
+  color: var(--secondary);
+  background: #edf4ff;
+}
