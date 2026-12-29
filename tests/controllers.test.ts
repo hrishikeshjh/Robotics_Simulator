@@ -61,3 +61,40 @@ for (const k of profileKeys)
     ex.flux_setup()
     assert.equal(pin, controllers[k].adc)
   })
+
+import { controllerLab } from '../src/controllerLab.ts'
+import { solveBench } from '../src/blockSignals.ts'
+for (const key of profileKeys)
+  test(key + ' compiles ADC Blink and changes the LED with a live dial', () => {
+    const p = readProject(encodeProject(controllerLab(key, 'uno')))
+    const c = p.circuit,
+      hw = new Hardware('uno', [], c)
+    const wasm = execFileSync('bash', ['simulator/simulate.sh', key.toUpperCase()], {
+      input: p.code,
+      encoding: 'utf8',
+    })
+    const counts: number[] = [],
+      currents: number[] = []
+    const ex = new WebAssembly.Instance(new WebAssembly.Module(new Uint8Array(Buffer.from(wasm, 'base64'))), {
+      env: {
+        drive: hw.drive,
+        sense: hw.sense,
+        clock_us: () => hw.us,
+        wait_us: (n: number) => {
+          hw.advance(n)
+          currents.push(solveBench(c, hw.pins).currents.l1 ?? 0)
+        },
+        number: (n: number) => counts.push(n),
+        message: () => {},
+      },
+    }).exports as Record<string, () => void>
+    ex.flux_setup()
+    for (const value of [0, 50, 100]) {
+      c.blocks![1].state = value
+      hw.setCircuit(c)
+      ex.flux_loop()
+    }
+    assert.deepEqual(counts, [0, 80, 512, 465, 1023, 850])
+    assert.ok(currents[0] > 0)
+    assert.equal(currents[1], 0)
+  })

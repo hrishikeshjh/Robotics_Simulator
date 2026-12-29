@@ -1,3 +1,4 @@
+import {controllerType,controllers} from './controllers.ts'
 import {verifyComponent,componentName,componentPins,type Component} from './components.ts'
 import {chip} from './bus.ts'
 import { profiles } from './profiles.ts'
@@ -211,7 +212,8 @@ export function copper(c: Circuit, read?: (pin: string) => unknown) {
 }
 export function sources(c: Circuit) {
   const out: Record<string, number> = {}
-  const supply = c.target === 'esp32' ? 3.3 : 5
+  const key=c.controller&&controllerType(c.blocks?.find(b=>b.id===c.controller))
+  const supply = key?controllers[key].rail:c.target === 'esp32' ? 3.3 : 5
   for (const b of c.blocks ?? []) {
     b.drive.forEach((v, i) => {
       if (v !== null) out[terminal(b, i)] = v
