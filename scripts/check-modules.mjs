@@ -68,6 +68,21 @@ try {
     await output.getByText(/adc:512 interval_ms:465/).waitFor()
     await click('Stop simulation')
   }
+  await open(/RC charge and discharge/)
+  await click('Run simulation')
+  await output.getByText(/tap_V:3.16/).waitFor()
+  await click('Serial plotter')
+  await p.locator('.serialPlot svg polyline').first().waitFor()
+  await shot('rc-wave')
+  await click('Stop simulation')
+  await click('Serial plotter')
+  await open(/Motor winding lab/)
+  await click('Run simulation')
+  await output.getByText(/winding_V:-0.70/).waitFor()
+  await inspect('Motor winding')
+  await label('Flyback diode (0 off, 1 on)').fill('0')
+  await output.getByText(/winding_V:-24.00/).waitFor()
+  await click('Stop simulation')
   assert.deepEqual(errors, [])
   console.log(
     'Verified TFT pixels, live sensor changes, radio messages and five additional controller previews.',
