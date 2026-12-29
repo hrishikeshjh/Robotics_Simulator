@@ -106,3 +106,14 @@ test('odometry diverges on ice and rotation has signed yaw', () => {
   advanceRover(s, c, [6, -6], 300000)
   assert.ok(s.yawRate > 0)
 })
+
+test('plot samples retain independent wheel and chassis distances', async () => {
+  const { recordMotion, motionSeries } = await import('../src/plot.ts')
+  const s = pose()
+  s.odometry = 20
+  s.travel = 15
+  assert.deepEqual(
+    motionSeries(recordMotion([], s), 'distance').map((k) => k.values),
+    [[20], [15]],
+  )
+})

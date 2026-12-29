@@ -4,7 +4,13 @@ const colors = ['#285ce7', '#e65412', '#0c8974', '#9146da', '#213047', '#ba2584'
 export function Plot({ serial, history }: { serial: string; history?: MotionPoint[] }) {
   const [source, select] = useState('serial')
   const mode = history ? source : 'serial'
-  const live = mode === 'speed' || mode === 'position'
+  const live =
+    mode === 'speed' ||
+    mode === 'distance' ||
+    mode === 'force' ||
+    mode === 'imu' ||
+    mode === 'yaw' ||
+    mode === 'position'
   const lines: { name: string; values: number[]; positions?: number[] }[] = live
     ? motionSeries(history!, mode)
     : series(serial)
@@ -13,6 +19,10 @@ export function Plot({ serial, history }: { serial: string; history?: MotionPoin
       <option value="serial">Serial</option>
       <option value="speed">Wheel RPM</option>
       <option value="position">Position (cm)</option>
+      <option value="distance">Odometer vs travel (cm)</option>
+      <option value="force">Contact (N)</option>
+      <option value="imu">Acceleration (m/s²)</option>
+      <option value="yaw">Yaw rate (°/s)</option>
     </select>
   )
   if (!lines.length || !lines[0].values.length)

@@ -16,15 +16,62 @@ export function series(serial: string) {
   return Array.from(traces, ([name, values]) => ({ name, values }))
 }
 
-export type MotionPoint = Pick<Pose, 'x' | 'z' | 'left' | 'right' | 'elapsed'>
-export function recordMotion(history: MotionPoint[], { x, z, left, right, elapsed }: MotionPoint) {
+export type MotionPoint = Pick<
+  Pose,
+  | 'x'
+  | 'z'
+  | 'left'
+  | 'right'
+  | 'elapsed'
+  | 'odometry'
+  | 'travel'
+  | 'acceleration'
+  | 'yawRate'
+  | 'contactForce'
+  | 'slip'
+  | 'amps'
+  | 'range'
+>
+export function recordMotion(
+  history: MotionPoint[],
+  {
+    x,
+    z,
+    left,
+    right,
+    elapsed,
+    odometry,
+    travel,
+    acceleration,
+    yawRate,
+    contactForce,
+    slip,
+    amps,
+    range,
+  }: MotionPoint,
+) {
   const prev = history.at(-1)
   if (prev && elapsed < prev.elapsed) history = []
   else if (prev && elapsed - prev.elapsed < 100000) return history
-  return [...history.slice(-199), { x, z, left, right, elapsed }]
+  return [
+    ...history.slice(-199),
+    { x, z, left, right, elapsed, odometry, travel, acceleration, yawRate, contactForce, slip, amps, range },
+  ]
 }
-export function motionSeries(history: MotionPoint[], mode: 'speed' | 'position') {
-  const keys = mode === 'speed' ? (['left', 'right'] as const) : (['x', 'z'] as const)
+export function motionSeries(
+  history: MotionPoint[],
+  mode: 'speed' | 'position' | 'distance' | 'force' | 'imu' | 'yaw',
+) {
+  const keys = (
+    {
+      speed: ['left', 'right'],
+      position: ['x', 'z'],
+      distance: ['odometry', 'travel'],
+      force: ['contactForce'],
+      imu: ['acceleration'],
+      yaw: ['yawRate'],
+    } as const
+  )[mode]
   const start = history[0]?.elapsed ?? 0
   const duration = (history.at(-1)?.elapsed ?? 0) - start
   return keys.map((key) => ({
