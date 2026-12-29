@@ -157,7 +157,7 @@ import { behavior } from '../src/behavior.ts'
 test('catalog behavior descriptions distinguish active models and generic I/O with the same name', () => {
   const modules = entries.filter((n) => profiles.get(n)?.startsWith('io '))
   assert.equal(modules.length, 114)
-  assert.equal(modules.filter((name) => behavior({ name })).length, 55)
+  assert.equal(modules.filter((name) => behavior({ name })).length, 64)
   for (const name of modules) assert.equal(behavior({ name, path: paths[0] }), undefined)
   assert.match(behavior({ name: 'Raspberry Pi Pico' })!, /Controller/)
   assert.match(behavior({ name: 'BTS7960 Motor Driver (IBT-2)' })!, /PWM/)

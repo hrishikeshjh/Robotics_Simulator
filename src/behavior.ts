@@ -1,3 +1,4 @@
+import { digitalKinds } from './digital.ts'
 import { displayType } from './segments.ts'
 import { compactDriver } from './blockSignals.ts'
 import { chip } from './bus.ts'
@@ -13,6 +14,7 @@ import { stepperDriver } from './stepper.ts'
 // Search results from the external documentation index always use custom I/O.
 export function extraBehavior(item: Reference) {
   if (item.path) return
+  if (Object.hasOwn(digitalKinds, item.name)) return digitalKinds[item.name]
   if (displayType(item)) return 'LED display · Live segment voltages'
   if (profileKeys.some((k) => controllers[k].name === item.name))
     return 'Controller preview · GPIO, ADC, PWM and Serial'

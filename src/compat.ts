@@ -1,3 +1,5 @@
+import {DigitalChip,digitalKinds} from './digital.ts'
+import {logicRail} from './blocks.ts'
 import {controllers,controllerType,mappedPin} from './controllers.ts'
 import { packVoltage, packChannels } from './pack.ts'
 import {Matrix,matrixName} from './matrix.ts'
@@ -73,6 +75,30 @@ export class Hardware {
       }
       this.sceneSensors()
     }
+    this.sampleChips()
+  }
+  private digital=new Map<string,DigitalChip>()
+  private chipPins=new Set<string>()
+  private sampleChips(){
+    const c=this.circuit
+    if(!c?.blocks?.some(b=>!b.path&&Object.hasOwn(digitalKinds,b.name)))return
+    for(let pass=0;pass<=c.blocks.length;pass++){
+      const solved=this.network()!
+      const next:Record<string,number>={}
+      for(const b of c.blocks){
+        if(b.path||!Object.hasOwn(digitalKinds,b.name))continue
+        const chip=this.digital.get(b.id)??new DigitalChip()
+        this.digital.set(b.id,chip)
+        Object.assign(next,chip.sample(b,solved,logicRail(c)))
+      }
+      const keys=Object.keys(next)
+      if(keys.length===this.chipPins.size&&keys.every(p=>this.pins[p]===next[p]))return
+      for(const p of this.chipPins)delete this.pins[p]
+      Object.assign(this.pins,next)
+      this.chipPins=new Set(keys)
+      this.solved=undefined
+    }
+    throw Error('Logic feedback did not settle. Check the digital output connections.')
   }
   private network(){
     if(!this.circuit?.blocks?.length)return
@@ -84,6 +110,7 @@ export class Hardware {
     this.target = t
     this.devices = devices
     if(circuit?.course)this.setCircuit(circuit)
+    this.sampleChips()
   }
   private updateLogic() {
     for (const { model, pins } of this.devices) {
@@ -116,7 +143,11 @@ export class Hardware {
     if(!b||!k)throw Error('Check controller pin labels and release manual drives.')
     return {b,k,spec:controllers[k]}
   }
-  drive = (kind: number, pin: number, value: number) => {
+  drive=(kind:number,pin:number,value:number)=>{
+    this.setPin(kind,pin,value)
+    this.sampleChips()
+  }
+  private setPin(kind: number, pin: number, value: number) {
     const active=this.controller()
     if(active){
       if(kind>2)throw Error('This controller supports digital I/O and averaged PWM only.')
