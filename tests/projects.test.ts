@@ -93,3 +93,16 @@ test('published component examples are isolated copies with scoped withdrawal an
   assert.equal(request('owner', { op: 'withdraw', id }).status, 200)
   assert.equal(request(null, { op: 'example', id }).status, 404)
 })
+
+import { controllerLab } from '../src/controllerLab.ts'
+import { mergeProject } from '../src/merge.ts'
+test('merging a project keeps the selected controller and detects conflicting language changes', () => {
+  const base = controllerLab('pico', 'esp32')
+  const local = { ...base, name: 'New build' }
+  const remote = { ...base, code: base.code + '\n' }
+  assert.equal(mergeProject(base, local, remote).project?.circuit.controller, base.circuit.controller)
+  const off = { ...base, circuit: { ...base.circuit, controller: undefined } }
+  const python = { ...off, language: 'python' as const, python: 'print(1)' }
+  assert.equal(mergeProject(off, python, remote).project, undefined)
+  assert.equal(mergeProject(base, off, remote).project?.circuit.controller, undefined)
+})

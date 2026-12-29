@@ -34,6 +34,7 @@ export function mergeProject(base: Project, mine: Project, theirs: Project) {
     planned: pick('Part list', base.planned, mine.planned, theirs.planned),
     circuit: {
       target: pick('Controller', a.target, b.target, c.target),
+      controller: pick('Active module', a.controller, b.controller, c.controller),
       layout: pick('Layout', a.layout, b.layout, c.layout),
       course: pick('Course', a.course, b.course, c.course),
       parts: records(a.parts, b.parts, c.parts),
