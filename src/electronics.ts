@@ -18,6 +18,35 @@ export function adjustment(b: Reference): Control | undefined {
   if (profiles.get(b.name) === 'analog AO VCC GND DO')
     return { label: 'Comparator threshold (%)', min: 0, max: 100, initial: 50, step: 1 }
 }
+export const switches = ['BC547 Transistor', 'PNP', 'MOSFET', 'IRF520 MOSFET Module', 'ULN2003 motor driver']
+export function switchedContacts(
+  b: Block,
+  read: (i: number) => unknown,
+  join: (a: number, b: number) => void,
+) {
+  const delta = (a: number, b: number) => {
+    const u = read(a),
+      v = read(b)
+    return typeof u === 'number' && typeof v === 'number' ? u - v : NaN
+  }
+  switch (b.name) {
+    case 'MOSFET':
+      if (delta(0, 2) >= 2.5) join(1, 2)
+      break
+    case 'PNP':
+      if (delta(0, 1) >= 0.65) join(0, 2)
+      break
+    case 'BC547 Transistor':
+      if (delta(1, 0) >= 0.65) join(0, 2)
+      break
+    case 'IRF520 MOSFET Module':
+      join(3, 4)
+      if (delta(2, 1) >= 2.5 && delta(0, 1) >= 2.7) join(1, 5)
+      break
+    case 'ULN2003 motor driver':
+      for (let i = 2; i < 9; i++) if (delta(i, 0) >= 2) join(0, i + 7)
+  }
+}
 export function defaultModel(b: Block) {
   return !b.path && profiles.get(b.name) === 'io ' + b.pins.join(' ') && b.drive.every((v) => v === null)
 }

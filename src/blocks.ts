@@ -1,4 +1,4 @@
-import {adjustment,parameter,defaultModel} from './electronics.ts'
+import {adjustment,parameter,defaultModel,switchedContacts} from './electronics.ts'
 import {controllerType,controllers} from './controllers.ts'
 import {verifyComponent,componentName,componentPins,type Component} from './components.ts'
 import {chip} from './bus.ts'
@@ -208,6 +208,7 @@ export function copper(c: Circuit, read?: (pin: string) => unknown) {
     if (kind === 'switch' && b.state) link(0, 1)
     if (kind === 'keypad' && b.state >= 1 && b.state <= 16)
       link(Math.floor((b.state - 1) / 4), 4 + ((b.state - 1) % 4))
+    if(read&&defaultModel(b))switchedContacts(b,i=>read(terminal(b,i)),link)
     if (kind === 'relay')
       for (let i = 2; i < count; i += 4) {
         const v = read?.(terminal(b, i))

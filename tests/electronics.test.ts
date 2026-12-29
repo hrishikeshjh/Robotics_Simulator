@@ -65,3 +65,14 @@ for (const name of [
     b.setting = boost ? 3 : 9
     assert.equal(solveBench(c, {}).read('U1:3'), 'Floating')
   })
+
+test('a transistor switches a pull-up and releases on floating input', () => {
+  for (const name of ['MOSFET', 'BC547 Transistor', 'ULN2003 motor driver']) {
+    const [control, ground, out] =
+      name === 'MOSFET' ? [1, 3, 2] : name === 'BC547 Transistor' ? [2, 1, 3] : [3, 1, 10]
+    const c = circuit(name, { [control]: 'D7', [ground]: 'GND1', [out]: 'a1' })
+    c.parts.push({ kind: 'resistor', id: 'load', a: 'b1', b: '5V', ohms: 1000, color: '' })
+    assert.equal(solveBench(c, { D7: 5 }).read('b1'), 0)
+    assert.ok(Number(solveBench(c, {}).read('b1')) > 4.99)
+  }
+})

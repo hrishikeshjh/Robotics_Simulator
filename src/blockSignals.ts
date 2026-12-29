@@ -1,3 +1,4 @@
+import { switches } from './electronics.ts'
 import { logicOutputs } from './components.ts'
 import { regulatedRails } from './regulators.ts'
 import { packVoltage, type PackState } from './pack.ts'
@@ -79,7 +80,7 @@ export function solveBench(
   let supply = evaluate(parts, pins, c.target, modes)
   // Resolve the contacts before sampling VM, GND or enable. The driver and
   // the probes must see the same switched network.
-  if (c.blocks.some((b) => family(b) === 'relay')) {
+  if (c.blocks.some((b) => family(b) === 'relay' || switches.includes(b.name))) {
     parts = copper(c, supply.read)
     supply = evaluate(parts, pins, c.target, modes)
   }
