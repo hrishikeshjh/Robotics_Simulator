@@ -113,7 +113,7 @@ export function Terminals({
         </label>
       )}
       {!wire && circuit.parts.length >= 100 && <small>Remove a wire or part to free a connection.</small>}
-      {kind === 'io' && (
+      {kind === 'io' && circuit.controller !== b.id && (
         <>
           <div className="driveModes">
             {([null, 0, rail] as const).map((v, j) => (

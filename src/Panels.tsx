@@ -797,6 +797,12 @@ export function BlockInspector({
               : 'Pin model'}{' '}
         · {b.pins.length} terminals
       </small>
+      {wiring.circuit.controller === b.id && (
+        <p>
+          Active controller · GPIO, 10-bit ADC, averaged PWM and Serial. The main board is idle. Power rails
+          are implicit.
+        </p>
+      )}
       {(chip(b) || b.name === matrixName) && <BusPanel block={b} wiring={wiring} bus={bus} change={change} />}
       {stepperDriver(b.name) && !b.path && (
         <>
@@ -841,6 +847,7 @@ export function BlockInspector({
         </small>
       )}
       {kind === 'io' &&
+        wiring.circuit.controller !== b.id &&
         !b.component &&
         !rail &&
         (!compactDriver(b.name) || b.path) &&
@@ -1007,7 +1014,7 @@ export function BlockInspector({
         </label>
       )}
       {b.pins.length > 0 && <Terminals block={b} change={change} {...wiring} />}
-      {kind === 'io' && !b.component && (
+      {kind === 'io' && !b.component && wiring.circuit.controller !== b.id && (
         <label>
           Terminal names
           <input

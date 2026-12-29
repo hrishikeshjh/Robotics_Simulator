@@ -1,3 +1,4 @@
+import {controllerType,controllers} from './controllers'
 import { LessonPicker, LessonCard, useLesson } from './Lessons'
 import { reconnectCoil, restoreRepair } from './lessons'
 import { encodeWorkspace, readWorkspace, type Workspace } from './workspace'
@@ -257,6 +258,7 @@ function App({ initial }: { initial: Workspace }) {
   const part = circuit.parts.find((p) => p.id === selected)
   const device = devices.find((d) => d.id === selected)
   const block = circuit.blocks?.find((b) => b.id === selected)
+  const activeBoard=circuit.controller?controllerType(circuit.blocks?.find(b=>b.id===circuit.controller)):undefined
   const compat = target === 'esp32' || devices.length > 0 || !!circuit.blocks?.length
   const inRun = ['Running', 'Compiling', 'Paused'].includes(status)
   function toast(text: string) {
@@ -634,14 +636,14 @@ function App({ initial }: { initial: Workspace }) {
             }
           }
         }
-        hex = await api('compile?board=' + target + '&mode=' + mode, code, controller.signal)
+        hex = await api('compile?board=' + (activeBoard??target) + '&mode=' + mode, code, controller.signal)
         if (mode === 'verify' && !(hex.startsWith(':') || hex.trim() === 'verified'))
           throw Error('Local compiler unavailable.')
       }
       if (controller.signal.aborted) return
       if (verifyOnly) {
         setStatus('Ready')
-        setSerial('Build successful · ' + boards[target])
+        setSerial('Build successful · ' + (activeBoard?controllers[activeBoard].name:boards[target]))
         return
       }
       const w = standby.current ?? new SimulationWorker()
@@ -1228,7 +1230,7 @@ function App({ initial }: { initial: Workspace }) {
             )}
             <div className="heading sketchHead">
               <CodeXml className="panelIcon" />
-              {target==='esp32'?<select className="language" aria-label="Sketch language" value={py?'python':'cpp'} onChange={e=>{
+              {target==='esp32'&&!activeBoard?<select className="language" aria-label="Sketch language" value={py?'python':'cpp'} onChange={e=>{
                 stop();setSerial('');setProject({...project,language:e.target.value==='python'?'python':'cpp',python:project.python??pythonDemo})
               }}><option value="cpp">sketch.ino</option><option value="python">main.py</option></select>:'sketch.ino'}
               <div className="spacer" />
@@ -1236,7 +1238,7 @@ function App({ initial }: { initial: Workspace }) {
                 <Library />
                 <span>Libraries</span>
               </Button>
-              <Button title="Verify sketch" onClick={() => run(true)} disabled={inRun||py}>
+              <Button title="Verify sketch" onClick={() => run(true)} disabled={inRun||py||activeBoard==='pico'||activeBoard==='nodemcu'}>
                 <FileCode2 />
               </Button>
               <Button title="Download sketch" onClick={() => download(py?'main.py':'sketch.ino',py?project.python!:code)}>
@@ -1296,12 +1298,12 @@ function App({ initial }: { initial: Workspace }) {
             {compat && !py && (
               <div className="modelBar">
                 <span title="Run uses WebAssembly models. Verify uses the selected Arduino toolchain.">
-                  {target === 'uno' ? 'Uno' : 'ESP32'} · API simulation
+                  {activeBoard?controllers[activeBoard].name:target === 'uno' ? 'Uno' : 'ESP32'} · API simulation
                 </span>
-                <button title="Generate project sketch" onClick={() => setPopup('generate')}>
+                {!activeBoard&&<button title="Generate project sketch" onClick={() => setPopup('generate')}>
                   <FilePlus2 size={15} />
                   Generate sketch
-                </button>
+                </button>}
               </div>
             )}
             <Editor py={py} target={target} jump={jump} key={target+py+editorSession} code={py?project.python!:code} change={changeCode} />
