@@ -139,3 +139,45 @@ footer .revisionStatus {
   font-size: 12px;
   padding: 7px 9px;
 }
+
+.componentManager {
+  font-size: 13px;
+  background: #f4f7fb;
+  border: 1px solid #dae3f1;
+  padding: 10px;
+  border-radius: 9px;
+  margin: 10px 0;
+}
+.componentManager summary {
+  cursor: pointer;
+  font-weight: 650;
+  color: #194694;
+}
+.componentManager input {
+  display: block;
+  width: 100% !important;
+}
+.componentRows {
+  max-height: 28vh;
+  overflow: auto;
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+.componentRows > div {
+  display: grid;
+  gap: 5px;
+  background: white;
+  padding: 10px;
+  overflow-wrap: anywhere;
+}
+.componentRows button {
+  margin-right: 12px;
+  color: var(--secondary-ink);
+}
+.componentRows a {
+  color: #184eae;
+}
+.componentRows code {
+  font-size: 11px;
+}

@@ -1,3 +1,4 @@
+import { ComponentManager } from './ComponentManager'
 import { regulatorLab } from './regulatorLab'
 import { useEffect, useState } from 'react'
 import { matrixLab } from './matrixLab'
@@ -59,6 +60,7 @@ export function Examples({
         Preview a circuit and open a working copy. Built-in examples use your board. Community examples open
         on the board shown.
       </p>
+      <ComponentManager />
       <input
         type="search"
         aria-label="Find an example"
