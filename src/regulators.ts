@@ -1,4 +1,4 @@
-import { adjustment, parameter, defaultModel } from './electronics.ts'
+import { adjustment, defaultModel } from './electronics.ts'
 import { family, terminal, type Block } from './blocks.ts'
 import type { Circuit, evaluate, Fault } from './circuit.ts'
 import type { Reference } from './inventory.ts'

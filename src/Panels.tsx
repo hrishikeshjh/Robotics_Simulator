@@ -1,4 +1,5 @@
-import { adjustment, parameter } from './electronics'
+import { extraBehavior } from './behavior'
+import { adjustment, parameter, defaultModel } from './electronics'
 import { controllerType, controllers } from './controllers'
 import { regulator, automatic } from './regulators'
 import { compactDriver, autoBridge } from './blockSignals'
@@ -776,6 +777,7 @@ export function BlockInspector({
   const kind = family(b)
   const rail = regulator(b)
   const adjust = adjustment(b)
+  const model = extraBehavior(b)
   const current = controllerType(wiring.circuit.blocks?.find((x) => x.id === wiring.circuit.controller))
   const supply = current ? controllers[current].rail : target === 'uno' ? 5 : 3.3
   const state = (value: number, live = true) => change({ ...b, state: value }, live)
@@ -850,7 +852,9 @@ export function BlockInspector({
             <small>{wiring.meter.faults.find((f) => f.pin.startsWith(b.id + ':'))?.message}</small>
           </>
         ) : (
-          <small>Manual I/O active. Restore IN GND OUT and release all drives to model this regulator.</small>
+          <small>
+            Manual I/O active. Restore the original pin labels and release all drives to model this regulator.
+          </small>
         ))}
       {compactDriver(b.name) && !b.path && (
         <p>
@@ -874,7 +878,11 @@ export function BlockInspector({
         b.name !== matrixName &&
         !stepperDriver(b.name) && (
           <small>
-            Monitor signals or drive pins manually. Device firmware and bus protocols are not simulated.
+            {model
+              ? defaultModel(b)
+                ? model
+                : 'Manual I/O active. Restore the original pin labels and release all drives to enable this model.'
+              : 'Monitor signals or drive pins manually. Device firmware and bus protocols are not simulated.'}
           </small>
         )}
       {b.path && (

@@ -1,10 +1,6 @@
 import { componentName } from './components'
 import { installed } from './componentStore'
-import { regulator } from './regulators'
-import { compactDriver } from './blockSignals'
-import { matrixName } from './matrix'
-import { stepperDriver } from './stepper'
-import { chip } from './bus'
+import { behavior } from './behavior'
 import { family, type Block } from './blocks'
 import { useEffect, useMemo, useState } from 'react'
 import { CircuitBoard, Cable, Plus, Zap, SlidersHorizontal } from 'lucide-react'
@@ -114,7 +110,6 @@ export function Inventory({
           const color = !item.path ? ledColors.get(item.name) : undefined
           const resistor = !item.path && item.name === 'Resistor'
           const kind = family(item)
-          const rail = regulator(item)
           const Icon =
             model || color || resistor
               ? CircuitBoard
@@ -149,17 +144,7 @@ export function Inventory({
                         ? 'Breadboard component'
                         : item.path
                           ? 'Custom I/O · ' + key.slice(0, 8)
-                          : rail
-                            ? 'Regulator · ' + rail.out + ' V output'
-                            : compactDriver(item.name)
-                              ? 'Dual H-bridge · Averaged PWM'
-                              : item.name === matrixName
-                                ? 'SPI · 8 × 8 LED matrix'
-                                : stepperDriver(item.name)
-                                  ? 'STEP / DIR · Commanded angle'
-                                  : chip(item)
-                                    ? 'I²C · Register or display model'
-                                    : descriptions[kind]}
+                          : (behavior(item) ?? descriptions[kind])}
                 </small>
               </span>
               {!existing && <Plus />}
