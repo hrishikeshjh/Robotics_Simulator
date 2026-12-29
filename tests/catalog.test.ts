@@ -17,8 +17,8 @@ const lines = (file: string) =>
 const entries = lines('parts-inventory')
 const paths = lines('component-paths')
 test('stable picker inventory and documentation URLs stay distinct from runnable models', () => {
-  assert.equal(new Set(entries).size, 242)
-  assert.equal(entries.length, 242)
+  assert.equal(new Set(entries).size, 243)
+  assert.equal(entries.length, 243)
   assert.ok(paths.length >= 14131)
   assert.ok(paths.every((p) => validPath.test(p)))
   assert.equal(new Set(paths.map((p) => referenceKey(fromPath(p)))).size, paths.length)

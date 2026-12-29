@@ -89,6 +89,7 @@ DS18B20
 DS3231 RTC Module (ZS-042)
 Dupont Jumper Housing 1x4 on Male Header
 Emergency Stop Button (22 mm, 1 NC)
+ESP8266 NodeMCU
 ESP32-C3
 ESP32-C6
 Female Pin Header 1x4 (2.54 mm)
