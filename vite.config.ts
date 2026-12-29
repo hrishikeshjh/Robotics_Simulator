@@ -1,4 +1,4 @@
-import { profileKeys } from './src/controllers.ts'
+import { profileKeys, previewOnly } from './src/controllers.ts'
 import { diagnose } from './server/diagnose.ts'
 import { defineConfig, loadEnv, type ViteDevServer, type PreviewServer } from 'vite'
 import react from '@vitejs/plugin-react'
@@ -92,12 +92,21 @@ function compiler(server: ViteDevServer | PreviewServer) {
       const key = params.get('board')
       const target = profileKeys.find((p) => p === key) ?? (key === 'esp32' ? 'esp32' : 'uno')
       const sim = params.get('mode') === 'simulate'
-      if (!sim && (target === 'pico' || target === 'nodemcu'))
+      if (!sim && target !== 'esp32' && target !== 'uno' && previewOnly(target))
         return reply(422, 'This preview supports simulation only.')
       const result = await new Promise<string>((resolve, reject) => {
         const task = execFile(
           'bash',
-          [sim ? 'simulator/simulate.sh' : 'compile.sh', sim ? target.toUpperCase() : target],
+          [
+            sim ? 'simulator/simulate.sh' : 'compile.sh',
+            sim
+              ? target.toUpperCase()
+              : target === 'devkit'
+                ? 'esp32'
+                : target === 'placeduno'
+                  ? 'uno'
+                  : target,
+          ],
           { cwd: root, timeout: 150000, maxBuffer: 1e6 },
           (err, out, log) => {
             if (err) reject(Error(log.slice(0, 3000) || 'Build failed. Check your board core and compiler.'))

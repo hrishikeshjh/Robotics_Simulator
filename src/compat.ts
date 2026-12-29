@@ -120,6 +120,7 @@ export class Hardware {
     const active=this.controller()
     if(active){
       if(kind>2)throw Error('This controller supports digital I/O and averaged PWM only.')
+      if(active.k==='devkit'&&pin>=34&&(kind!==0||value!==1))throw Error('Input-only GPIO '+pin)
       const id=mappedPin(active.b,active.k,pin)
       this.solved=undefined
       if(kind===0){

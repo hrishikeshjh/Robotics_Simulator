@@ -1,6 +1,6 @@
 import {pruneAssembly} from './assembly'
 import type {Bookmark} from './tutorials'
-import {controllerType,controllers} from './controllers'
+import {controllerType,controllers,previewOnly} from './controllers'
 import { LessonPicker, LessonCard, useLesson } from './Lessons'
 import { reconnectCoil, restoreRepair } from './lessons'
 import { encodeWorkspace, readWorkspace, type Workspace } from './workspace'
@@ -1251,7 +1251,7 @@ function App({ initial }: { initial: Workspace }) {
                 <Library />
                 <span>Libraries</span>
               </Button>
-              <Button title="Verify sketch" onClick={() => run(true)} disabled={inRun||py||activeBoard==='pico'||activeBoard==='nodemcu'}>
+              <Button title="Verify sketch" onClick={() => run(true)} disabled={inRun||py||!!activeBoard&&previewOnly(activeBoard)}>
                 <FileCode2 />
               </Button>
               <Button title="Download sketch" onClick={() => download(py?'main.py':'sketch.ino',py?project.python!:code)}>
@@ -1324,7 +1324,7 @@ function App({ initial }: { initial: Workspace }) {
             {compat && !py && (
               <div className="modelBar">
                 <span title="Run uses WebAssembly models. Verify uses the selected Arduino toolchain.">
-                  {activeBoard?controllers[activeBoard].name:target === 'uno' ? 'Uno' : 'ESP32'} · API simulation{activeBoard==='pico'||activeBoard==='nodemcu'?' · No native build':''}
+                  {activeBoard?controllers[activeBoard].name:target === 'uno' ? 'Uno' : 'ESP32'} · API simulation{!!activeBoard&&previewOnly(activeBoard)?' · No native build':''}
                 </span>
                 {!activeBoard&&<button title="Generate project sketch" onClick={() => setPopup('generate')}>
                   <FilePlus2 size={15} />

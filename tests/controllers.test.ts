@@ -8,7 +8,15 @@ test('profiles resolve physical header labels and reject unavailable pins', () =
     const spec = controllers[k],
       b = createBlock(start, { name: spec.name })
     assert.equal(controllerType(b), k)
-    assert.equal(mappedPin(b, k, spec.adc, true), terminal(b, b.pins.indexOf(k === 'pico' ? 'GP26' : 'A0')))
+    assert.equal(
+      mappedPin(b, k, spec.adc, true),
+      terminal(
+        b,
+        b.pins.indexOf(
+          k === 'pico' ? 'GP26' : spec.prefix === 'IO' && k !== 'nodemcu' ? 'IO' + spec.adc : 'A0',
+        ),
+      ),
+    )
     assert.throws(() => mappedPin(b, k, spec.adc + spec.count, true))
     assert.throws(() => mappedPin(b, k, 110))
     if (k === 'mega') assert.equal(mappedPin(b, k, 69, true), terminal(b, b.pins.indexOf('A15')))

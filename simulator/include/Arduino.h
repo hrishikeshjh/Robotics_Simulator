@@ -12,6 +12,12 @@ constexpr int A0=54,A1=55,A2=56,A3=57,A4=58,A5=59,A6=60,A7=61,A8=62,A9=63,A10=64
 constexpr int A0=26,A1=27,A2=28,SDA=4,SCL=5;
 #elif defined(NODEMCU)
 constexpr int A0=17,D0=16,D1=5,D2=4,D3=0,D4=2,D5=14,D6=12,D7=13,D8=15,SDA=4,SCL=5,LED_BUILTIN=2;
+#elif defined(ESP32S3)
+constexpr int A0=1,A1=2,A2=3,A3=4,A4=5;
+#elif defined(ESP32C3) || defined(ESP32C6)
+constexpr int A0=0,A1=1,A2=2,A3=3,A4=4;
+#elif defined(DEVKIT)
+constexpr int A0=32,A1=33,A2=34,A3=35,A4=36,A5=39,SDA=21,SCL=22;
 #elif defined(ESP32)
 constexpr int A0=36,A3=39,A4=32,A5=33,A6=34,A7=35,SDA=21,SCL=22;
 #else

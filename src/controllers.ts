@@ -1,6 +1,11 @@
 import type { Block } from './blocks.ts'
 import { profiles } from './profiles.ts'
 export const controllers = {
+  placeduno: { name: 'Arduino UNO', rail: 5, adc: 14, count: 6, led: 13, prefix: 'D' },
+  devkit: { name: 'ESP32 DevKitC', rail: 3.3, adc: 32, count: 8, led: 23, prefix: 'IO' },
+  esp32s3: { name: 'ESP32-S3', rail: 3.3, adc: 1, count: 5, led: 5, prefix: 'IO' },
+  esp32c3: { name: 'ESP32-C3', rail: 3.3, adc: 0, count: 5, led: 5, prefix: 'IO' },
+  esp32c6: { name: 'ESP32-C6', rail: 3.3, adc: 0, count: 5, led: 5, prefix: 'IO' },
   nano: { name: 'Arduino Nano', rail: 5, adc: 14, count: 8, led: 13, prefix: 'D' },
   mega: { name: 'Arduino Mega 2560', rail: 5, adc: 54, count: 16, led: 13, prefix: 'D' },
   pico: { name: 'Raspberry Pi Pico', rail: 3.3, adc: 26, count: 3, led: 15, prefix: 'GP' },
@@ -26,8 +31,13 @@ export function mappedPin(b: Block, key: Controller, n: number, analog = false) 
   if (analog && (channel < 0 || channel >= spec.count)) throw Error('Unavailable ADC channel ' + n)
   if (!analog && ((key === 'nano' && n >= 20) || (key === 'nodemcu' && n === 17)))
     throw Error('Analog-only pin ' + n)
-  const label = channel >= 0 && channel < spec.count && key !== 'pico' ? 'A' + channel : spec.prefix + n
+  const label =
+    channel >= 0 && channel < spec.count && (spec.prefix === 'D' || key === 'nodemcu')
+      ? 'A' + channel
+      : spec.prefix + n
   const i = b.pins.indexOf(label)
   if (i < 0) throw Error('Unavailable pin ' + label + ' on ' + b.name)
   return b.id + ':' + (i + 1)
 }
+
+export const previewOnly = (k: Controller) => !['placeduno', 'nano', 'mega', 'devkit'].includes(k)
