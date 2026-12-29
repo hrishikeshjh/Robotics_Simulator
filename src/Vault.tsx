@@ -11,6 +11,7 @@ import {
   type Snapshot,
 } from './snapshots'
 import { mergeProject } from './merge'
+import { ComponentManager } from './ComponentManager'
 import { Examples } from './Examples'
 import { request } from './projectApi'
 import type { Remote, Result } from './projectApi'
@@ -181,6 +182,11 @@ export function Vault({
                 {diff.added} additions, {diff.removed} removals and {diff.changed} changes.{' '}
                 {diff.course ? 'Course changed.' : ''}
               </p>
+              {preview.next.circuit.blocks?.some((b) => b.component) && (
+                <ComponentManager
+                  shared={preview.next.circuit.blocks.flatMap((b) => (b.component ? [b.component] : []))}
+                />
+              )}
               <pre>{preview.next.language === 'python' ? preview.next.python : preview.next.code}</pre>
               <p>
                 Current work and any displaced board autosave will be saved as local snapshots. Review shared
