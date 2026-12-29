@@ -1,3 +1,4 @@
+import {pruneAssembly} from './assembly'
 import type {Bookmark} from './tutorials'
 import {controllerType,controllers} from './controllers'
 import { LessonPicker, LessonCard, useLesson } from './Lessons'
@@ -297,6 +298,7 @@ function App({ initial }: { initial: Workspace }) {
     setProject((old) => py?{...old,python:value}:({ ...old, code: value }))
   }
   function commit(next: Circuit, record = true, liveLabEdit = false) {
+    next=pruneAssembly(next)
     // Routing edits keep the simulated clock, serial output and actuator positions.
     const routingOnly =
       circuit.controller===next.controller &&

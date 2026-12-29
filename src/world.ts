@@ -1,3 +1,4 @@
+import { resolveMounts, wheels as wheelLayout, steering } from './assembly'
 import { standardChassis, sonarOrigin } from './chassis'
 import * as T from 'three/webgpu'
 import { terrain, walls, type Course, type Pose, type XY } from './rover'
@@ -84,6 +85,13 @@ export function makeWorld(environment: T.Texture) {
     shape(sonar, black, 2.15, 6, side * 2.8, 1.56, 0.16, 1.56, true).rotation.z = Math.PI / 2
     rearLights.push(shape(rover, orange, -8.6, 4, side * 4, 0.5, 1.5, 2.1))
   }
+  for (const wheel of wheels.slice()) {
+    const copy = wheel.clone()
+    rover.add(copy)
+    wheels.push(copy)
+  }
+  const arms = new T.Group()
+  rover.add(arms)
   // Project the sonar bearing on the road, including raised sections.
   const beam = new T.Mesh(
     new T.PlaneGeometry(1, 1, 100, 1),
@@ -117,8 +125,20 @@ export function makeWorld(environment: T.Texture) {
     d.panels.forEach((p, i) => {
       shape(deck, i % 2 ? 0x2445a0 : blue, p.x, 3.4 + i * 0.025, p.z, p.length, 1.3, p.width)
     })
+    arms.clear()
+    for (const j of d.joints ?? []) {
+      const link = new T.Group()
+      arms.add(link)
+      shape(link, orange, j.length / 2, 0, 0, Math.max(0.2, j.length), 0.55, 1)
+      shape(link, silver, 0, 0, 0, 0.8, 1, 0.8, true)
+      if (!['sonar', 'line-left', 'line-right', 'U1'].includes(j.id)) {
+        shape(link, 0x098877, j.length, 0.55, 0, 3, 0.5, 3.8)
+        shape(link, black, j.length, 1, 0, 1.8, 0.55, 1.8)
+      }
+    }
     battery.position.set(d.batteryX + 2, 0, d.batteryZ)
     wheels.forEach((w, i) => {
+      if (i > 1) return
       const side = i ? 1 : -1
       w.position.z = (side * d.track) / 2
       const base = d.panels[0]
@@ -204,17 +224,49 @@ export function makeWorld(environment: T.Texture) {
       const road = terrain(c, p.x)
       rover.position.set(p.x, road.height, p.z)
       rover.rotation.set(0, -p.yaw, Math.atan(road.slope), 'ZYX')
-      wheels.forEach((wheel, i) => {
-        wheel.rotation.z = -p.turns[i] * Math.PI * 2
-        wheel.scale.set(c.radius / 3.2, c.radius / 3.2, 1)
-        wheel.position.y = c.radius
-        sensors[i].position.x = c.offset
-        sensors[i].position.z = (i - 0.5) * (c.spacing ?? 3.6)
-        sensors[i].material.color.setHex(p.ir[i] ? 0x14d693 : 0xe85e25)
+      const d = c.chassis ?? defaults
+      const layout = wheelLayout(d.drive)
+      const mounts = resolveMounts(d, p.angles)
+      d.joints?.forEach((j, i) => {
+        const m = mounts.get(j.id)!
+        const arm = arms.children[i]
+        arm.position.set(m.pivotX, j.height, m.pivotZ)
+        arm.rotation.y = -m.angle
       })
-      sonar.rotation.y = (-((c.sonarAngle ?? 0) + p.pan) * Math.PI) / 180
-      sonar.position.set(c.chassis?.sonarX ?? 7, 0, c.chassis?.sonarZ ?? 0)
-      const origin = sonarOrigin(p, c.chassis)
+      const bat = mounts.get('U1')
+      battery.rotation.y = -(bat?.angle ?? 0)
+      battery.position.set(
+        (bat?.x ?? d.batteryX) + 2 * Math.cos(battery.rotation.y),
+        (d.joints?.find((j) => j.id === 'U1')?.height ?? 5) - 5,
+        (bat?.z ?? d.batteryZ) - 2 * Math.sin(battery.rotation.y),
+      )
+      wheels.forEach((wheel, i) => {
+        wheel.visible = !!layout[i]
+        if (!layout[i]) return
+        const { x, side } = layout[i]
+        wheel.position.set(x, c.radius, (side * d.track) / 2)
+        const turns = side === 0 ? (p.turns[0] + p.turns[1]) / 2 : p.turns[side < 0 ? 0 : 1]
+        wheel.rotation.set(0, side === 0 ? -steering(d.drive, p.angles) : 0, -turns * Math.PI * 2, 'YXZ')
+        wheel.scale.set(c.radius / 3.2, c.radius / 3.2, 1)
+      })
+      sensors.forEach((v, i) => {
+        const id = i ? 'line-right' : 'line-left',
+          m = mounts.get(id)
+        v.position.set(
+          m?.x ?? c.offset,
+          d.joints?.find((j) => j.id === id)?.height ?? 0.4,
+          m?.z ?? (i - 0.5) * (c.spacing ?? 3.6),
+        )
+        v.material.color.setHex(p.ir[i] ? 0x14d693 : 0xe85e25)
+      })
+      const head = mounts.get('sonar')
+      sonar.rotation.y = -(head?.angle ?? 0) - (((c.sonarAngle ?? 0) + p.pan) * Math.PI) / 180
+      sonar.position.set(
+        head?.x ?? d.sonarX,
+        (d.joints?.find((j) => j.id === 'sonar')?.height ?? 6) - 6,
+        head?.z ?? d.sonarZ,
+      )
+      const origin = sonarOrigin(p, d, head)
       const points = beam.geometry.attributes.position
       const angle = p.yaw - sonar.rotation.y
       const dx = Math.cos(angle),

@@ -187,7 +187,12 @@ export function CoursePanel({
       {settings && (
         <div className="courseSettings">
           <strong>Course settings</strong>
-          <ChassisEditor design={c.chassis} state={state} update={(chassis) => update({ chassis })} />
+          <ChassisEditor
+            circuit={circuit}
+            design={c.chassis}
+            state={state}
+            update={(chassis) => update({ chassis })}
+          />
           <span>
             Reach the green marker without hitting a wall or losing the line. The timed course replaces the
             current track and removes the wall.

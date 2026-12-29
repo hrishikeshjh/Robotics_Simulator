@@ -227,3 +227,8 @@
 .chassisEditor details {
   margin: 12px 0;
 }
+.chassisEditor select {
+  max-width: 100%;
+  font-size: 12px;
+  margin: 5px 0;
+}
