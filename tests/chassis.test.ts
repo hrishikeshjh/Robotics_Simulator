@@ -163,3 +163,15 @@ test('IMU exposes yaw, clips overload and honors manual mode', async () => {
   c.course.manual = true
   assert.equal(read(0x47), 0)
 })
+
+test('slip reports lost rim speed during partial grip and sustained contact', () => {
+  const c = custom()
+  c.grip = 50
+  const s = pose(c)
+  advanceRover(s, c, [5, 5], 500000)
+  assert.ok(Math.abs(s.slip - s.velocity) < 0.1)
+  c.wall = s.x + 12
+  advanceRover(s, c, [5, 5], 500000)
+  assert.ok(s.blocked)
+  assert.ok(s.slip > 40)
+})

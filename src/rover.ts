@@ -239,11 +239,9 @@ export function advanceRover(
     let move = ((s.left + s.right) * factor) / 2
     let turn = ((s.left - s.right) * factor) / 15
     if (c.chassis) {
-      s.slip = 0
       for (let i = 0; i < 2; i++) {
         const speedAtRim = (speed[i] * factor) / dt
         s.ground[i] = traction(s.ground[i], speedAtRim, dt, c.chassis, incline)
-        s.slip += Math.abs(speedAtRim - s.ground[i]) / 2
       }
       move = ((s.ground[0] + s.ground[1]) * dt) / 2
       turn =
@@ -288,6 +286,14 @@ export function advanceRover(
         ? Math.min(4, mass * 9.81 * c.chassis.friction) *
           Math.min(1, (Math.abs(volts[0]) + Math.abs(volts[1])) / 12)
         : 0
+    }
+    // Compare actual wheel rim speed with ground progress after the contact
+    // solver has stopped a blocked wheel. Grip must not scale both readings.
+    s.slip = 0
+    for (let i = 0; i < 2; i++) {
+      const rim = (speed[i] * Math.PI * c.radius) / 30
+      const groundSpeed = blocked ? 0 : c.chassis ? s.ground[i] : (rim * c.grip) / 100
+      s.slip += Math.abs(rim - groundSpeed) / 2
     }
     const velocity = blocked ? 0 : move / dt
     s.acceleration = (velocity - s.velocity) / dt / 100
