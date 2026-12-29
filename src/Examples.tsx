@@ -1,3 +1,6 @@
+import { controllerLab } from './controllerLab'
+import { profileKeys, controllers } from './controllers'
+import type { Target } from './hardware'
 import { adderLab } from './adderLab'
 import { ComponentManager } from './ComponentManager'
 import { regulatorLab } from './regulatorLab'
@@ -19,6 +22,10 @@ const builtins = [
   ['Two-wheel rover', roverLab],
   ['Scanning sonar', scanLab],
   ['7805 + AMS1117 regulated power', regulatorLab],
+  ...profileKeys.map(
+    (key) =>
+      [controllers[key].name + ' · ADC blink', (target: Target) => controllerLab(key, target)] as const,
+  ),
 ] as const
 const catalog = () => request<{ items: PackageInfo[] }>('packages')
 export function Examples({
@@ -74,7 +81,10 @@ export function Examples({
         {labs.map(([title, create]) => (
           <button key={title} onClick={() => preview(create(target))}>
             {title}
-            <small>Simtronix · {target === 'esp32' ? 'ESP32' : 'Uno'}</small>
+            <small>
+              Simtronix ·{' '}
+              {title.endsWith('ADC blink') ? 'Controller preview' : target === 'esp32' ? 'ESP32' : 'Uno'}
+            </small>
           </button>
         ))}
         {examples.map((item) => (
