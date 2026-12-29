@@ -97,3 +97,24 @@ test('PWM drive, open inputs and direction use the actual motor terminal pairs',
     assert.equal(solveBench(c, { D5: 0, D6: 5 }).read(pin), 0)
   }
 })
+
+test('BTS and VNH with a disabled bridge release their load', () => {
+  for (const n of [3, 4]) {
+    const c = circuit(bridges[n], {
+      1: '3V3',
+      2: 'GND1',
+      3: 'D2',
+      4: 'D3',
+      5: 'D4',
+      6: 'D5',
+      9: '5V',
+      10: 'GND2',
+    })
+    if (n === 4) c.parts.splice(6)
+    const input = { D2: 3.3, D3: 0, D4: 5, D5: 0 }
+    const out = n === 3 ? 'U1:11' : 'U1:8'
+    assert.equal(solveBench(c, input).read(out), 'Floating')
+    input.D5 = 5
+    assert.equal(solveBench(c, input).read(out), n === 3 ? 5 : 3.3)
+  }
+})

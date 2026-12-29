@@ -5,6 +5,8 @@ export const bridges = [
   'Adafruit DRV8871 Motor Driver',
   'Cytron MD10C Motor Driver',
   'Cytron MDD10A Motor Driver',
+  'BTS7960 Motor Driver (IBT-2)',
+  'VNH2SP30 Motor Driver Module',
 ]
 export function moduleOutput(
   b: Block,
@@ -29,6 +31,28 @@ export function moduleOutput(
   }
   const vm = read(0)
   if (!common(1) || typeof vm !== 'number' || vm <= 0) return false
+  if (b.name === bridges[3] || b.name === bridges[4]) {
+    const bts = b.name === bridges[3]
+    const supply = bts ? read(8) : vm
+    const a = duty(2),
+      d = duty(3),
+      en = duty(5),
+      v = bts ? 1 : duty(4)
+    if (
+      !en ||
+      v === undefined ||
+      typeof supply !== 'number' ||
+      supply <= 0 ||
+      a === undefined ||
+      d === undefined ||
+      (bts && (!common(9) || !duty(4)))
+    )
+      return false
+    const out = bts ? 10 : 7
+    write(out, supply * a * v)
+    write(out + 1, supply * d * v)
+    return true
+  }
   if (b.name === bridges[0]) {
     const a = duty(2),
       d = duty(3)
