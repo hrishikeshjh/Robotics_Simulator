@@ -1,4 +1,4 @@
-import { sonarOrigin, validChassis, type Chassis } from './chassis.ts'
+import { contact, footprint, sonarOrigin, validChassis, type Chassis } from './chassis.ts'
 import { discharge, validPack, type Pack } from './pack.ts'
 import type { Circuit } from './circuit.ts'
 import { createDevice, gpio, type Target } from './hardware.ts'
@@ -184,6 +184,7 @@ export function advanceRover(
   edge?: (i: number, level: 0 | 1, elapsed: number) => void,
   packFeeds: boolean[] = [true, true],
 ) {
+  const panels = c.chassis && footprint(c.chassis, c.radius)
   const boxes = walls(c)
   for (let elapsed = 0; elapsed < us;) {
     const step = Math.min(c.chassis ? 1000 : 2000, us - elapsed),
@@ -219,8 +220,10 @@ export function advanceRover(
     const projected = move * Math.cos(incline)
     const x = s.x + projected * Math.cos(s.yaw + turn / 2),
       z = s.z + projected * Math.sin(s.yaw + turn / 2)
-    s.yaw += turn
-    const blocked = boxes.some((b) => hits(x, z, b))
+    const blocked = boxes.some((b) =>
+      panels ? panels.some((p) => contact(p, x, z, s.yaw + turn, b)) : hits(x, z, b),
+    )
+    if (!blocked || !panels) s.yaw += turn
     if (blocked && !s.blocked) s.hits++
     s.blocked = blocked
     if (!blocked) {

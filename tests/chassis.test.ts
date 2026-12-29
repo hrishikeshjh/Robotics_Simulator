@@ -53,3 +53,18 @@ test('track changes turn rate, gearing changes ticks and reversing a wheel spins
   c.chassis.track = 30
   assert.ok(Math.abs(run().yaw - spin.yaw / 2) < 1e-6)
 })
+
+test('a front bumper stops the chassis before the wall', () => {
+  const c = custom()
+  c.wall = -20
+  const run = () => {
+    const s = pose(c)
+    advanceRover(s, c, [6, 6], 1800000)
+    return s
+  }
+  const base = run()
+  c.chassis.panels.push({ x: 15, z: 0, length: 6, width: 4 })
+  const bumped = run()
+  assert.equal(bumped.hits, 1)
+  assert.ok(base.x - bumped.x > 9)
+})

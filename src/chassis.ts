@@ -61,3 +61,31 @@ export function sonarOrigin(s: { x: number; z: number; yaw: number }, c?: Chassi
     dz = Math.sin(s.yaw)
   return { x: s.x + dx * x - dz * z, z: s.z + dz * x + dx * z }
 }
+
+// Separating axes of the obstacle and the rotated local rectangle.
+export function contact(
+  p: Panel,
+  x: number,
+  z: number,
+  yaw: number,
+  b: { x: number; z: number; w: number; d: number },
+) {
+  const a = Math.cos(yaw),
+    s = Math.sin(yaw),
+    u = Math.abs(a),
+    v = Math.abs(s)
+  const dx = 2 * (x + a * p.x - s * p.z - b.x),
+    dz = 2 * (z + s * p.x + a * p.z - b.z)
+  return (
+    Math.abs(dx) < b.w + u * p.length + v * p.width &&
+    Math.abs(dz) < b.d + v * p.length + u * p.width &&
+    Math.abs(dx * a + dz * s) < p.length + u * b.w + v * b.d &&
+    Math.abs(-dx * s + dz * a) < p.width + v * b.w + u * b.d
+  )
+}
+export function footprint(c: Chassis, radius: number) {
+  return [
+    ...c.panels,
+    ...[-1, 1].map((side) => ({ x: 0, z: (side * c.track) / 2, length: radius * 2, width: 3.8 })),
+  ]
+}
