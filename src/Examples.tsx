@@ -1,3 +1,4 @@
+import { digitLab } from './digitLab'
 import { climateLab } from './climateLab'
 import { controllerLab } from './controllerLab'
 import { profileKeys, controllers } from './controllers'
@@ -20,6 +21,7 @@ const builtins = [
   ['SHT40 climate alarm', climateLab],
   ['Full adder · Logic package', adderLab],
   ['MAX7219 matrix', matrixLab],
+  ['Seven-segment counter', digitLab],
   ['A4988 + NEMA 17', driverLab],
   ['Two-wheel rover', roverLab],
   ['Scanning sonar', scanLab],

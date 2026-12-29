@@ -23,7 +23,6 @@ export function extraBehavior(item: Reference) {
 }
 export function behavior(item: Reference) {
   if (item.path) return
-  if (displayType(item)) return 'LED display · Live segment voltages'
   const rail = regulator(item)
   if (rail) return 'Regulator · ' + rail.out + ' V output'
   if (compactDriver(item.name)) return 'Dual H-bridge · Averaged PWM'

@@ -65,7 +65,7 @@ export function SegmentPanel({ block, read }: { block: Block; read: (index: numb
       </svg>
       <small>
         {bars
-          ? 'Wire each A to its matching K through the supply circuit.'
+          ? 'Drive each A high relative to its matching K.'
           : 'Common cathode · Drive COM or a digit select low and segments high.'}{' '}
         Shows instantaneous voltage at 2 V or above. No load current or persistence.
       </small>
