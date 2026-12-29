@@ -68,3 +68,20 @@ test('a front bumper stops the chassis before the wall', () => {
   assert.equal(bumped.hits, 1)
   assert.ok(base.x - bumped.x > 9)
 })
+
+test('low friction and payload affect travel independently of wheel rotation', () => {
+  const c = custom()
+  function run() {
+    const s = pose(c)
+    advanceRover(s, c, [6, 6], 200000)
+    return s
+  }
+  const base = run()
+  c.chassis.mass = 4800
+  const heavy = run()
+  c.chassis.friction = 0.05
+  const ice = run()
+  assert.ok(base.travel > heavy.travel && heavy.travel > ice.travel)
+  assert.ok(ice.slip > heavy.slip)
+  assert.deepEqual(base.ticks, ice.ticks)
+})

@@ -1,4 +1,4 @@
-import { contact, footprint, sonarOrigin, validChassis, type Chassis } from './chassis.ts'
+import { traction, contact, footprint, sonarOrigin, validChassis, type Chassis } from './chassis.ts'
 import { discharge, validPack, type Pack } from './pack.ts'
 import type { Circuit } from './circuit.ts'
 import { createDevice, gpio, type Target } from './hardware.ts'
@@ -142,6 +142,8 @@ export function pose(c?: Course) {
     gateReady: false,
     left: 0,
     right: 0,
+    ground: [0, 0],
+    slip: 0,
     turns: [0, 0],
     ticks: [0, 0],
     range: 0,
@@ -215,8 +217,18 @@ export function advanceRover(
     s.left = speed[0]
     s.right = speed[1]
     const factor = (dt * Math.PI * 2 * c.radius * c.grip) / 6000
-    const move = ((s.left + s.right) * factor) / 2
-    const turn = ((s.left - s.right) * factor) / (c.chassis?.track ?? 15)
+    let move = ((s.left + s.right) * factor) / 2
+    let turn = ((s.left - s.right) * factor) / 15
+    if (c.chassis) {
+      s.slip = 0
+      for (let i = 0; i < 2; i++) {
+        const speedAtRim = (speed[i] * factor) / dt
+        s.ground[i] = traction(s.ground[i], speedAtRim, dt, c.chassis, incline)
+        s.slip += Math.abs(speedAtRim - s.ground[i]) / 2
+      }
+      move = ((s.ground[0] + s.ground[1]) * dt) / 2
+      turn = ((s.ground[0] - s.ground[1]) * dt) / c.chassis.track
+    }
     const projected = move * Math.cos(incline)
     const x = s.x + projected * Math.cos(s.yaw + turn / 2),
       z = s.z + projected * Math.sin(s.yaw + turn / 2)
@@ -225,6 +237,27 @@ export function advanceRover(
     )
     if (!blocked || !panels) s.yaw += turn
     if (blocked && !s.blocked) s.hits++
+    if (blocked && panels) {
+      if (!s.blocked) {
+        let lo = 0,
+          hi = 1
+        for (let i = 0; i < 16; i++) {
+          const f = (lo + hi) / 2
+          if (
+            boxes.some((b) =>
+              panels.some((p) => contact(p, s.x + (x - s.x) * f, s.z + (z - s.z) * f, s.yaw + turn * f, b)),
+            )
+          )
+            hi = f
+          else lo = f
+        }
+        s.x += (x - s.x) * lo
+        s.z += (z - s.z) * lo
+        s.yaw += turn * lo
+        s.travel += Math.abs(move) * lo
+      }
+      s.ground.fill(0)
+    }
     s.blocked = blocked
     if (!blocked) {
       s.x = x

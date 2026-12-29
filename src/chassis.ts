@@ -89,3 +89,9 @@ export function footprint(c: Chassis, radius: number) {
     ...[-1, 1].map((side) => ({ x: 0, z: (side * c.track) / 2, length: radius * 2, width: 3.8 })),
   ]
 }
+
+export function traction(previous: number, target: number, dt: number, c: Chassis, grade: number) {
+  // cm/s. Limit contact acceleration by both normal load and available force (2 N per motor).
+  const bound = Math.min(981 * c.friction * Math.cos(grade), 400000 / c.mass) * dt
+  return previous + Math.min(bound, Math.max(-bound, target - previous))
+}
