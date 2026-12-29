@@ -1,6 +1,7 @@
 import { defaultPack, packVoltage, roverSource, type Pack } from './pack'
 import { useEffect, useState } from 'react'
 import { Cable, SlidersHorizontal, Power, Undo2, MapPin, Route, RotateCcw } from 'lucide-react'
+import { gpio } from './hardware'
 import type { Circuit } from './circuit'
 import type { Engine } from './scene'
 import type { WorldView } from './world'
@@ -23,6 +24,7 @@ export function CoursePanel({
   reset: () => void
 }) {
   const c = circuit.course!
+  const servos = circuit.devices?.filter((d) => d.model === 'SG90') ?? []
   const mounts = {
     ...c,
     rampHeight: c.rampHeight ?? 0,
@@ -260,7 +262,24 @@ export function CoursePanel({
           {range('drag', 'Left wheel drag', 0, 90, '%')}
           {range('grip', 'Traction', 10, 100, '%')}
           {range('radius', 'Wheel radius', 2, 5, ' cm', 0.1)}
-          {range('sonarAngle', 'Sonar angle', -90, 90, '°')}
+          {servos.length > 0 && (
+            <label>
+              Sonar mount
+              <select
+                aria-label="Sonar mount"
+                value={c.sonarServo ?? ''}
+                onChange={(e) => update({ sonarServo: e.target.value || undefined })}
+              >
+                <option value="">Fixed</option>
+                {servos.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    SG90 · {gpio(d.pins[0], circuit.target ?? 'uno')} · {d.id}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {range('sonarAngle', c.sonarServo ? 'Sonar trim' : 'Sonar angle', -90, 90, '°')}
           {range('spacing', 'IR sensor spacing', 1, 10, ' cm', 0.1)}
           {range('offset', 'IR distance from axle', 4, 12, ' cm')}
           <label>
@@ -283,7 +302,10 @@ export function CoursePanel({
       )}
       <div className="telemetry">
         {[
-          ['Sonar', c.manual ? 'Manual' : Math.round(s.range) + ' cm'],
+          [
+            c.sonarServo ? 'Sonar · ' + Math.round(s.pan + mounts.sonarAngle) + '°' : 'Sonar',
+            c.manual ? 'Manual' : Math.round(s.range) + ' cm',
+          ],
           ['Line L / R', c.manual ? 'Manual' : s.ir.join(' / ')],
           ['RPM L / R', Math.round(s.left) + ' / ' + Math.round(s.right)],
           ['Ticks L / R', s.ticks.join(' / ')],

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { matrixLab } from './matrixLab'
 import { driverLab } from './driverLab'
 import { lightLab } from './lightLab'
+import { scanLab } from './scanLab'
 import { roverLab } from './rover'
 import { components, packageInfo, type PackageInfo } from './packages'
 import { encodeProject, readProject, type Project } from './project'
@@ -13,6 +14,7 @@ const builtins = [
   ['MAX7219 matrix', matrixLab],
   ['A4988 + NEMA 17', driverLab],
   ['Two-wheel rover', roverLab],
+  ['Scanning sonar', scanLab],
   ['7805 + AMS1117 regulated power', regulatorLab],
 ] as const
 const catalog = () => request<{ items: PackageInfo[] }>('packages')

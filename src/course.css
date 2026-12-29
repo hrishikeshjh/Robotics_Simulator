@@ -80,6 +80,16 @@
 .courseSettings label {
   font-size: 12px;
 }
+.courseSettings select {
+  display: block;
+  margin-top: 6px;
+  width: 100%;
+  padding: 6px;
+  color: var(--secondary-ink);
+  background: #f1f4f9;
+  border: 0;
+  border-radius: 6px;
+}
 .courseSettings b {
   float: right;
 }
