@@ -11,7 +11,7 @@ import {lightLab} from './lightLab'
 import type {BusFrame} from './bus'
 import {CoursePanel} from './CoursePanel'
 import {roverLab,type Pose} from './rover'
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   BookOpen,
@@ -240,6 +240,10 @@ function App() {
   const bench = useRef<HTMLDivElement>(null),
     monitor = useRef<HTMLPreElement>(null),
     scene = useRef<Engine | null>(null)
+  // Live controls can change while the compiler is running, before a worker
+  // exists to receive their update messages.
+  const latestCircuit = useRef(circuit)
+  useLayoutEffect(() => { latestCircuit.current = circuit }, [circuit])
   const standby = useRef<Worker | null>(null),
     worker = useRef<Worker | null>(null),
     request = useRef<AbortController | null>(null)
@@ -677,9 +681,10 @@ function App() {
         setStatus('Error')
         setSerial('Firmware stopped unexpectedly.')
       }
-      if(port)w.postMessage({type:'python',port,code:project.python,circuit},[port])
+      const current = latestCircuit.current
+      if(port)w.postMessage({type:'python',port,code:project.python,circuit:current},[port])
       else w.postMessage(
-        compat ? { type: 'model', binary: hex, target, devices, circuit } : { type: 'start', hex },
+        compat ? { type: 'model', binary: hex, target, devices: current.devices ?? [], circuit: current } : { type: 'start', hex },
       )
       setStatus('Running')
     } catch (e) {
