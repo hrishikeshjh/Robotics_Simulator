@@ -1,3 +1,4 @@
+import { displayType } from './segments.ts'
 import { compactDriver } from './blockSignals.ts'
 import { chip } from './bus.ts'
 import { controllers, profileKeys } from './controllers.ts'
@@ -12,6 +13,7 @@ import { stepperDriver } from './stepper.ts'
 // Search results from the external documentation index always use custom I/O.
 export function extraBehavior(item: Reference) {
   if (item.path) return
+  if (displayType(item)) return 'LED display · Live segment voltages'
   if (profileKeys.some((k) => controllers[k].name === item.name))
     return 'Controller preview · GPIO, ADC, PWM and Serial'
   if (bridges.includes(item.name)) return 'Motor driver · Shared ground and averaged PWM'
@@ -21,6 +23,7 @@ export function extraBehavior(item: Reference) {
 }
 export function behavior(item: Reference) {
   if (item.path) return
+  if (displayType(item)) return 'LED display · Live segment voltages'
   const rail = regulator(item)
   if (rail) return 'Regulator · ' + rail.out + ' V output'
   if (compactDriver(item.name)) return 'Dual H-bridge · Averaged PWM'

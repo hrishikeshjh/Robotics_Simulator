@@ -1,3 +1,5 @@
+import { SegmentPanel } from './SegmentPanel'
+import { displayType } from './segments'
 import { extraBehavior } from './behavior'
 import { adjustment, parameter, defaultModel } from './electronics'
 import { controllerType, controllers } from './controllers'
@@ -805,6 +807,7 @@ export function BlockInspector({
               : 'Pin model'}{' '}
         · {b.pins.length} terminals
       </small>
+      <SegmentPanel block={b} read={read} />
       {controllerType(b) && canActivate && (
         <button
           className="pressControl"
@@ -873,6 +876,7 @@ export function BlockInspector({
         wiring.circuit.controller !== b.id &&
         !b.component &&
         !rail &&
+        !displayType(b) &&
         (!compactDriver(b.name) || b.path) &&
         !chip(b) &&
         b.name !== matrixName &&
