@@ -218,10 +218,13 @@ export function copper(c: Circuit, read?: (pin: string) => unknown) {
   }
   return parts
 }
+export function logicRail(c: Circuit) {
+  const key=c.controller&&controllerType(c.blocks?.find(b=>b.id===c.controller))
+  return key ? controllers[key].rail : c.target === 'esp32' ? 3.3 : 5
+}
 export function sources(c: Circuit) {
   const out: Record<string, number> = {}
-  const key=c.controller&&controllerType(c.blocks?.find(b=>b.id===c.controller))
-  const supply = key?controllers[key].rail:c.target === 'esp32' ? 3.3 : 5
+  const supply = logicRail(c)
   for (const b of c.blocks ?? []) {
     b.drive.forEach((v, i) => {
       if (v !== null) out[terminal(b, i)] = b.name==='Solar Panel'&&!b.path?v*parameter(b)/100:v

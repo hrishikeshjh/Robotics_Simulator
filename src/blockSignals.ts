@@ -5,7 +5,7 @@ import { regulatedRails } from './regulators.ts'
 import { packVoltage, type PackState } from './pack.ts'
 import { allowed, type SketchPin } from './hardware.ts'
 import { boardPins, connectivity, evaluate, type Circuit, type Fault, type PinModes } from './circuit.ts'
-import { copper, sources, family, terminal, type Block } from './blocks.ts'
+import { copper, sources, logicRail, family, terminal, type Block } from './blocks.ts'
 
 export const compactDriver = (name: string) =>
   ['DRV8833 Motor Driver', 'L9110S Dual Motor Driver (HG7881)', 'MX1508 Motor Driver'].includes(name)
@@ -108,16 +108,15 @@ export function solveBench(
       .filter((pin) => modes[pin] === 'PWM')
       .map(supply.net),
   )
+  const rail = logicRail(c)
   let extra = false
-  for (const b of c.blocks)
-    if (moduleOutput(b, supply, pins, pulseNets, c.target === 'esp32' ? 3.3 : 5)) extra = true
+  for (const b of c.blocks) if (moduleOutput(b, supply, pins, pulseNets, rail)) extra = true
   if (extra) supply = evaluate(parts, pins, c.target, modes)
   if (!drivers.length) {
     supply.faults.push(...faults)
     supply.warning = supply.faults[0]?.message || ''
     return supply
   }
-  const rail = c.target === 'esp32' ? 3.3 : 5
   const pwm = pulseNets
   for (const b of drivers) {
     if (autoBridge(b)) {

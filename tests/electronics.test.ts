@@ -118,3 +118,19 @@ test('BTS and VNH with a disabled bridge release their load', () => {
     assert.equal(solveBench(c, input).read(out), n === 3 ? 5 : 3.3)
   }
 })
+
+import { controllers, mappedPin } from '../src/controllers.ts'
+test('motor duty uses the selected module logic rail even when the host board differs', () => {
+  for (const key of ['pico', 'nano'] as const) {
+    const c = circuit(bridges[0], { 1: '5V', 2: 'GND1' })
+    c.target = key === 'pico' ? 'uno' : 'esp32'
+    const b = createBlock(c, { name: controllers[key].name })
+    c.controller = b.id
+    c.blocks!.push(b)
+    const a = mappedPin(b, key, 5),
+      d = mappedPin(b, key, 6)
+    c.parts.push({ ...c.parts[0], id: 'in1', a: 'U1:3', b: a }, { ...c.parts[0], id: 'in2', a: 'U1:4', b: d })
+    const m = solveBench(c, { [a]: controllers[key].rail / 2, [d]: 0 }, { [a]: 'PWM' })
+    assert.equal(m.read('U1:5'), 2.5)
+  }
+})
