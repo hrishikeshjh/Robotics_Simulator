@@ -9,7 +9,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "webgpu": "node launch.mjs",
-    "test:ui": "node --experimental-strip-types scripts/check-workbench.mjs"
+    "test:ui": "node --experimental-strip-types scripts/check-workbench.mjs",
+    "test:lessons": "node scripts/check-lessons.mjs"
   },
   "keywords": [],
   "author": "",
