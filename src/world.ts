@@ -1,4 +1,4 @@
-import { sonarOrigin } from './chassis'
+import { standardChassis, sonarOrigin } from './chassis'
 import * as T from 'three/webgpu'
 import { terrain, walls, type Course, type Pose, type XY } from './rover'
 export type WorldView = { course: Course; pose: Pose; camera: 'Arena' | 'Follow' | 'Top' }
@@ -51,12 +51,16 @@ export function makeWorld(environment: T.Texture) {
     black = 0x18212d,
     orange = 0xff6924,
     silver = 0xadb9c7
-  shape(rover, blue, 0, 3.4, 0, 17, 1.3, 12)
-  shape(rover, black, -2, 5, 0, 10, 2.1, 8)
+  const defaults = standardChassis()
+  const deck = new T.Group(),
+    battery = new T.Group()
+  rover.add(deck, battery)
+  const rearLights: T.Object3D[] = []
+  shape(battery, black, -2, 5, 0, 10, 2.1, 8)
   for (const z of [-2, 2]) {
-    const cell = shape(rover, 0x277dcc, -2, 6.7, z, 1.45, 9, 1.45, true)
+    const cell = shape(battery, 0x277dcc, -2, 6.7, z, 1.45, 9, 1.45, true)
     cell.rotation.z = Math.PI / 2
-    shape(rover, silver, 2.6, 6.7, z, 1, 0.45, 1, true).rotation.z = Math.PI / 2
+    shape(battery, silver, 2.6, 6.7, z, 1, 0.45, 1, true).rotation.z = Math.PI / 2
   }
   const sonar = new T.Group()
   sonar.position.x = 7
@@ -78,7 +82,7 @@ export function makeWorld(environment: T.Texture) {
     }
     shape(sonar, silver, 1, 6, side * 2.8, 1.97, 2.2, 1.97, true).rotation.z = Math.PI / 2
     shape(sonar, black, 2.15, 6, side * 2.8, 1.56, 0.16, 1.56, true).rotation.z = Math.PI / 2
-    shape(rover, orange, -8.6, 4, side * 4, 0.5, 1.5, 2.1)
+    rearLights.push(shape(rover, orange, -8.6, 4, side * 4, 0.5, 1.5, 2.1))
   }
   // Project the sonar bearing on the road, including raised sections.
   const beam = new T.Mesh(
@@ -103,6 +107,24 @@ export function makeWorld(environment: T.Texture) {
   surface.receiveShadow = true
   scene.add(surface)
   shape(scene, 0x96a4b5, 0, -2, 0, 224, 3.9, 154)
+  let assembly = ''
+  function buildDeck(c: Course) {
+    const d = c.chassis ?? defaults
+    const key = JSON.stringify(d)
+    if (assembly === key) return
+    assembly = key
+    deck.clear()
+    d.panels.forEach((p, i) => {
+      shape(deck, i % 2 ? 0x2445a0 : blue, p.x, 3.4 + i * 0.025, p.z, p.length, 1.3, p.width)
+    })
+    battery.position.set(d.batteryX + 2, 0, d.batteryZ)
+    wheels.forEach((w, i) => {
+      const side = i ? 1 : -1
+      w.position.z = (side * d.track) / 2
+      const base = d.panels[0]
+      rearLights[i].position.set(base.x - base.length / 2 - 0.1, 4, base.z + (side * base.width) / 3)
+    })
+  }
   let geometry = ''
   function updateCourse(c: Course) {
     const key = JSON.stringify([c.wall, c.line, c.obstacles, c.start, c.rampHeight, c.rampX])
@@ -177,6 +199,7 @@ export function makeWorld(environment: T.Texture) {
   return {
     render(renderer: T.WebGPURenderer, view: WorldView, w: number, h: number) {
       const { pose: p, course: c } = view
+      buildDeck(c)
       updateCourse(c)
       const road = terrain(c, p.x)
       rover.position.set(p.x, road.height, p.z)
