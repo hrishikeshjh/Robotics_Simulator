@@ -1,3 +1,4 @@
+import type { Pose } from './rover.ts'
 import type { EdgeCapture } from './signals.ts'
 import { terminal, type Block } from './blocks.ts'
 import type { Circuit, evaluate } from './circuit.ts'
@@ -139,7 +140,7 @@ export class Bus {
     this.frame.log.push(message)
     if (this.frame.log.length > 64) this.frame.log.shift()
   }
-  access(kind: number, address: number, arg: number, us: number, c: Circuit, pins: Pins) {
+  access(kind: number, address: number, arg: number, us: number, c: Circuit, pins: Pins, rover?: Pose) {
     if (kind === 10) {
       this.sda = address
       this.scl = arg
@@ -191,7 +192,14 @@ export class Bus {
       } else if (b.name.startsWith('MPU6050')) {
         data[0x75] = 0x68
         const angle = (value * Math.PI) / 180
-        word(0x3b, Math.round(16384 * Math.sin(angle)))
+        const mounted = rover && !c.course?.manual ? rover : undefined
+        const signed = (v: number) => Math.max(-32768, Math.min(32767, Math.round(v)))
+        word(0x3b, signed(16384 * (Math.sin(angle) + (mounted?.acceleration ?? 0) / 9.81)))
+        word(
+          0x3d,
+          signed((16384 * (mounted?.velocity ?? 0) * (mounted?.yawRate ?? 0) * Math.PI) / (180 * 981)),
+        )
+        word(0x47, signed(131 * (mounted?.yawRate ?? 0)))
         word(0x3f, Math.round(16384 * Math.cos(angle)))
         word(0x41, Math.round((25 - 36.53) * 340))
       } else if (b.name.startsWith('BMP280')) {

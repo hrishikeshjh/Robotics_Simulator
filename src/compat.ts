@@ -177,7 +177,7 @@ export class Hardware {
     if(kind>=10&&kind<=16){
       const net=this.network()
       if(!this.circuit||!net)return kind===13?2:0
-      const value=this.bus.access(kind,pin,arg,this.us,this.circuit,net)
+      const value=this.bus.access(kind,pin,arg,this.us,this.circuit,net,this.rover)
       if(kind===13||kind===14)this.bus.capture(this.capture,this.target,this.us,pin,kind===14,kind===13?value===0:value>0)
       return value
     }

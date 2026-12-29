@@ -137,3 +137,29 @@ test('calibration aligns unequal clocks without extrapolation or data imputation
   assert.throws(() => compareTraces(sim, 'ms,left\n1,2\n2,3'), /overlap/)
   assert.throws(() => compareTraces(sim, 'ms,left\n2,3\n2,9'), /increasing/)
 })
+
+test('IMU exposes yaw, clips overload and honors manual mode', async () => {
+  const { lightLab } = await import('../src/lightLab.ts')
+  const { Bus } = await import('../src/bus.ts')
+  const { solveBench } = await import('../src/blockSignals.ts')
+  const c = lightLab('uno').circuit
+  c.course = course()
+  c.blocks![0].name = 'MPU6050 Accelerometer + Gyroscope'
+  const s = pose()
+  s.acceleration = 100
+  s.yawRate = -20
+  const bus = new Bus('uno'),
+    net = solveBench(c, {})
+  const access = (n: number, x = 0) => bus.access(n, 0x68, x, 0, c, net, s)
+  const read = (r: number) => {
+    access(11)
+    access(12, r)
+    access(13)
+    assert.equal(access(14, 2), 2)
+    return ((access(16) << 24) | (access(16) << 16)) >> 16
+  }
+  assert.equal(read(0x3b), 32767)
+  assert.equal(read(0x47), -2620)
+  c.course.manual = true
+  assert.equal(read(0x47), 0)
+})
