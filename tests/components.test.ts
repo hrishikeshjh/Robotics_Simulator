@@ -19,3 +19,16 @@ test('all package vectors are independently checked and code fields are forbidde
       assert.equal(verifyComponent({ ...c, ...patch }), false)
   }
 })
+
+import { createBlock } from '../src/blocks.ts'
+import { start } from '../src/circuit.ts'
+import { readProject, encodeProject } from '../src/project.ts'
+test('a component survives uninstall and altered pin order cannot change behavior', () => {
+  for (const component of referenceComponents) {
+    const b = createBlock(start, { name: componentName(component), component })
+    const p = { name: 'Component', code: '', circuit: { ...start, blocks: [b] } }
+    assert.deepEqual(readProject(encodeProject(p)).circuit.blocks![0].pins, componentPins(component))
+    b.pins.reverse()
+    assert.throws(() => readProject(encodeProject(p)))
+  }
+})

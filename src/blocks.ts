@@ -1,9 +1,11 @@
+import {verifyComponent,componentName,componentPins,type Component} from './components.ts'
 import {chip} from './bus.ts'
 import { profiles } from './profiles.ts'
 import { fromPath, validPath, type Reference } from './inventory.ts'
 import type { Circuit, Part, Point } from './circuit.ts'
 
 export type Block = Reference & {
+  component?:Component
   input?: number
   id: string
   x: number
@@ -70,12 +72,13 @@ function defaultPins(ref: Reference) {
     )
   return kind === 'source' ? ['+', '−'] : pins
 }
-export function createBlock(c: Circuit, ref: Reference): Block {
+export function createBlock(c: Circuit, ref: Reference & {component?:Component}): Block {
+  if(ref.component && (!verifyComponent(ref.component)||ref.path||ref.name!==componentName(ref.component)))throw Error('Invalid component package')
   const blocks = c.blocks ?? []
   if (blocks.length >= 40) throw Error('This project has reached the 40 catalog module limit.')
   let n = 1
   while ([...blocks, ...c.parts, ...(c.devices ?? [])].some((p) => p.id === 'U' + n)) n++
-  const pins = defaultPins(ref),
+  const pins = ref.component ? componentPins(ref.component) : defaultPins(ref),
     kind = family(ref)
   const b: Block = {
     ...ref,
@@ -119,7 +122,7 @@ export function validBlocks(items: unknown): items is Block[] {
         typeof b.id !== 'string' ||
         !/^U[1-9]\d{0,3}$/.test(b.id) ||
         typeof b.name !== 'string' ||
-        (b.path !== undefined
+        (b.component!==undefined ? !verifyComponent(b.component)||b.path!==undefined||b.name!==componentName(b.component)||!Array.isArray(b.pins)||JSON.stringify(b.pins)!==JSON.stringify(componentPins(b.component)) : b.path !== undefined
           ? typeof b.path !== 'string' || !validPath.test(b.path) || fromPath(b.path).name !== b.name
           : !profiles.has(b.name)) ||
         ![b.x, b.z].every((n) => Number.isFinite(n) && Math.abs(n) < 10000) ||
