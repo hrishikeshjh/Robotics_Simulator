@@ -15,6 +15,15 @@ export type Project = {
 }
 export const kinds = { led: 'LED', wire: 'Jumper wire', resistor: 'Resistor' }
 
+export function clearBreadboard(project: Project): Project {
+  const circuit = { ...project.circuit, parts: [], devices: [], blocks: [] }
+  if (circuit.course?.sonarServo) {
+    circuit.course = { ...circuit.course }
+    delete circuit.course.sonarServo
+  }
+  return { ...project, circuit }
+}
+
 export function encodeProject(
   { name, code, circuit, lab, planned, python, language }: Project,
   indent?: number,
@@ -111,8 +120,11 @@ export function readProject(text: string): Project {
     })
   }
   const mount = data.circuit.course?.sonarServo
-  if (mount !== undefined && !devices.some((d) => d.id === mount && d.model === 'SG90'))
-    throw Error('Invalid sonar mount')
+  if (mount !== undefined && !devices.some((d) => d.id === mount && d.model === 'SG90')) {
+    // Early scanning projects retained the removed servo ID after Clear breadboard.
+    if (devices.length || blocks.length || parts.length) throw Error('Invalid sonar mount')
+    delete data.circuit.course.sonarServo
+  }
   return {
     ...(data.python !== undefined ? { python: data.python } : {}),
     ...(data.language ? { language: data.language } : {}),

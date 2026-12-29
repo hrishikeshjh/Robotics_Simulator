@@ -99,7 +99,7 @@ import { Tour, firstVisit } from './Tour'
 import './onboarding.css'
 import SimulationWorker from './sim.worker?worker&inline'
 
-import { kinds, readProject, encodeProject, type Project } from './project'
+import { clearBreadboard, kinds, readProject, encodeProject, type Project } from './project'
 type Status = 'Ready' | 'Compiling' | 'Running' | 'Paused' | 'Error'
 const demo: Project = { name: 'Blink circuit', code: blink, circuit: start }
 function starter(target: Target): Project {
@@ -1581,7 +1581,7 @@ function App() {
                     open(
                       popup === 'reset'
                         ? starter(target)
-                        : { ...project, circuit: { ...circuit, parts: [], devices: [], blocks: [] } },
+                        : clearBreadboard(project),
                     )
                   }
                 >

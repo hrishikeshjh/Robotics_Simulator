@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { Hardware } from '../src/compat.ts'
-import { encodeProject, readProject } from '../src/project.ts'
+import { clearBreadboard, encodeProject, readProject } from '../src/project.ts'
 import { scanLab } from '../src/scanLab.ts'
 
 test('mount uses servo travel, trim and saved identity, including after a pin change', () => {
@@ -65,4 +65,21 @@ for (const target of ['uno', 'esp32'] as const)
     assert.deepEqual(run(1), [73, 23])
     assert.deepEqual(run(0), [73, 73])
     assert.deepEqual(run(1, true), [0, 0])
+  })
+
+for (const board of ['uno', 'esp32'] as const)
+  test(board + ' clears the scanner without orphaning its mount or losing the saved sketch', () => {
+    const original = scanLab(board)
+    const cleared = clearBreadboard(original)
+    assert.equal(original.circuit.course!.sonarServo, 'scanner')
+    assert.equal(cleared.circuit.course!.sonarServo, undefined)
+    assert.equal(cleared.code, original.code)
+    assert.deepEqual(cleared.circuit.course!.obstacles, original.circuit.course!.obstacles)
+    assert.deepEqual(readProject(encodeProject(cleared)), cleared)
+
+    const legacy = structuredClone(cleared)
+    legacy.circuit.course!.sonarServo = 'scanner'
+    assert.deepEqual(readProject(encodeProject(legacy)), cleared)
+    legacy.circuit.course!.sonarServo = 'bad mount'
+    assert.throws(() => readProject(encodeProject(legacy)), /course/)
   })
