@@ -1,3 +1,4 @@
+import { sonarOrigin } from './chassis'
 import * as T from 'three/webgpu'
 import { terrain, walls, type Course, type Pose, type XY } from './rover'
 export type WorldView = { course: Course; pose: Pose; camera: 'Arena' | 'Follow' | 'Top' }
@@ -189,6 +190,8 @@ export function makeWorld(environment: T.Texture) {
         sensors[i].material.color.setHex(p.ir[i] ? 0x14d693 : 0xe85e25)
       })
       sonar.rotation.y = (-((c.sonarAngle ?? 0) + p.pan) * Math.PI) / 180
+      sonar.position.set(c.chassis?.sonarX ?? 7, 0, c.chassis?.sonarZ ?? 0)
+      const origin = sonarOrigin(p, c.chassis)
       const points = beam.geometry.attributes.position
       const angle = p.yaw - sonar.rotation.y
       const dx = Math.cos(angle),
@@ -196,8 +199,8 @@ export function makeWorld(environment: T.Texture) {
       for (let i = 0; i < points.count; i++) {
         const d = 2 + (p.range * (i % 101)) / 100
         const offset = i >= 101 ? 0.23 : -0.23
-        const x = p.x + Math.cos(p.yaw) * 7 + dx * d - dz * offset
-        const z = p.z + Math.sin(p.yaw) * 7 + dz * d + dx * offset
+        const x = origin.x + dx * d - dz * offset
+        const z = origin.z + dz * d + dx * offset
         points.setXYZ(i, x, terrain(c, x).height + 0.22, z)
       }
       points.needsUpdate = true

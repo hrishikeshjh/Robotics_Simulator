@@ -23,3 +23,15 @@ test('builds round trip geometry without changing legacy saves', () => {
     assert.throws(() => readProject(encodeProject(p)), /course/)
   }
 })
+
+test('a translated sonar misses a narrow wall and follows yaw', () => {
+  const c = custom(),
+    s = pose(c)
+  c.chassis.sonarX = 12
+  assert.equal(sampleWorld(s, c).range, 122)
+  s.yaw = Math.PI / 2
+  assert.equal(sampleWorld(s, c).range, 61)
+  c.chassis.sonarZ = 9
+  c.sonarAngle = 90
+  assert.equal(sampleWorld(s, c).range, 19)
+})

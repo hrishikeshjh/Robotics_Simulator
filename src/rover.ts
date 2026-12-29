@@ -1,4 +1,4 @@
-import { validChassis, type Chassis } from './chassis.ts'
+import { sonarOrigin, validChassis, type Chassis } from './chassis.ts'
 import { discharge, validPack, type Pack } from './pack.ts'
 import type { Circuit } from './circuit.ts'
 import { createDevice, gpio, type Target } from './hardware.ts'
@@ -160,14 +160,11 @@ export type Pose = ReturnType<typeof pose>
 export function sampleWorld(s: Pose, c: Course, boxes = walls(c)) {
   const dx = Math.cos(s.yaw),
     dz = Math.sin(s.yaw)
+  const origin = sonarOrigin(s, c.chassis)
   const bearing = s.yaw + (((c.sonarAngle ?? 0) + s.pan) * Math.PI) / 180
   const sx = Math.cos(bearing),
     sz = Math.sin(bearing)
-  s.range = clamp(
-    Math.min(...boxes.map((b) => ray(s.x + dx * 7 + sx * 2, s.z + dz * 7 + sz * 2, sx, sz, b))),
-    2,
-    400,
-  )
+  s.range = clamp(Math.min(...boxes.map((b) => ray(origin.x + sx * 2, origin.z + sz * 2, sx, sz, b))), 2, 400)
   const half = (c.spacing ?? 3.6) / 2
   s.ir = [-half, half].map((k) =>
     Number(onLine(c.line, s.x + dx * c.offset - dz * k, s.z + dz * c.offset + dx * k)),

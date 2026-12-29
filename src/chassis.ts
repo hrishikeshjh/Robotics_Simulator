@@ -53,3 +53,11 @@ export function validChassis(v: Chassis) {
     inRange(v.friction, 0.05, 1.5)
   )
 }
+
+export function sonarOrigin(s: { x: number; z: number; yaw: number }, c?: Chassis) {
+  const x = c?.sonarX ?? 7,
+    z = c?.sonarZ ?? 0,
+    dx = Math.cos(s.yaw),
+    dz = Math.sin(s.yaw)
+  return { x: s.x + dx * x - dz * z, z: s.z + dz * x + dx * z }
+}
