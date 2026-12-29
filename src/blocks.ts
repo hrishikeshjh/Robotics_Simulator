@@ -1,3 +1,4 @@
+import {adjustment,parameter} from './electronics.ts'
 import {controllerType,controllers} from './controllers.ts'
 import {verifyComponent,componentName,componentPins,type Component} from './components.ts'
 import {chip} from './bus.ts'
@@ -8,6 +9,7 @@ import type { Circuit, Part, Point } from './circuit.ts'
 export type Block = Reference & {
   component?:Component
   input?: number
+  setting?:number
   id: string
   x: number
   z: number
@@ -138,6 +140,8 @@ export function validBlocks(items: unknown): items is Block[] {
         !b.drive.every((v) => v === null || (Number.isFinite(v) && v >= 0 && v <= 24))
       )
         return false
+      const range=adjustment(b)
+      if(b.setting!==undefined&&(!range||!Number.isFinite(b.setting)||b.setting<range.min||b.setting>range.max))return false
       const spec=chip(b)
       if(b.input!==undefined&&(!Number.isFinite(b.input)||spec?.min===undefined||b.input<spec.min||b.input>spec.max!))return false
       const kind = family(b)
@@ -223,6 +227,7 @@ export function sources(c: Circuit) {
       if(name==='3V3'||name==='5V')out[terminal(b,i)]=name==='5V'?5:3.3
     })
     if (kind === 'digital') out[terminal(b, 0)] = b.state ? supply : 0
+    if (kind==='analog'&&b.pins[3]==='DO')out[terminal(b,3)]=b.state>=parameter(b)?supply:0
     if (kind === 'analog')
       out[terminal(b, 0)] = b.name.startsWith('Pressure Transducer')
         ? 0.5 + b.state * 0.04

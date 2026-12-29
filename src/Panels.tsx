@@ -1,3 +1,4 @@
+import { adjustment, parameter } from './electronics'
 import { controllerType, controllers } from './controllers'
 import { regulator, automatic } from './regulators'
 import { compactDriver, autoBridge } from './blockSignals'
@@ -774,6 +775,7 @@ export function BlockInspector({
   useEffect(() => setNote(b.note), [b.note])
   const kind = family(b)
   const rail = regulator(b)
+  const adjust = adjustment(b)
   const current = controllerType(wiring.circuit.blocks?.find((x) => x.id === wiring.circuit.controller))
   const supply = current ? controllers[current].rail : target === 'uno' ? 5 : 3.3
   const state = (value: number, live = true) => change({ ...b, state: value }, live)
@@ -915,6 +917,23 @@ export function BlockInspector({
             {b.state ? 'Drive LOW' : 'Drive HIGH'}
           </button>
         </>
+      )}
+      {adjust && (
+        <label className="range">
+          <span>
+            {adjust.label}
+            <strong>{parameter(b)}</strong>
+          </span>
+          <input
+            type="range"
+            aria-label={adjust.label}
+            min={adjust.min}
+            max={adjust.max}
+            step={adjust.step}
+            value={parameter(b)}
+            onChange={(e) => change({ ...b, setting: Number(e.target.value) }, true)}
+          />
+        </label>
       )}
       {kind === 'analog' && (
         <>

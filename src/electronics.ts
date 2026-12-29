@@ -1,0 +1,15 @@
+import type { Block } from './blocks.ts'
+import type { Reference } from './inventory.ts'
+import { profiles } from './profiles.ts'
+export type Control = { label: string; min: number; max: number; initial: number; step: number }
+export function adjustment(b: Reference): Control | undefined {
+  if (b.path) return
+  if (profiles.get(b.name) === 'analog AO VCC GND DO')
+    return { label: 'Comparator threshold (%)', min: 0, max: 100, initial: 50, step: 1 }
+}
+export function defaultModel(b: Block) {
+  return !b.path && profiles.get(b.name) === 'io ' + b.pins.join(' ') && b.drive.every((v) => v === null)
+}
+export function parameter(b: Block) {
+  return b.setting ?? adjustment(b)?.initial ?? 0
+}
