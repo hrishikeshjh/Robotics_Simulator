@@ -6,7 +6,24 @@ For an initial India-based group, start with a single **x86-64 Linux VM** in [Di
 
 The app needs a persistent Node service for OAuth callbacks, projects and the Arduino and Zig compilers. Caddy terminates HTTPS and compresses responses. The service listens only on loopback. Keep the app, worker assets and API on the same origin. The hosted compiler permits two simultaneous jobs. The third request receives a retry message. Server-side library installation and local Ollama access are disabled for visitors.
 
-Use **SQLite in WAL mode** on the VM's private disk. It keeps existing accounts, profiles, sessions, projects, revisions and examples in a single transactional database. This is a single-host design. [SQLite WAL requires local shared memory](https://sqlite.org/wal.html). Before scaling to multiple app servers, migrate all stores to a managed PostgreSQL database and put compilers on isolated workers behind a shared queue. A connection string alone does not migrate the SQLite-specific project queries.
+Use managed PostgreSQL close to the Node server for hosted accounts and projects. For a single host, leaving both database settings blank keeps the existing SQLite database in WAL mode. Keep that file on local disk. Switching the storage settings does not migrate existing accounts, browser saves or SQLite projects. Back up existing data and verify any import separately before switching an active installation.
+
+## PostgreSQL
+
+1. Create an empty database or a dedicated Supabase project. Create a login named `simtronix_app` with a unique random password in your database's private role manager. Leave superuser, role creation, database creation and RLS bypass disabled. As the database administrator, prepare a private schema once.
+
+   ```sql
+   CREATE SCHEMA simtronix;
+   REVOKE ALL ON SCHEMA simtronix FROM PUBLIC;
+   GRANT USAGE, CREATE ON SCHEMA simtronix TO simtronix_app;
+   ALTER ROLE simtronix_app SET search_path = simtronix;
+   ```
+
+2. On Supabase also run `REVOKE ALL ON SCHEMA simtronix FROM anon, authenticated` and keep this schema outside the Data API exposed schemas. Better Auth handles identities. The server login owns the tables and enforces user permissions. Row-level security defaults to denying other roles access. No browser API keys are needed.
+3. Set `SIMTRONIX_DATABASE_URL` in the server environment. For Supabase choose the [session pooler](https://supabase.com/docs/guides/database/connecting-to-postgres) on port 5432, using `postgresql://simtronix_app.PROJECT_REF:ENCODED_PASSWORD@POOLER_HOST:5432/postgres`. Use the project's actual host, URL-encode the password, and omit query parameters. Session state sets the private schema on each of up to five connections. Transaction pooling is incompatible with this setup.
+4. Download the [database CA certificate](https://supabase.com/docs/guides/platform/ssl-enforcement) from Supabase and set `SIMTRONIX_DATABASE_CA` to its absolute file path. Put it somewhere readable by the service, such as `/etc/simtronix/supabase-ca.crt`. Remote connections verify TLS and the hostname. A provider with a publicly trusted certificate can leave the CA setting blank.
+5. With the server variables and stable Better Auth secret set, run `npm run db:check`. This applies the same schema initialization as startup, enables row-level security on the application's tables and reconnects to check all eight tables. The command reads local development settings from `.env.local` when present. Production uses the service environment. An unreachable configured database will fail startup. OAuth credentials are still required for production sign-in.
+6. For integration tests only, set `SIMTRONIX_TEST_DATABASE_URL` to a disposable PostgreSQL cluster on `127.0.0.1` with a login that can create databases. Run `npm test` and, after a build, `npm run test:accounts`. Every fixture creates and removes its own temporary database. The default test suite uses SQLite.
 
 ## Before you own a domain
 
@@ -74,11 +91,12 @@ curl --fail https://sim.example.org/healthz
 
 - On a test machine with Chromium, run `npm run test:accounts` after building. This exercises the production server on loopback using temporary SQLite and simulated GitHub responses. Run the five additional [browser suites](README.md#checks) on a local preview. For a real launch, separately test each registered provider, denied consent, session expiry, logout, an unauthorized admin visit, a saved project after restart, and both compilers through HTTPS.
 - Verify rate limits against expected traffic, especially behind campus NAT. The process limits requests by client IP to 180 API calls and 20 compilation requests per minute. Measure compiler queue failures, CPU, memory, disk, 5xx and 429 rates, plus browser frame times on student devices. These limits and the VM size are initial settings. For an open public service, isolate untrusted compilation from the web and database host and review resource containment under load.
-- The service keeps data in `/var/lib/simtronix/data/flux-simulator/auth/accounts.sqlite`. Run the command below daily and before upgrades. It uses SQLite online backup, verifies the snapshot and prints its path. Copy verified snapshots to encrypted off-host storage and test restoration periodically. Retention and off-host transfer depend on your storage provider and are not configured by the script.
+- **PostgreSQL** — schedule encrypted off-host backups of the private schema with `pg_dump --format=custom --schema=simtronix` using a securely configured PostgreSQL service and verified TLS. Test a restore to an isolated empty database with the application role as table owner. Keep the matching Better Auth secret separately. Verify the provider's retention before relying on managed backups. The SQLite backup script below cannot back up PostgreSQL.
+- **SQLite** — the service keeps data in `/var/lib/simtronix/data/flux-simulator/auth/accounts.sqlite`. Run the command below daily and before upgrades. It uses SQLite online backup, verifies the snapshot and prints its path. Copy verified snapshots to encrypted off-host storage and test restoration periodically. Retention and off-host transfer depend on your storage provider and are not configured by the script.
 
 ```sh
 sudo -u simtronix env XDG_DATA_HOME=/var/lib/simtronix/data \
   node /opt/simtronix/deploy/backup.mjs /var/lib/simtronix/backups
 ```
 
-- To restore, stop the service, move the current database and its WAL/SHM files together to a protected recovery directory, then install the verified snapshot as `accounts.sqlite` owned by the service user with mode 0600. Restore the matching server secret. Restart and verify sign-in and project revisions. Keep the previous release until the new build passes these checks. Avoid logging request bodies, cookie headers, OAuth callback queries or share tokens.
+- To restore SQLite, stop the service, move the current database and its WAL/SHM files together to a protected recovery directory, then install the verified snapshot as `accounts.sqlite` owned by the service user with mode 0600. Restore the matching server secret. Restart and verify sign-in and project revisions. Keep the previous release until the new build passes these checks. Avoid logging request bodies, cookie headers, OAuth callback queries or share tokens.

@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os'
 import { once } from 'node:events'
 import { createServer } from 'node:net'
 import assert from 'node:assert/strict'
+import { testDatabase } from './test-database.ts'
 import { production } from '../server/production.ts'
 const temp = await mkdtemp(join(tmpdir(), 'simtronix-login-'))
 const reserve = createServer().listen(0, '127.0.0.1')
@@ -15,7 +16,9 @@ await once(reserve, 'listening')
 const port = reserve.address().port
 await new Promise((resolve) => reserve.close(resolve))
 const app = 'http://127.0.0.1:' + port
+const database = await testDatabase()
 const env = {
+  SIMTRONIX_DATABASE_URL: database.url,
   BETTER_AUTH_URL: app,
   BETTER_AUTH_SECRET: randomBytes(32).toString('hex'),
   GITHUB_CLIENT_ID: 'fixture',
@@ -175,5 +178,6 @@ try {
   await browser.close()
   globalThis.fetch = network
   await new Promise((resolve) => server.close(resolve))
+  await database.dispose()
   await rm(temp, { recursive: true, force: true })
 }

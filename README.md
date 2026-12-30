@@ -32,9 +32,11 @@ The first sign-in opens **Your profile**. Choose one of four engineer mascots an
 | [Google Web application](https://developers.google.com/identity/protocols/oauth2/web-server) | `http://127.0.0.1:5173/api/auth/callback/google` | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` |
 | [GitHub OAuth App](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app) | `http://127.0.0.1:5173/api/auth/callback/github` | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` |
 
-Better Auth stores accounts and seven-day sessions in SQLite under `$XDG_DATA_HOME/flux-simulator/auth` (by default `~/.local/share/flux-simulator/auth`). It encrypts provider tokens with the server secret. The browser uses an HTTP-only session cookie. The sign-in flow requests identity and email access only.
+The server stores accounts, seven-day sessions, profiles, projects, revision history and published examples in one database. For [Supabase PostgreSQL](DEPLOY.md#postgresql), set `SIMTRONIX_DATABASE_URL` and `SIMTRONIX_DATABASE_CA` privately, then run `npm run db:check` to initialize and verify the tables. Leave both blank to use SQLite under `$XDG_DATA_HOME/flux-simulator/auth` (by default `~/.local/share/flux-simulator/auth`). Switching databases does not copy old data. Guest profiles and browser saves stay on the current device.
 
-For production, use the [deployment guide](DEPLOY.md), including the Node server, Caddy, compiler preflight and SQLite backups. Run `npm run test:accounts` after a build for a browser check with temporary accounts. This check uses simulated OAuth responses.
+Better Auth handles sign-in. It encrypts provider tokens with the server secret. The browser uses an HTTP-only session cookie. The sign-in flow requests identity and email access only.
+
+For production, use the [deployment guide](DEPLOY.md), including the Node server, Caddy, compiler preflight and database backups. Run `npm run test:accounts` after a build for a browser check with temporary accounts. This check uses simulated OAuth responses.
 
 ## Try it
 
@@ -215,7 +217,7 @@ The [regulator model](tests/regulator.test.ts) requires a common return and the 
 **Project menu → Projects & history** provides four tabs.
 
 - **Device** saves named IndexedDB snapshots. Select one to compare code, wiring and course changes before restoring. Opening a preview preserves the displaced project in device history. Clearing browser data removes these copies.
-- **Server** uses the optional sign-in setup above. Server saves are explicit. Each project keeps 20 revisions in the server SQLite database. Active editors check for new revisions every five seconds. Compare a newer version and open a merged draft for independent edits. Overlapping edits to a single part or program require manual resolution. Save the reviewed draft to publish a new revision.
+- **Server** uses the optional sign-in setup above. Server saves are explicit. Each project keeps 20 revisions in the server database. Active editors check for new revisions every five seconds. Compare a newer version and open a merged draft for independent edits. Overlapping edits to a single part or program require manual resolution. Save the reviewed draft to publish a new revision.
 - **Share** creates a compressed snapshot in the URL fragment, including the code. Anyone with the link can read it. For server projects the owner can issue a read-only link or explicitly invite signed-in editors. Revoking links prevents future access through those links. It cannot erase copies. Localhost links require access to that same server.
 - **Examples** includes built-in labs for the selected board. On a configured server, signed-in authors can contribute a versioned example with a component, author and license, or withdraw it. Published examples contain the complete project. Anyone on that server can browse them. Board and component checks do not guarantee code quality. Review untrusted examples before running them. Opening a copy never runs it automatically.
 

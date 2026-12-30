@@ -9,7 +9,7 @@ import { readProject, encodeProject } from '../src/project.ts'
 const address = process.env.APP || 'http://127.0.0.1:5173/'
 assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(new URL(address).hostname))
 const db = new DatabaseSync(':memory:')
-const store = projectStore(db)
+const store = await projectStore(db)
 const browser = await chromium.launch({
   headless: !process.env.HEADED,
   executablePath: process.env.CHROME_BIN,
@@ -29,7 +29,7 @@ try {
   let id
   await p.route('**/api/auth/projects', async (route) => {
     const input = route.request().postDataJSON()
-    const result = store('test-user', input)
+    const result = await store('test-user', input)
     if (input.op === 'create') id = result.data.id
     await route.fulfill({ status: result.status, json: result.data })
   })
@@ -55,9 +55,12 @@ try {
   await click('Project menu')
   await label('Project name').fill('Merged bench')
   await click('Project menu')
-  const theirs = readProject(store('test-user', { op: 'open', id }).data.body)
+  const theirs = readProject((await store('test-user', { op: 'open', id })).data.body)
   theirs.code += '\n// External change'
-  assert.equal(store('test-user', { op: 'save', id, revision: 1, body: encodeProject(theirs) }).status, 200)
+  assert.equal(
+    (await store('test-user', { op: 'save', id, revision: 1, body: encodeProject(theirs) })).status,
+    200,
+  )
   await click('Review v2')
   await click('New revision · Compare')
   await click('Open merged draft')
@@ -68,7 +71,7 @@ try {
   await vault()
   await click('Update revision 2')
   await p.getByText('Saved revision 3').waitFor()
-  assert.equal(readProject(store('test-user', { op: 'open', id }).data.body).name, 'Merged bench')
+  assert.equal(readProject((await store('test-user', { op: 'open', id })).data.body).name, 'Merged bench')
   await click('Examples')
   await p.getByRole('button', { name: /BH1750/ }).click()
   await click('Open local copy')

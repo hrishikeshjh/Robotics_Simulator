@@ -15,7 +15,8 @@
     "test:tutorials": "node scripts/check-tutorials.mjs",
     "test:modules": "node scripts/check-modules.mjs",
     "test:lessons": "node scripts/check-lessons.mjs",
-    "test:accounts": "node --experimental-strip-types scripts/check-accounts.mjs"
+    "test:accounts": "node --experimental-strip-types scripts/check-accounts.mjs",
+    "db:check": "node --env-file-if-exists=.env.local --experimental-strip-types scripts/check-database.mjs"
   },
   "keywords": [],
   "author": "",
@@ -37,6 +38,7 @@
     "avr8js": "^0.21.1",
     "better-auth": "^1.7.32",
     "lucide-react": "^1.96.0",
+    "pg": "8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "three": "^0.188.0"
@@ -44,6 +46,7 @@
   "devDependencies": {
     "@oven/zig-linux-x64": "^0.12.0-dev.1286",
     "@types/node": "^26.6.12",
+    "@types/pg": "8.23.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.188.0",

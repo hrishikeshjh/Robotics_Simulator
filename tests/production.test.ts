@@ -1,3 +1,4 @@
+import { openDatabase } from '../server/database.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { request } from 'node:http'
@@ -65,18 +66,18 @@ test('hosted routes serve only the app, enforce the public origin and limit comp
   assert.equal((await send('/api/compile', '')).status, 429)
 })
 
-test('unverified identities and forged profile roles cannot administer users', () => {
+test('unverified identities and forged profile roles cannot administer users', async () => {
   const db = new DatabaseSync(':memory:')
   try {
     db.exec(
       'CREATE TABLE session(userId TEXT); CREATE TABLE user(id TEXT PRIMARY KEY,email TEXT,emailVerified INTEGER)',
     )
-    const users = accounts(db, 'owner@example.org')
+    const users = await accounts(db, 'owner@example.org')
     const user = { id: 'one', name: 'Owner', email: 'owner@example.org', emailVerified: false }
-    assert.equal(users.status(user).admin, false)
-    assert.equal(users.execute(user, 'admin', { op: 'overview', admin: true }).status, 403)
-    assert.equal(users.execute(undefined, 'admin', { op: 'overview' }).status, 401)
-    assert.equal(accounts(db).status({ ...user, emailVerified: true }).admin, false)
+    assert.equal((await users.status(user)).admin, false)
+    assert.equal((await users.execute(user, 'admin', { op: 'overview', admin: true })).status, 403)
+    assert.equal((await users.execute(undefined, 'admin', { op: 'overview' })).status, 401)
+    assert.equal((await (await accounts(db)).status({ ...user, emailVerified: true })).admin, false)
   } finally {
     db.close()
   }
@@ -107,4 +108,18 @@ test('online backup includes committed WAL data and leaves the live project inta
   } finally {
     db.close()
   }
+})
+
+test('an invalid PostgreSQL configuration fails closed without printing credentials', () => {
+  for (const value of [
+    'postgresql://app:private-value@db.example.org/postgres?sslmode=disable',
+    'postgresql://app:private-value@',
+    'https://app:private-value@db.example.org',
+  ]) {
+    assert.throws(
+      () => openDatabase({ SIMTRONIX_DATABASE_URL: value }, ''),
+      (error: Error) => error.message.includes('PostgreSQL') && !error.message.includes('private-value'),
+    )
+  }
+  assert.throws(() => openDatabase({ SIMTRONIX_DATABASE_CA: 'some-ca' }, ''), /SIMTRONIX_DATABASE_URL/)
 })

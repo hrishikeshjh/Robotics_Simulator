@@ -2,26 +2,21 @@ import { accounts } from './accounts.ts'
 import { projectStore } from './projects.ts'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { mkdirSync } from 'node:fs'
+import { openDatabase, closeDatabase, protectTables } from './database.ts'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Connect } from 'vite'
 
 type Environment = Record<string, string | undefined>
 const providers = ['google', 'github'] as const
 
-// The database lives outside the Vite root. Guest-only launches open no database.
-async function openAuth(env: Environment, baseURL: string, dir: string) {
-  const [{ betterAuth }, { getMigrations }, { fromNodeHeaders, toNodeHandler }, { DatabaseSync }] =
-    await Promise.all([
-      import('better-auth'),
-      import('better-auth/db/migration'),
-      import('better-auth/node'),
-      import('node:sqlite'),
-    ])
-  mkdirSync(dir, { recursive: true, mode: 0o700 })
-  const database = new DatabaseSync(join(dir, 'accounts.sqlite'))
+export async function openAuth(env: Environment, baseURL: string, dir: string) {
+  const [{ betterAuth }, { getMigrations }, { fromNodeHeaders, toNodeHandler }] = await Promise.all([
+    import('better-auth'),
+    import('better-auth/db/migration'),
+    import('better-auth/node'),
+  ])
+  const database = openDatabase(env, dir)
   try {
-    database.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;')
     const credentials = (id: string) => {
       const clientId = env[id + '_CLIENT_ID']
       const clientSecret = env[id + '_CLIENT_SECRET']
@@ -40,11 +35,13 @@ async function openAuth(env: Environment, baseURL: string, dir: string) {
     })
     const { runMigrations } = await getMigrations(auth.options)
     await runMigrations()
-    const projects = projectStore(database)
-    const users = accounts(database, env.SIMTRONIX_ADMIN_EMAILS)
+    const projects = await projectStore(database)
+    const users = await accounts(database, env.SIMTRONIX_ADMIN_EMAILS)
+    await protectTables(database)
     return {
       handle: toNodeHandler(auth),
-      async execute(req: IncomingMessage, route: string, input: Record<string, unknown>) {
+      async execute(req: IncomingMessage, route: string, input: Record<string, unknown>, guest: boolean) {
+        if (guest) return projects(null, input)
         const session = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) })
         return route === 'projects'
           ? projects(session?.user.id ?? null, input)
@@ -55,10 +52,10 @@ async function openAuth(env: Environment, baseURL: string, dir: string) {
         if (!session) return null
         return users.status(session.user)
       },
-      close: () => database.close(),
+      close: () => closeDatabase(database),
     }
   } catch (error) {
-    database.close()
+    await closeDatabase(database)
     throw error
   }
 }
@@ -81,11 +78,15 @@ export function createAuthRoutes(
     )
   })
   let instance: ReturnType<typeof openAuth> | undefined
+  const connect = () =>
+    (instance ??= openAuth(env, base.origin, dir).catch((error) => {
+      instance = undefined
+      throw error
+    }))
   const ready = async () => {
     if (!enabled.length)
       throw Error('Configure OAuth credentials and a stable secret before starting production.')
-    instance ??= openAuth(env, base.origin, dir)
-    await instance
+    await connect()
   }
   const middleware: Connect.NextHandleFunction = async (req: IncomingMessage, res: ServerResponse, next) => {
     const path = req.url?.split('?')[0]
@@ -101,7 +102,13 @@ export function createAuthRoutes(
       res.end(JSON.stringify(data))
     }
     const status = path === '/api/auth/status' && req.method === 'GET'
-    if (!enabled.length || req.headers.host !== base.host) {
+    const guestProjects =
+      !enabled.length &&
+      !!env.SIMTRONIX_DATABASE_URL &&
+      (env.BETTER_AUTH_SECRET?.length ?? 0) >= 32 &&
+      path === '/api/auth/projects' &&
+      req.method === 'POST'
+    if ((!enabled.length && !guestProjects) || req.headers.host !== base.host) {
       if (status)
         return reply(200, { providers: [], user: null, reason: enabled.length ? 'origin' : 'setup' })
       return reply(503, { error: 'Sign-in is unavailable on this origin.' })
@@ -114,8 +121,7 @@ export function createAuthRoutes(
     if (!status && !post && !callback) return reply(404, { error: 'Unknown sign-in route.' })
     if (post && req.headers.origin !== base.origin) return reply(403, { error: 'Invalid origin.' })
     try {
-      instance ??= openAuth(env, base.origin, dir)
-      const auth = await instance
+      const auth = await connect()
       if (status) return reply(200, { providers: enabled, user: await auth.user(req) })
       if (custom) {
         if (req.headers['content-type'] !== 'application/json') return reply(415, { error: 'Expected JSON.' })
@@ -127,9 +133,10 @@ export function createAuthRoutes(
             return reply(413, { error: 'Request too large.' })
         }
         try {
-          const result = await auth.execute(req, route, JSON.parse(text))
+          const result = await auth.execute(req, route, JSON.parse(text), guestProjects)
           return reply(result.status, result.data)
-        } catch {
+        } catch (error) {
+          if (error instanceof Error && 'code' in error) throw error
           return reply(400, { error: 'Invalid input. Check the supplied fields.' })
         }
       }

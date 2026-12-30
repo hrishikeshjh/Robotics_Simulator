@@ -8,9 +8,10 @@ import { once } from 'node:events'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { testDatabase } from '../scripts/test-database.ts'
 import { createAuthRoutes } from '../server/auth.ts'
 
-async function fixture(t: TestContext, configured: boolean | 'google') {
+async function fixture(t: TestContext, configured: boolean | 'google' | 'readOnly') {
   const dir = await mkdtemp(join(tmpdir(), 'simulator-auth-'))
   const server = createServer()
   server.listen(0, '127.0.0.1')
@@ -18,7 +19,9 @@ async function fixture(t: TestContext, configured: boolean | 'google') {
   const address = server.address()
   assert.ok(address && typeof address === 'object')
   const origin = 'http://127.0.0.1:' + address.port
+  const database = await testDatabase()
   const env = {
+    SIMTRONIX_DATABASE_URL: database.url,
     BETTER_AUTH_URL: origin,
     BETTER_AUTH_SECRET: randomBytes(32).toString('hex'),
     SIMTRONIX_ADMIN_EMAILS: 'Student@example.org',
@@ -27,6 +30,7 @@ async function fixture(t: TestContext, configured: boolean | 'google') {
     GITHUB_CLIENT_ID: 'test-github',
     GITHUB_CLIENT_SECRET: 'test-github-secret',
   }
+  if (configured === 'readOnly') env.GOOGLE_CLIENT_SECRET = env.GITHUB_CLIENT_SECRET = ''
   if (configured === 'google') env.GITHUB_CLIENT_SECRET = ''
   const routes = createAuthRoutes(configured ? env : {}, dir)
   server.on('request', (req, res) =>
@@ -37,6 +41,7 @@ async function fixture(t: TestContext, configured: boolean | 'google') {
   t.after(async () => {
     server.close()
     await routes.close()
+    await database.dispose()
     await rm(dir, { recursive: true })
   })
   const request = (path: string, body?: object, cookie = '', source = origin) =>
@@ -209,3 +214,15 @@ test('a Google-only server accepts a simulated identity and keeps GitHub unavail
     403,
   )
 })
+
+if (process.env.SIMTRONIX_TEST_DATABASE_URL)
+  test('PostgreSQL without OAuth exposes only guest reads', async (t) => {
+    const { request } = await fixture(t, 'readOnly')
+    assert.equal((await request('projects', { op: 'packages' })).status, 200)
+    assert.equal(
+      (await request('projects', { op: 'create', body: encodeProject(lightLab('uno')) })).status,
+      401,
+    )
+    assert.equal((await request('admin', { op: 'overview' })).status, 503)
+    assert.equal((await request('sign-in/social', { provider: 'github' })).status, 503)
+  })

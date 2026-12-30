@@ -11,6 +11,7 @@ function compiler(server: ViteDevServer | PreviewServer) {
       'GOOGLE_CLIENT_',
       'GITHUB_CLIENT_',
       'SIMTRONIX_ADMIN_EMAILS',
+      'SIMTRONIX_DATABASE_',
     ]),
   )
   server.middlewares.use(auth.middleware)
