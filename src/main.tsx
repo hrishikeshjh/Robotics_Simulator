@@ -643,7 +643,7 @@ function App({ initial }: { initial: Workspace }) {
             const missing = needed.filter((name) => !installed[name])
             if (missing.length) {
               viewLibraries()
-              throw Error('Install for board verification: ' + missing.join(', '))
+              throw Error((document.documentElement.dataset.hosted ? 'Missing on the verification server: ' : 'Install for board verification: ') + missing.join(', '))
             }
           }
         }
@@ -1391,7 +1391,7 @@ function App({ initial }: { initial: Workspace }) {
       </footer>
       {tour && backend && (
         <Tour
-          canRunBlink={!inRun && project === demo && saved}
+          canRunBlink={!inRun && saved && encodeProject(project) === encodeProject(demo)}
           close={(start) => {
             setTour(false)
             if (start) void run()

@@ -1,11 +1,32 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { ArrowRight, Check, CircuitBoard, CodeXml, Play, Plus, Spline, Terminal, X } from 'lucide-react'
+import {
+  ArrowRight,
+  Check,
+  CircuitBoard,
+  CodeXml,
+  Play,
+  Plus,
+  Spline,
+  Terminal,
+  X,
+  FolderOpen,
+  Move3D,
+  Activity,
+  Library,
+  BookOpen,
+  ChartLine,
+  UserRound,
+} from 'lucide-react'
 
+const progressKey = 'simtronix.tour.step'
 const tourKey = 'flux.tour.v1'
 export function firstVisit() {
   if (location.search.includes('signin=')) return false
   try {
-    return !localStorage.getItem(tourKey) && !localStorage.getItem('flux.active')
+    return (
+      !!sessionStorage.getItem(progressKey) ||
+      (!localStorage.getItem(tourKey) && !localStorage.getItem('flux.active'))
+    )
   } catch {
     return true
   }
@@ -17,6 +38,18 @@ const steps = [
     icon: CircuitBoard,
     title: 'Welcome to Simtronix',
     copy: 'Start on the Arduino Uno or switch to ESP32 here. Each board keeps its own circuit and sketch in this browser.',
+  },
+  {
+    target: 'header .project',
+    icon: FolderOpen,
+    title: 'Keep a copy of your circuit',
+    copy: 'Open the project menu to name a build or export its JSON file. This browser autosaves each board. To save to your account, sign in and choose Projects & history.',
+  },
+  {
+    target: '[title="Toggle top view"]',
+    icon: Move3D,
+    title: 'Get a clear view of the pins',
+    copy: 'Drag the empty bench to orbit and zoom in on a header. Switch to the top view for precise breadboard wiring. Fit circuit brings every component back into view.',
   },
   {
     target: '.tools .add',
@@ -31,16 +64,46 @@ const steps = [
     copy: 'Drag between free sockets or use the wire tool to tap each end. Pull a plug to reconnect it, or drag the middle to bend the wire.',
   },
   {
+    target: '[title="Trace and probe"]',
+    icon: Activity,
+    title: 'Follow a signal',
+    copy: 'Select Trace and probe, then choose a socket. Connected wires light up together. Probe the Blink output while running to see it switch between 0 and 5 volts on the Uno.',
+  },
+  {
     target: '.sketchHead',
     icon: CodeXml,
     title: 'Edit your sketch',
     copy: 'Write Arduino C++ here. Open Libraries to check what your parts need, then use Verify to check your sketch without running it.',
   },
   {
+    target: '.libraryLink',
+    icon: Library,
+    title: 'Check library support',
+    copy: 'Look up the headers your sketch includes. Check the simulation support and the version installed for board verification. A board library can expose more features than the simulator models.',
+  },
+  {
     target: '.serial .heading',
     icon: Terminal,
     title: 'Watch the serial monitor',
     copy: 'See what your sketch prints and send messages back. In the Blink example, the monitor reports each time the LED switches.',
+  },
+  {
+    target: '[title="Serial plotter"]',
+    icon: ChartLine,
+    title: 'Plot a measurement',
+    copy: 'Print a number on each line to see a plot. In a rover example, choose Pack voltage and select a point. Switch to Motor current to inspect the same instant.',
+  },
+  {
+    target: '[title="Project menu"]',
+    icon: BookOpen,
+    title: 'Build with a guide',
+    copy: 'Choose Project tutorials for ten step-by-step builds. Guided lessons let you fix a circuit and check your work. Find ready-wired examples in Projects & history.',
+  },
+  {
+    target: '.accountBtn',
+    icon: UserRound,
+    title: 'Make the bench yours',
+    copy: 'Choose a profile mascot and edit your experience under Your account. You can keep using the simulator as a guest. Export your project before leaving a shared computer.',
   },
   {
     target: 'header .run',
@@ -50,7 +113,21 @@ const steps = [
   },
 ]
 export function Tour({ close, canRunBlink }: { close: (start: boolean) => void; canRunBlink: boolean }) {
-  const [index, setIndex] = useState(0)
+  const [index, setIndex] = useState(() => {
+    try {
+      const n = Number(sessionStorage.getItem(progressKey)) - 1
+      return Number.isInteger(n) && n >= 0 && n < steps.length ? n : 0
+    } catch {
+      return 0
+    }
+  })
+  useLayoutEffect(() => {
+    try {
+      sessionStorage.setItem(progressKey, String(index + 1))
+    } catch {
+      /* Optional progress. */
+    }
+  }, [index])
   const root = useRef<HTMLDialogElement>(null)
   const panel = useRef<HTMLDivElement>(null)
   const ring = useRef<HTMLDivElement>(null)
@@ -59,6 +136,7 @@ export function Tour({ close, canRunBlink }: { close: (start: boolean) => void; 
   const last = index === steps.length - 1
   function finish(start = false) {
     try {
+      sessionStorage.removeItem(progressKey)
       localStorage.setItem(tourKey, 'done')
     } catch {
       /* Storage may be disabled. */

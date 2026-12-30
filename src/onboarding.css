@@ -67,7 +67,7 @@ dialog.tour {
   margin: 0 0 21px;
   font-weight: 420;
 }
-.accountDialog .accountError {
+.accountDialog [role='alert'] {
   color: #ae391b;
 }
 .identity {
@@ -89,51 +89,8 @@ dialog.tour {
   margin-top: 10px;
   position: relative;
 }
-.accountDialog .provider:hover,
-.accountDialog .provider[aria-expanded='true'] {
+.accountDialog .provider:hover {
   background: #f8f7f5;
-}
-.provider > svg:nth-child(2) {
-  position: absolute;
-  right: 14px;
-  color: #888;
-}
-.provider[aria-expanded='true'] > svg:nth-child(2) {
-  transform: rotate(90deg);
-}
-.accountDialog .guest {
-  margin-top: 12px;
-  font-size: 14px;
-  color: #555;
-}
-.accountDialog small,
-.accountDialog .provider + p {
-  display: block;
-  margin: 15px 0 0;
-  color: #666360;
-  font-size: 12px;
-  line-height: 1.5;
-}
-.setupDetails {
-  background: #f6f5f4;
-  border-radius: 8px;
-  text-align: left;
-  padding: 13px;
-  font-size: 13px;
-  line-height: 1.55;
-  margin-top: 12px;
-}
-.setupDetails code {
-  display: block;
-  font-size: 12px;
-  margin: 8px 0;
-  overflow-wrap: anywhere;
-}
-.setupDetails a {
-  color: var(--secondary-ink);
-  display: inline-flex;
-  gap: 5px;
-  align-items: center;
 }
 .replayTour {
   width: 100%;
@@ -222,11 +179,13 @@ dialog.tour {
 }
 .tourProgress {
   display: flex;
+  flex: 1;
+  min-width: 0;
   gap: 4px;
   margin-left: 3px;
 }
 .tourProgress span {
-  width: 15px;
+  flex: 1;
   height: 4px;
   background: #e6e3e1;
   border-radius: 3px;
@@ -355,4 +314,15 @@ header button.project {
     padding: 0 4px;
     gap: 1px;
   }
+}
+.accountBtn.signedIn {
+  padding: 0;
+}
+.accountBtn.signedIn .engineer {
+  width: 35px;
+  height: 35px;
+  flex: none;
+}
+.accountDialog .engineer {
+  width: 76px;
 }
