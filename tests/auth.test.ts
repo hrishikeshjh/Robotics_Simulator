@@ -21,6 +21,7 @@ async function fixture(t: TestContext, configured: boolean | 'google') {
   const env = {
     BETTER_AUTH_URL: origin,
     BETTER_AUTH_SECRET: randomBytes(32).toString('hex'),
+    SIMTRONIX_ADMIN_EMAILS: 'Student@example.org',
     GOOGLE_CLIENT_ID: 'test-google',
     GOOGLE_CLIENT_SECRET: 'test-google-secret',
     GITHUB_CLIENT_ID: 'test-github',
@@ -113,7 +114,38 @@ test('GitHub callback creates a private session and logout invalidates it', asyn
   assert.match(callback.headers.get('set-cookie') || '', /HttpOnly/i)
   const session = cookies(callback)
   const status = await request('status', undefined, session)
-  assert.deepEqual((await status.json()).user, { name: 'Robot Tester', email: 'robot@example.com' })
+  assert.deepEqual((await status.json()).user, {
+    name: 'Robot Tester',
+    email: 'robot@example.com',
+    profile: null,
+    admin: false,
+  })
+  assert.equal((await request('admin', { op: 'overview' }, session)).status, 403)
+  assert.equal((await request('profile', { op: 'save' })).status, 401)
+  const profile = {
+    displayName: 'Ada',
+    college: 'Engineering College',
+    experience: 'New to robotics',
+    goal: 'Build a robot',
+    mascot: 'Mint',
+  }
+  const save = { op: 'save', email: 'robot@example.com', profile }
+  assert.equal((await request('profile', save, session, 'https://example.org')).status, 403)
+  assert.equal((await request('profile', { ...save, email: 'someone@example.org' }, session)).status, 409)
+  assert.equal(
+    (await request('profile', { ...save, profile: { ...profile, mascot: 'https://example.org' } }, session))
+      .status,
+    400,
+  )
+  assert.equal(
+    (await request('profile', { ...save, profile: { ...profile, admin: true } }, session)).status,
+    200,
+  )
+  const updated = (await (await request('status', undefined, session)).json()).user
+  assert.deepEqual(updated.profile, profile)
+  assert.equal(updated.admin, false)
+  assert.equal((await request('profile', { ...save, op: 'remove' }, session)).status, 200)
+  assert.equal((await (await request('status', undefined, session)).json()).user.profile, null)
   const body = encodeProject(lightLab('uno'))
   const saved = await request('projects', { op: 'create', body }, session)
   assert.equal(saved.status, 200)
@@ -163,5 +195,17 @@ test('a Google-only server accepts a simulated identity and keeps GitHub unavail
   const callback = await request('callback/google?code=fixture&state=' + state, undefined, cookies(start))
   assert.equal(callback.status, 302)
   const signedIn = await request('status', undefined, cookies(callback))
-  assert.deepEqual((await signedIn.json()).user, { name: claims.name, email: claims.email })
+  assert.deepEqual((await signedIn.json()).user, {
+    name: claims.name,
+    email: claims.email,
+    profile: null,
+    admin: true,
+  })
+  const overview = await (await request('admin', { op: 'overview' }, cookies(callback))).json()
+  assert.deepEqual(overview.counts, { projects: 0, examples: 0, sessions: 1, users: 1 })
+  assert.equal(overview.users[0].admin, true)
+  assert.equal(
+    (await request('admin', { op: 'revoke', id: overview.users[0].id }, cookies(callback))).status,
+    403,
+  )
 })

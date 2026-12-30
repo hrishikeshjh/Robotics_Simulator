@@ -1,3 +1,4 @@
+import { accounts } from './accounts.ts'
 import { projectStore } from './projects.ts'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -20,6 +21,7 @@ async function openAuth(env: Environment, baseURL: string, dir: string) {
   mkdirSync(dir, { recursive: true, mode: 0o700 })
   const database = new DatabaseSync(join(dir, 'accounts.sqlite'))
   try {
+    database.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;')
     const credentials = (id: string) => {
       const clientId = env[id + '_CLIENT_ID']
       const clientSecret = env[id + '_CLIENT_SECRET']
@@ -34,22 +36,24 @@ async function openAuth(env: Environment, baseURL: string, dir: string) {
       session: { expiresIn: 7 * 24 * 3600, disableSessionRefresh: true },
       advanced: { ipAddress: { ipAddressHeaders: ['x-simulator-ip'] } },
       telemetry: { enabled: false },
-      onAPIError: { errorURL: baseURL + '/?signin=failed' },
+      onAPIError: { errorURL: baseURL + '/login?signin=failed' },
     })
     const { runMigrations } = await getMigrations(auth.options)
     await runMigrations()
     const projects = projectStore(database)
+    const users = accounts(database, env.SIMTRONIX_ADMIN_EMAILS)
     return {
       handle: toNodeHandler(auth),
-      async project(req: IncomingMessage, input: Record<string, unknown>) {
+      async execute(req: IncomingMessage, route: string, input: Record<string, unknown>) {
         const session = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) })
-        return projects(session?.user.id ?? null, input)
+        return route === 'projects'
+          ? projects(session?.user.id ?? null, input)
+          : users.execute(session?.user, route, input)
       },
       async user(req: IncomingMessage) {
         const session = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) })
         if (!session) return null
-        const { name, email } = session.user
-        return { name, email }
+        return users.status(session.user)
       },
       close: () => database.close(),
     }
@@ -77,11 +81,20 @@ export function createAuthRoutes(
     )
   })
   let instance: ReturnType<typeof openAuth> | undefined
+  const ready = async () => {
+    if (!enabled.length)
+      throw Error('Configure OAuth credentials and a stable secret before starting production.')
+    instance ??= openAuth(env, base.origin, dir)
+    await instance
+  }
   const middleware: Connect.NextHandleFunction = async (req: IncomingMessage, res: ServerResponse, next) => {
     const path = req.url?.split('?')[0]
     if (!path?.startsWith('/api/auth/')) return next()
-    // Use the direct connection for the local server's rate limiter.
-    req.headers['x-simulator-ip'] = req.socket.remoteAddress
+    // Only the hosted loopback server receives the client address from our configured proxy.
+    req.headers['x-simulator-ip'] =
+      env.NODE_ENV === 'production' && typeof req.headers['x-simtronix-client'] === 'string'
+        ? req.headers['x-simtronix-client']
+        : req.socket.remoteAddress
     res.setHeader('Cache-Control', 'no-store')
     const reply = (code: number, data: object) => {
       res.writeHead(code, { 'Content-Type': 'application/json' })
@@ -93,9 +106,10 @@ export function createAuthRoutes(
         return reply(200, { providers: [], user: null, reason: enabled.length ? 'origin' : 'setup' })
       return reply(503, { error: 'Sign-in is unavailable on this origin.' })
     }
-    const projects = path === '/api/auth/projects' && req.method === 'POST'
+    const route = path.slice('/api/auth/'.length)
+    const custom = ['projects', 'admin', 'profile'].includes(route) && req.method === 'POST'
     const post =
-      projects || (req.method === 'POST' && ['/api/auth/sign-in/social', '/api/auth/sign-out'].includes(path))
+      custom || (req.method === 'POST' && ['/api/auth/sign-in/social', '/api/auth/sign-out'].includes(path))
     const callback = req.method === 'GET' && enabled.some((id) => path === '/api/auth/callback/' + id)
     if (!status && !post && !callback) return reply(404, { error: 'Unknown sign-in route.' })
     if (post && req.headers.origin !== base.origin) return reply(403, { error: 'Invalid origin.' })
@@ -103,19 +117,20 @@ export function createAuthRoutes(
       instance ??= openAuth(env, base.origin, dir)
       const auth = await instance
       if (status) return reply(200, { providers: enabled, user: await auth.user(req) })
-      if (projects) {
+      if (custom) {
         if (req.headers['content-type'] !== 'application/json') return reply(415, { error: 'Expected JSON.' })
         req.setEncoding('utf8')
         let text = ''
         for await (const chunk of req) {
           text += chunk
-          if (text.length > 1100000) return reply(413, { error: 'Project too large.' })
+          if (text.length > (route === 'projects' ? 1100000 : 4096))
+            return reply(413, { error: 'Request too large.' })
         }
         try {
-          const result = await auth.project(req, JSON.parse(text))
+          const result = await auth.execute(req, route, JSON.parse(text))
           return reply(result.status, result.data)
         } catch {
-          return reply(400, { error: 'Invalid project or request.' })
+          return reply(400, { error: 'Invalid input. Check the supplied fields.' })
         }
       }
       await auth.handle(req, res)
@@ -124,5 +139,5 @@ export function createAuthRoutes(
       else res.end()
     }
   }
-  return { middleware, close: async () => (await instance)?.close() }
+  return { middleware, ready, close: async () => (await instance)?.close() }
 }
