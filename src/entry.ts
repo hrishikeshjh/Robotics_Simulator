@@ -1,26 +1,26 @@
 import { cloudOrigin } from './cloudOrigin'
+import { loadingFailed, showLoader } from './loader'
 
 const paths = ['/login', '/profile', '/admin']
 const hosted = document.documentElement.dataset.hosted || location.origin === cloudOrigin
-let welcome = false
-try {
-  welcome =
-    !!hosted &&
-    location.pathname === '/' &&
-    !location.hash &&
-    !location.search &&
-    !localStorage.getItem('flux.active') &&
-    !localStorage.getItem('flux.tour.v1')
-} catch {
-  /* Explicitly allow guests with storage disabled. */
+if (hosted && location.pathname === '/' && !location.hash && !location.search) {
+  try {
+    if (!localStorage.getItem('flux.active')) history.replaceState(null, '', '/login')
+  } catch {
+    history.replaceState(null, '', '/login')
+  }
 }
-if (welcome) history.replaceState(null, '', '/login')
-const load = paths.includes(location.pathname) ? import('./Portal') : import('./main')
-void load.catch(() => {
-  const splash = document.getElementById('splash')
-  if (!splash) return
-  const retry = document.createElement('button')
-  retry.textContent = 'Reload Simtronix'
-  retry.onclick = () => location.reload()
-  splash.replaceChildren('The app could not load. Check your connection.', retry)
+
+const portal = paths.includes(location.pathname)
+void showLoader(
+  portal
+    ? 'Checking your session…'
+    : new URLSearchParams(location.search).has('intro')
+      ? 'Preparing your first LED…'
+      : 'Opening your workbench…',
+)
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted) location.reload()
 })
+const load = portal ? import('./Portal') : import('./main')
+void load.catch(() => loadingFailed('The app could not load. Check your connection.'))

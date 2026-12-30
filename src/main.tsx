@@ -101,6 +101,7 @@ import { Editor } from './Editor'
 import { Account } from './Account'
 import { Tour, firstVisit } from './Tour'
 import { FirstCircuit } from './FirstCircuit'
+import { showLoader, finishLoading, progress, loadingFailed } from './loader'
 import { readWelcome } from './welcome'
 import { guestProfile, readSession } from './session'
 import './onboarding.css'
@@ -146,12 +147,6 @@ function download(name: string, content: string) {
   link.download = name
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 1000)
-}
-function progress(value: number, msg: string) {
-  const splash = document.querySelector('#splash')
-  if (!splash) return
-  splash.querySelector('progress')!.value = value
-  splash.querySelector('span')!.textContent = msg
 }
 function Button({
   title,
@@ -558,17 +553,15 @@ function App({ initial }: { initial: Workspace }) {
       }
     }
     startBench()
-      .then((engine) => {
+      .then(async (engine) => {
+        await finishLoading()
         if (disposed) return engine.destroy()
         scene.current = engine
         setBackend(engine.backend)
-        progress(100, 'Ready')
-        requestAnimationFrame(() => document.getElementById('splash')?.remove())
       })
       .catch((e) => {
         console.error(e)
-        progress(
-          0,
+        loadingFailed(
           e.message?.includes('worker')
             ? e.message
             : 'Could not start graphics. Enable WebGPU or WebGL 2 and reload.',
@@ -605,7 +598,7 @@ function App({ initial }: { initial: Workspace }) {
   }, [serial,bus,busView])
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
-      if (document.querySelector('dialog[open], [role="dialog"]')) return
+      if (document.querySelector('#splash, dialog[open], [role="dialog"]')) return
       if (e.key === 'Escape') {
         choose('select')
         return
@@ -1394,12 +1387,17 @@ function App({ initial }: { initial: Workspace }) {
         {backend}
       </footer>
       {intro && backend && scene.current && (
-        <FirstCircuit engine={scene.current} welcome={intro} close={tools => {
-          setIntro(null)
-          setTour(tools)
-          scene.current?.update(circuit)
-          scene.current?.fit()
-        }} />
+        <FirstCircuit
+          engine={scene.current}
+          welcome={intro}
+          close={() => {
+            void showLoader('Opening your workbench…')
+            setIntro(null)
+            scene.current?.update(circuit)
+            scene.current?.fit()
+            void finishLoading()
+          }}
+        />
       )}
       {tour && backend && (
         <Tour
@@ -1538,7 +1536,9 @@ function App({ initial }: { initial: Workspace }) {
                   to move them. Press Escape to cancel a tool.
                 </p>
                 <button className="replayTour" disabled={inRun} onClick={async () => {
-                  const session = await readSession().catch(() => null)
+                  void showLoader('Preparing your first LED…')
+                  const session = await readSession(AbortSignal.timeout(5000)).catch(() => null)
+                  await finishLoading()
                   const kit = (session?.user ? session.user.profile : guestProfile())?.mascot ?? 'Spark'
                   choose('select')
                   showLibraries(false)

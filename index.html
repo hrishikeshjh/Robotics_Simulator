@@ -7,39 +7,20 @@
     <meta name="application-name" content="Simtronix" />
     <meta name="description" content="Build Arduino and ESP32 circuits, write sketches and test sensors and motors in the Simtronix 3D robotics workbench." />
     <link rel="icon" type="image/svg+xml" href="/sim-cube.svg" />
-    <style>
-      body {
-        margin: 0;
-      }
-      #splash {
-        position: fixed;
-        inset: 0;
-        display: grid;
-        place-content: center;
-        background: #f6f5f4;
-        z-index: 100;
-        text-align: center;
-        font: 14px system-ui;
-        color: #605f5c;
-      }
-      #splash img {
-        justify-self: center;
-        height: 44px;
-      }
-      #splash progress {
-        width: 260px;
-        margin: 24px auto 12px;
-        accent-color: var(--secondary, #2563eb);
-        height: 8px;
-      }
-    </style>
+    <link rel="stylesheet" href="/src/loader.css" />
   </head>
   <body>
-    <div id="root"></div>
-    <div id="splash" role="status">
-      <img src="/simtronix.svg" alt="Simtronix" />
-      <progress max="100" value="5"></progress>
-      <span>Loading workspace…</span>
+    <div id="root" inert></div>
+    <div id="splash" role="status" aria-live="polite">
+      <div class="bot" aria-hidden="true">
+        <div class="antenna"></div>
+        <div class="visor"><i></i></div>
+        <div class="chassis"></div>
+      </div>
+      <div class="botShadow" aria-hidden="true"></div>
+      <img src="/simtronix.svg" alt="Simtronix" width="160" />
+      <div class="charge" aria-hidden="true"></div>
+      <span>Starting Simtronix…</span>
     </div>
     <script type="module" src="/src/entry.ts"></script>
   </body>

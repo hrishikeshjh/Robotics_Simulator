@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ArrowRight, Check, ChevronLeft, ChevronRight, RefreshCw, ShieldCheck, LogOut } from 'lucide-react'
 import { supabaseOrigin } from './cloudOrigin'
+import { finishLoading, showLoader } from './loader'
 import { enterBench } from './welcome'
 import { Engineer } from './Engineer'
 import { Logo } from './ProviderLogo'
@@ -18,9 +19,9 @@ type Member = NonNullable<Session['user']>
 const errorText = (err: unknown) => (err instanceof Error ? err.message : 'Please try again.')
 function Brand() {
   return (
-    <a className="brand" href={page === '/profile' && onboarding ? undefined : userHome}>
+    <div className="brand">
       <img src="/simtronix.svg" alt="Simtronix" />
-    </a>
+    </div>
   )
 }
 
@@ -30,6 +31,7 @@ function Login({ session }: { session: Session }) {
   async function login() {
     const provider = 'github'
     start(true)
+    const transition = showLoader('Connecting to GitHub…')
     warn('')
     try {
       const result = await accountPost<{ url: string }>('sign-in/social', {
@@ -46,8 +48,10 @@ function Login({ session }: { session: Session }) {
           : destination.origin !== 'https://github.com'
       )
         throw Error()
+      await transition
       location.assign(destination.href)
     } catch {
+      await finishLoading()
       warn('Could not start sign-in. Please try again.')
       start(false)
     }
@@ -80,7 +84,7 @@ function Login({ session }: { session: Session }) {
         ) : (
           <>
             <button
-              className="action"
+              className="primary github"
               onClick={login}
               disabled={busy || !session.providers.includes('github')}
             >
@@ -92,7 +96,7 @@ function Login({ session }: { session: Session }) {
               <p role="status">
                 {session.reason === 'setup'
                   ? session.cloud
-                    ? 'GitHub sign-in is being set up. You can continue as a guest.'
+                    ? 'GitHub sign-in is being set up. Please try again later.'
                     : 'This server needs GitHub credentials to enable sign-in.'
                   : session.reason === 'origin'
                     ? 'Open the configured sign-in address to connect an account.'
@@ -100,13 +104,6 @@ function Login({ session }: { session: Session }) {
               </p>
             )}
             {error && <p role="alert">{error}</p>}
-            <div className="divide">or</div>
-            <a className="guest" href={userHome}>
-              Continue as guest <ArrowRight size={17} />
-            </a>
-            <a className="localProfile" href="/profile?guest=1">
-              {guestProfile() ? 'Edit local profile' : 'Create a local profile'}
-            </a>
           </>
         )}
       </article>
@@ -120,15 +117,14 @@ function Login({ session }: { session: Session }) {
       <details>
         <summary>Do I need a board or a college email?</summary>
         <p>
-          No. You can run the starter circuit as a guest. Any supported sign-in works for saving online, and
-          college details are optional.
+          No. Sign in with GitHub and use the virtual Arduino in your browser. College details are optional.
         </p>
       </details>
       <details>
         <summary>How do I start learning?</summary>
         <p>
-          Follow the tour, then choose Project tutorials in the project menu. Replay the tour from Settings
-          whenever you need it.
+          Choose your mascot, then follow the steps to make your first LED blink. You can repeat the build
+          from Settings.
         </p>
       </details>
     </section>
@@ -411,10 +407,6 @@ function Portal() {
   const [preview, setPreview] = useState<Profile['mascot']>()
   useEffect(() => {
     const controller = new AbortController()
-    const returned = (e: PageTransitionEvent) => {
-      if (e.persisted) location.reload()
-    }
-    window.addEventListener('pageshow', returned)
     readSession(controller.signal)
       .then((s) => {
         if (page === '/profile' && onboarding && s.user?.profile) {
@@ -428,15 +420,12 @@ function Portal() {
       })
     return () => {
       controller.abort()
-      window.removeEventListener('pageshow', returned)
     }
   }, [])
-  if (!session)
-    return (
-      <div className="center" role="status">
-        Checking your session…
-      </div>
-    )
+  useEffect(() => {
+    if (session) void finishLoading()
+  }, [session])
+  if (!session) return null
   const user = session.user
   if (page === '/admin' && user?.admin) return <Admin />
   return (
@@ -446,13 +435,14 @@ function Portal() {
           <Engineer kit={preview ?? user?.profile?.mascot} />
         </div>
         <div className="caption">
-          <strong>Build your first circuit.</strong>
-          <p>Wire a board, write a sketch and watch it run in 3D.</p>
+          <strong>Make your first LED blink.</strong>
+          <p>Connect each part and run the code with your mascot by your side.</p>
         </div>
       </div>
       {page === '/login' ? (
         <Login session={session} />
-      ) : page === '/profile' && (user || new URLSearchParams(location.search).get('guest') === '1') ? (
+      ) : page === '/profile' &&
+        (user || (new URLSearchParams(location.search).get('guest') === '1' && guestProfile())) ? (
         <Setup user={user} preview={setPreview} />
       ) : (
         <section className="center">
@@ -470,4 +460,3 @@ document.title =
   ({ '/login': 'Sign in', '/profile': 'Your profile', '/admin': 'Administration' }[page] || 'Account') +
   ' · Simtronix'
 createRoot(document.getElementById('root')!).render(<Portal />)
-document.getElementById('splash')?.remove()

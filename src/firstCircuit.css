@@ -197,10 +197,11 @@ dialog.firstCircuit {
   font-weight: 600;
 }
 .buildSwitch button {
+  transition: none;
   color: #254977;
   padding: 8px 15px;
 }
-.buildSwitch button[aria-pressed='true'] {
+.firstCircuit .buildSwitch button[aria-pressed='true'] {
   background: #2563eb;
   color: white;
 }
@@ -241,7 +242,7 @@ dialog.firstCircuit {
 .buildMonitor pre {
   color: inherit;
   font: inherit;
-  height: 5.1em;
+  height: 3.4em;
   padding: 0;
   background: none;
   margin: 8px 0 0;
@@ -266,10 +267,36 @@ dialog.firstCircuit {
 .buildNav .buildNext:hover {
   background: #154ac9;
 }
-.buildTools {
+.buildHint strong {
+  margin-right: 4px;
+  color: #164bb9;
+}
+.buildNav .buildNext:disabled {
+  opacity: 1;
+  background: #e4eeff;
+  color: #315587;
+}
+.sketchDetail {
+  margin-top: 14px;
   font-size: 14px;
-  color: #234fab;
+  color: #2256be;
+}
+.sketchDetail summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.sketchDetail .buildCode {
+  max-height: clamp(155px, 26dvh, 270px);
+}
+.sketchDetail[open] + .compactCode {
+  display: none;
+}
+.buildCode {
   margin-top: 10px;
+}
+.buildLesson,
+.buildText {
+  min-width: 0;
 }
 @media (max-width: 800px) and (orientation: portrait), (max-width: 620px) {
   .learning {
@@ -282,7 +309,7 @@ dialog.firstCircuit {
     flex: none;
   }
   dialog.firstCircuit {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: var(--lesson-head) var(--lesson-height) minmax(0, 1fr);
   }
   .buildHeader {
@@ -337,13 +364,31 @@ dialog.firstCircuit {
     padding: 10px 12px;
     font-size: 13px;
   }
+  .buildNav {
+    gap: 8px;
+    position: sticky;
+    bottom: -16px;
+    padding-block: 8px 16px;
+    margin: -8px 0 -16px;
+    background: white;
+  }
   .buildNav button {
+    white-space: normal;
+    padding: 6px 10px;
     min-height: 43px;
     font-size: 14px;
   }
   .buildTag span {
     font-size: 11px;
     padding: 6px 9px;
+  }
+}
+@media (max-height: 725px) and (max-width: 620px) {
+  .learning {
+    --lesson-height: 36dvh;
+  }
+  .buildLesson {
+    scroll-padding-bottom: 64px;
   }
 }
 @media (max-height: 650px) and (min-width: 621px) {

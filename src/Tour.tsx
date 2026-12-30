@@ -103,7 +103,7 @@ const steps = [
     target: '.accountBtn',
     icon: UserRound,
     title: 'Make the bench yours',
-    copy: 'Choose a profile mascot and edit your experience under Your account. You can keep using the simulator as a guest. Export your project before leaving a shared computer.',
+    copy: 'Choose a profile mascot and edit your experience under Your account. Export your project before leaving a shared computer.',
   },
   {
     target: 'header .run',

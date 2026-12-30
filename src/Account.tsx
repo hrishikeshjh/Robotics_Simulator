@@ -47,8 +47,7 @@ export function Account({
     setBusy(true)
     try {
       await accountPost('sign-out', {})
-      setSession(await readSession())
-      dialog.current?.close()
+      location.replace('/login')
     } catch {
       warn('Could not sign out. Please retry.')
     } finally {

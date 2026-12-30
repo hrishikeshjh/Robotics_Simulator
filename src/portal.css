@@ -169,24 +169,15 @@ select:focus-visible {
 .primary:not(:disabled):hover {
   background: #1348c6;
 }
-.divide {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  color: #687892;
-  font-size: 13px;
-  margin: 25px 0 19px;
+.primary.github {
+  background: #152a49;
 }
-.divide:before,
-.divide:after {
-  content: '';
-  flex: 1;
-  background: var(--line);
-  height: 1px;
+.primary.github:hover:not(:disabled) {
+  background: #223f69;
 }
-.guest {
-  display: flex;
-  padding: 8px;
+.primary.github:disabled {
+  color: #dfe8fa;
+  background: #526682;
 }
 details {
   padding-top: 22px;
@@ -405,13 +396,6 @@ details + details {
 }
 .caption p {
   text-wrap: balance;
-}
-.localProfile {
-  display: flex;
-  margin: 9px 0;
-  font-weight: 500;
-  color: #516682;
-  font-size: 13px;
 }
 .gate .setup {
   width: min(86%, 460px);

@@ -56,6 +56,17 @@ const errors = []
 async function fresh() {
   const p = await browser.newPage({ viewport: { width: 1440, height: 900 } })
   p.setDefaultTimeout(30000)
+  await p.addInitScript(() => {
+    let start = 0
+    new MutationObserver(() => {
+      if (document.getElementById('splash')) {
+        if (!start) start = performance.now()
+      } else if (start) {
+        window.loaderDuration = performance.now() - start
+        start = 0
+      }
+    }).observe(document, { childList: true, subtree: true })
+  })
   p.on('pageerror', (e) => errors.push(e.message))
   p.on('console', (m) => {
     if (m.type() === 'error') errors.push(m.text().slice(0, 140))
@@ -76,11 +87,35 @@ async function fresh() {
 }
 const p = await fresh()
 const click = (name) => p.getByRole('button', { name, exact: true }).click()
+async function loaded(label) {
+  await p.locator('#splash').waitFor({ state: 'detached' })
+  const ms = await p.evaluate(() => window.loaderDuration)
+  assert.ok(ms >= 3000, label + ' loader lasted ' + ms + ' ms')
+  console.log(label + ' loader ' + Math.round(ms) + ' ms')
+  assert.equal(await p.locator('#root[inert], vite-error-overlay').count(), 0)
+}
 async function shot(name) {
   if (process.env.SHOTS) await p.screenshot({ path: join(process.env.SHOTS, name + '.png'), fullPage: true })
 }
 try {
   await p.goto(app)
+  await p.locator('#splash .bot').waitFor()
+  await p.waitForFunction(() =>
+    document
+      .querySelector('#splash .charge')
+      ?.getAnimations({ subtree: true })
+      .some((a) => a.currentTime > 950),
+  )
+  await shot('robot')
+  await loaded('Login')
+  assert.equal(
+    await p
+      .locator('.login')
+      .getByText(/guest|local profile/i)
+      .count(),
+    0,
+  )
+  assert.equal(await p.locator('.login a').count(), 0)
   await p.getByRole('heading', { name: 'Sign in to Simtronix' }).waitFor()
   assert.equal(p.url(), app + '/login')
   assert.match(await p.title(), /Sign in/)
@@ -89,6 +124,16 @@ try {
   await p.setViewportSize({ width: 390, height: 844 })
   await shot('login-phone')
   await click('Continue with GitHub')
+  await p.getByText('Connecting to GitHub…').waitFor()
+  await p.waitForFunction(() =>
+    document
+      .querySelector('#splash .charge')
+      ?.getAnimations({ subtree: true })
+      .some((a) => a.currentTime > 950),
+  )
+  await shot('robot-phone')
+  await p.waitForURL(app + '/profile?welcome=1')
+  await loaded('Profile')
   await p.getByRole('heading', { name: 'Set up your profile' }).waitFor()
   assert.equal(await p.locator('.avatars button').count(), 12)
   assert.equal(await p.getByText('Skip for now').count(), 0)
@@ -112,7 +157,9 @@ try {
   await click('Build my first circuit')
   const intro = p.locator('.firstCircuit')
   await intro.getByText('Meet the Arduino Uno').waitFor()
+  await loaded('First LED')
   assert.equal(await p.locator('aside:visible, header:visible, .tools:visible').count(), 0)
+  assert.equal(await intro.getByText('Tip').count(), 1)
   assert.equal(await intro.getByText('Leo').count(), 1)
   await p.keyboard.press('Escape')
   await shot('first-step')
@@ -128,15 +175,29 @@ try {
   await click('Add a resistor')
   await shot('resistor-phone')
   await click('Connect the red wire')
-  await click('Connect ground')
-  await click('0 V')
-  await intro.getByText(/LED off/).waitFor()
   await click('5 V')
-  await intro.getByText(/LED on/).waitFor()
+  await intro.getByText(/LED off · 0.0 mA · Open circuit/).waitFor()
+  await shot('open-phone')
+  await click('0 V')
+  await click('Connect ground')
+  await intro.getByText(/LED off · 0.0 mA/).waitFor()
+  await click('5 V')
+  await intro.getByText(/LED on · [1-9].* mA/).waitFor()
   await shot('voltage-phone')
+  await p.setViewportSize({ width: 320, height: 568 })
+  await shot('voltage-small')
+  assert.ok(
+    await intro.locator('.buildNext').evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight),
+  )
   await p.setViewportSize({ width: 1440, height: 900 })
   await shot('voltage')
   await click('See the code')
+  await intro.getByText('View the full Arduino sketch').click()
+  await intro
+    .locator('details code')
+    .getByText(/pinMode/)
+    .waitFor()
+  await shot('sketch')
   await click('Run Blink')
   await intro
     .locator('pre')
@@ -145,7 +206,13 @@ try {
   await click('Pause')
   await shot('running')
   await click('Resume')
-  await click('Tour the workbench controls')
+  assert.equal(await intro.getByText('Tour the workbench controls').count(), 0)
+  await click('Open workbench')
+  await p.locator('#splash .bot').waitFor()
+  await loaded('Workbench')
+  assert.equal(await p.locator('.firstCircuit,.tour').count(), 0)
+  await click('Settings')
+  await click('Replay guided tour')
   const tour = p.getByRole('dialog')
   await tour.getByRole('heading', { name: 'Welcome to Simtronix' }).waitFor()
   assert.equal(await p.locator('aside:visible, .tools:visible').count(), 0)
@@ -179,6 +246,7 @@ try {
   await other.getByText('Administrator access required').waitFor()
   await p.goto(app + '/admin')
   await p.getByText('student@example.org').waitFor()
+  await loaded('Admin')
   await shot('admin')
   await p.getByLabel('Find users').fill('student')
   await click('Search')
@@ -207,6 +275,7 @@ try {
   await intro.getByText('Leo').waitFor()
   await click('Add a breadboard')
   await click('Close practice')
+  await loaded('Return from replay')
   await p.getByTitle('Project menu', { exact: true }).getByText('My saved circuit').waitFor()
   assert.equal(await snapshot(), saved)
   await p.getByLabel('Sketch language').selectOption('python')
@@ -218,20 +287,19 @@ try {
   await click('Stop simulation')
   await click('Your account')
   await click('Sign out')
-  await p.getByRole('button', { name: 'Sign in', exact: true }).waitFor()
-  assert.equal(await p.locator('.tour').count(), 0)
-  await click('Sign in')
-  await p.getByText('Create a local profile').click()
-  await p.getByLabel('Display name').fill('Guest engineer')
-  await click('Violet')
-  await click('Save and open workbench')
-  await click('Guest profile')
-  await p.getByRole('heading', { name: 'Guest engineer' }).waitFor()
-  assert.equal(await p.getByText('Administration', { exact: true }).count(), 0)
-  await click('Edit local profile')
-  p.once('dialog', (d) => d.accept())
-  await click('Remove profile details')
-  await p.getByRole('button', { name: 'Sign in', exact: true }).waitFor()
+  await p.waitForURL(app + '/login')
+  await loaded('Sign out')
+  await p.getByRole('button', { name: 'Continue with GitHub' }).waitFor()
+  assert.equal(
+    await p
+      .locator('.login')
+      .getByText(/guest|local profile/i)
+      .count(),
+    0,
+  )
+  await p.goto(app + '/profile?guest=1')
+  await p.getByText('Sign in to continue').waitFor()
+  assert.equal(await p.getByLabel('Display name').count(), 0)
   assert.deepEqual(errors, [])
   console.log('Production login, profile persistence, guided tour, session revocation and logout passed.')
 } catch (e) {

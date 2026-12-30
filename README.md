@@ -10,11 +10,11 @@ For other systems, use `npm run dev` and open the printed localhost URL. The foo
 
 ## First visit
 
-The hosted app opens **Sign in** on a fresh visit. Choose GitHub, **Create a local profile** or **Continue as guest**. Existing workspaces and shared project links go directly to the bench. For local development, open [the separate login page](http://127.0.0.1:5173/login) or press **Sign in** on the bench.
+The hosted app opens **Sign in** on a fresh visit. Use **Continue with GitHub** to sign in. The CSS robot appears for at least three seconds while each page loads. Existing workspaces and shared project links go directly to the bench. For local development, open [the separate login page](http://127.0.0.1:5173/login) or press **Sign in** on the bench.
 
-After GitHub sign-in, choose a mascot to guide you through an eight-step practice circuit. Add each part, switch the LED between 0 V and 5 V, then run and pause Blink. Reload the tab to resume. Completion is remembered per account in this browser. Replay from **Settings → Build your first circuit** without replacing your project.
+After GitHub sign-in, choose a mascot to guide you through an eight-step practice circuit. Follow the tips for each part. Switch A2 between 0 V and 5 V before and after connecting ground, compare the LED current, inspect the sketch, then run and pause Blink. The steps advance without a loading screen. Reload the tab to resume. Completion is remembered per account in this browser. Replay from **Settings → Build your first circuit** without replacing your project.
 
-The separate 13-step controls tour covers board selection, saving, camera views, components, wire editing, measurement, the IDE, libraries, serial tools, tutorials, account settings and running Blink. Use Next, Back or the arrow keys. Reload in the same tab to resume. Skip tour or Escape dismisses it. Choose **Settings → Replay guided tour** to return. The Blink shortcut runs only when the original starter project is unchanged.
+The workbench opens after Blink. **Settings → Replay guided tour** starts a separate 13-step controls tour covering board selection, saving, camera views, components, wire editing, measurement, the IDE, libraries, serial tools, tutorials, account settings and running Blink. Use Next, Back or the arrow keys. Reload in the same tab to resume. Skip tour or Escape dismisses it. The Blink shortcut runs only when the original starter project is unchanged.
 
 ## Sign in
 

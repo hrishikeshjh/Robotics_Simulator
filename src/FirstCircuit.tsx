@@ -1,75 +1,82 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, Check, CircleHelp, Compass, Pause, Play, Plus, Spline, X } from 'lucide-react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { ArrowLeft, ArrowRight, Check, Lightbulb, Pause, Play, Plus, Spline, X } from 'lucide-react'
 import { start } from './circuit'
 import { measure } from './meter'
 import { Engineer } from './Engineer'
 import type { Engine } from './scene'
 import { completeWelcome, rememberWelcome, type Welcome } from './welcome'
 import SimulationWorker from './sim.worker?worker&inline'
+import sketch from './blink.ino?raw'
 import firmware from './blink.hex?raw'
 import './firstCircuit.css'
+
+const loopPreview = sketch
+  .split('\n')
+  .filter((line) => /digitalWrite|delay/.test(line))
+  .map((line) => line.trim())
+  .join('\n')
 
 const stages = [
   {
     title: 'Meet the Arduino Uno',
-    copy: 'This little computer follows your code. Let’s give it one job — make a red light blink.',
-    hint: 'The black sockets along the edges are called pins. We’ll use two of them.',
-    label: 'Arduino Uno',
+    copy: 'The Uno runs your code. Find A2 on the bottom edge. We’ll use it to turn a red LED on and off.',
+    hint: 'A2 can act as a digital output. HIGH sends 5 V and LOW sends 0 V.',
+    label: 'Arduino Uno · A2',
     action: 'Add a breadboard',
-    pin: 'D8',
+    pin: 'A2',
   },
   {
     title: 'A home for your parts',
-    copy: 'The breadboard holds components without solder. Holes in the same group of five are connected inside.',
-    hint: 'Look for the white board. We’ll put the two legs of an LED in different groups.',
-    label: 'Breadboard',
+    copy: 'The breadboard holds parts without solder. Each numbered column has two groups of five connected holes.',
+    hint: 'Follow column 13. Holes f13 to j13 are connected. The center gap separates them from a13 to e13.',
+    label: 'Breadboard · h13',
     action: 'Place the LED',
-    pin: 'c9',
+    pin: 'h13',
   },
   {
     title: 'Meet the LED',
-    copy: 'An LED lights up when current flows through it in the right direction. Its two legs are positive and negative.',
-    hint: 'The positive leg sits in h13. The negative leg sits in i12.',
+    copy: 'An LED lights up when current flows in the right direction. Its positive leg goes in h13 and its negative leg in i12.',
+    hint: 'On a new LED, the longer leg is positive. Keep the legs in separate columns.',
     label: 'Red LED',
     action: 'Add a resistor',
     pin: 'h13',
   },
   {
     title: 'Protect the LED',
-    copy: 'A resistor limits how much current flows. This 330 Ω resistor keeps the LED from drawing too much.',
-    hint: 'The striped part connects h12 to h4. Its h12 end shares a connection with the LED.',
+    copy: 'This 330 Ω resistor limits current through the LED. One end goes in h12 beside the negative leg in i12. The other goes in h4.',
+    hint: 'A resistor works either way around. Put it in the path of the current so it protects the LED.',
     label: '330 Ω resistor',
     action: 'Connect the red wire',
     pin: 'h8',
   },
   {
     title: 'Send a signal',
-    copy: 'The red wire carries the signal from pin A2 to the LED. Sending 5 volts won’t light it yet. The path is still open.',
-    hint: 'A2 connects to f13, in the same group as the positive leg of the LED.',
+    copy: 'The red jumper connects A2 to f13, in the same group as the positive leg. Try 5 V. The LED stays dark because the circuit is open.',
+    hint: 'Use a free hole in the same group when another leg already occupies the one you need.',
     label: 'A2 → f13',
     action: 'Connect ground',
     pin: 'A2',
   },
   {
     title: 'Close the loop',
-    copy: 'The black wire connects f4 to ground (GND). Current can now flow through the LED and resistor back to the Uno.',
-    hint: 'Try switching the pin between 5 V and 0 V. Watch the LED respond.',
+    copy: 'The black jumper joins f4 to GND. Current can now travel through the LED and resistor and back to the Uno.',
+    hint: 'Switch A2 to 0 V, then 5 V. If the LED stays dark, check the ground wire and the LED legs.',
     label: 'GND → f4',
     action: 'See the code',
     pin: 'GND1',
   },
   {
     title: 'Make it repeat',
-    copy: 'The sketch tells A2 to switch on, wait a second, switch off and wait again. The Uno repeats this loop.',
-    hint: '',
+    copy: 'The sketch sets A2 as an output in setup(). Then loop() repeatedly turns it on, waits, turns it off and waits again.',
+    hint: 'Delays are in milliseconds. After the guide, try changing both delays to 500 to blink twice as fast.',
     label: 'Pin A2',
     action: 'Run Blink',
     pin: 'A2',
   },
   {
-    title: 'Your first simulation',
-    copy: 'Watch the LED blink. The serial monitor shows the messages your sketch prints. Pause to freeze the circuit.',
-    hint: '',
+    title: 'Your first blink',
+    copy: 'Match the red light to the serial monitor. Each “LED on” or “LED off” message comes from the running sketch.',
+    hint: 'Pause to freeze the light, then resume. One second on and one second off make a two-second cycle.',
     label: 'Red LED',
     action: 'Open workbench',
     pin: 'h13',
@@ -88,10 +95,10 @@ export function FirstCircuit({
 }: {
   engine: Engine
   welcome: Welcome
-  close: (tools: boolean) => void
+  close: () => void
 }) {
   const [index, change] = useState(welcome.step >= 0 && welcome.step < stages.length ? welcome.step : 0)
-  const [high, drive] = useState(true)
+  const [high, drive] = useState(welcome.step !== 4)
   const [paused, pause] = useState(false)
   const [serial, log] = useState('')
   const [fault, fail] = useState(false)
@@ -101,15 +108,16 @@ export function FirstCircuit({
   const stage = stages[index]
   const final = index === stages.length - 1
   const replay = welcome.key === 'replay'
-  function finish(tools: boolean) {
+  function finish() {
     if (!replay) completeWelcome(welcome.key)
-    close(tools)
+    close()
   }
   function go(next: number) {
     pause(false)
     log('')
     fail(false)
-    drive(true)
+    // Adding the ground wire should leave the voltage the learner selected unchanged.
+    if (!(index === 4 && next === 5)) drive(next !== 4)
     change(next)
   }
   useLayoutEffect(() => {
@@ -135,21 +143,26 @@ export function FirstCircuit({
     dialog.current?.querySelector<HTMLButtonElement>('.buildNext')?.focus({ preventScroll: true })
     return () => observer.disconnect()
   }, [engine, index, replay, stage, welcome])
+  const reading = useMemo(
+    () =>
+      measure(previews[index], {
+        pins: { A2: (index === 4 || index === 5) && high ? 5 : 0 },
+        modes: { A2: 'Output' },
+      }),
+    [index, high],
+  )
+  const milliamps = reading.currents.l1 ?? 0
+  const blinked = serial.includes('LED on') && serial.includes('LED off')
   useLayoutEffect(() => {
-    if (final) return
-    const sample = {
-      pins: { A2: index >= 4 && high && index !== 6 ? 5 : 0 },
-      modes: { A2: 'Output' as const },
-    }
-    const reading = measure(previews[index], sample)
-    engine.light(reading.currents, reading.read, reading.net)
-  }, [index, high, engine, final])
+    if (!final) engine.light(reading.currents, reading.read, reading.net)
+  }, [engine, reading, final])
   useEffect(() => {
     if (!final) return
     const sim = new SimulationWorker()
     worker.current = sim
     let last = -1
     sim.onmessage = ({ data }) => {
+      if (data.error) return fail(true)
       if (data.serial) log((s) => (s + data.serial).slice(-160))
       if (last === data.pins?.A2) return
       last = data.pins?.A2
@@ -171,7 +184,7 @@ export function FirstCircuit({
       aria-labelledby="buildTitle"
       onCancel={(e) => {
         e.preventDefault()
-        if (replay) finish(false)
+        if (replay) finish()
       }}
       onKeyDown={(e) => {
         if (e.key === 'ArrowLeft' && index > 0) go(index - 1)
@@ -182,7 +195,7 @@ export function FirstCircuit({
         <img src="/simtronix.svg" alt="Simtronix" />
         <span>First circuit</span>
         {replay && (
-          <button onClick={() => finish(false)} aria-label="Close practice">
+          <button onClick={() => finish()} aria-label="Close practice">
             <X size={19} />
           </button>
         )}
@@ -208,13 +221,7 @@ export function FirstCircuit({
             <h1 id="buildTitle">{stage.title}</h1>
             <p>{stage.copy}</p>
           </div>
-          {index < 5 && (
-            <div className="buildHint">
-              <CircleHelp size={18} />
-              {stage.hint}
-            </div>
-          )}
-          {index === 5 && (
+          {(index === 4 || index === 5) && (
             <>
               <div className="buildSwitch">
                 <span>A2 output</span>
@@ -225,16 +232,23 @@ export function FirstCircuit({
                 ))}
               </div>
               <p className="buildResult" role="status">
-                LED {high ? 'on' : 'off'} · {stage.hint}
+                LED {milliamps > 0 ? 'on' : 'off'} · {milliamps.toFixed(1)} mA
+                {index === 4 ? ' · Open circuit' : ''}
               </p>
             </>
           )}
           {index === 6 && (
-            <pre className="buildCode">
-              <code>
-                {'digitalWrite(ledPin, HIGH);\ndelay(1000);\ndigitalWrite(ledPin, LOW);\ndelay(1000);'}
-              </code>
-            </pre>
+            <>
+              <details className="sketchDetail">
+                <summary>View the full Arduino sketch</summary>
+                <pre className="buildCode">
+                  <code>{sketch.trim()}</code>
+                </pre>
+              </details>
+              <pre className="buildCode compactCode">
+                <code>{loopPreview}</code>
+              </pre>
+            </>
           )}
           {final && (
             <div className="buildMonitor">
@@ -254,10 +268,16 @@ export function FirstCircuit({
               <pre>
                 {fault
                   ? 'Unable to run Blink. Go back and try again.'
-                  : serial.trim().split('\n').slice(-3).join('\n') || 'Starting…'}
+                  : serial.trim().split('\n').slice(-2).join('\n') || 'Starting…'}
               </pre>
             </div>
           )}
+          <div className="buildHint">
+            <Lightbulb size={18} aria-hidden="true" />
+            <div>
+              <strong>Tip</strong> {stage.hint}
+            </div>
+          </div>
         </div>
         <div className="buildNav">
           {index > 0 && (
@@ -265,7 +285,11 @@ export function FirstCircuit({
               <ArrowLeft size={19} />
             </button>
           )}
-          <button className="buildNext" onClick={() => (final ? finish(false) : go(index + 1))}>
+          <button
+            className="buildNext"
+            disabled={final && !blinked && !fault}
+            onClick={() => (final ? finish() : go(index + 1))}
+          >
             {index < 3 ? (
               <Plus size={18} />
             ) : index < 5 ? (
@@ -275,15 +299,14 @@ export function FirstCircuit({
             ) : final ? (
               <Check size={18} />
             ) : null}
-            {stage.action} <ArrowRight size={17} />
+            {final && !blinked && !fault
+              ? paused
+                ? 'Resume to see the blink'
+                : 'Watching for a blink…'
+              : stage.action}{' '}
+            <ArrowRight size={17} />
           </button>
         </div>
-        {final && (
-          <button className="buildTools" onClick={() => finish(true)}>
-            <Compass size={17} />
-            Tour the workbench controls
-          </button>
-        )}
       </div>
     </dialog>
   )
