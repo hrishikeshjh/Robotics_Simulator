@@ -10,17 +10,21 @@ For other systems, use `npm run dev` and open the printed localhost URL. The foo
 
 ## First visit
 
-After the workbench loads, a six-step tour highlights the board picker, parts catalog, wiring tool, sketch editor, serial monitor and Run button. On a new workspace, **Run Blink** starts the included example. Use **Next**, **Back** or the arrow keys to navigate. **Skip tour** and Escape dismiss the tour. Return through **Settings → Replay guided tour**. Existing workspaces open directly on the bench.
+The hosted app opens **Sign in** on a fresh visit. Choose Google, GitHub, **Create a local profile** or **Continue as guest**. Existing workspaces and shared project links go directly to the bench. For local development, open [the separate login page](http://127.0.0.1:5173/login) or press **Sign in** on the bench.
+
+The 13-step tour covers board selection, saving, camera views, components, wire editing, measurement, the IDE, libraries, serial tools, tutorials, account settings and running Blink. Use Next, Back or the arrow keys. Reload in the same tab to resume. Skip tour or Escape dismisses it. Choose **Settings → Replay guided tour** to return. The Blink shortcut runs only when the original starter project is unchanged.
 
 ## Sign in
 
-**Sign in** supports Google and GitHub. Both are optional. Guest mode includes the full simulator. Circuits and sketches remain in the browser on this device, including after sign-out. On a shared computer, other people using the same browser profile can see that work. Export a project to move it between devices.
+The first sign-in opens **Your profile**. Choose one of four engineer mascots and a display name. College or workplace, experience and learning goal are optional. Edit or remove those answers from the account menu. Guest details stay local and never become server credentials. Signed-in profiles are separate. Local sketches persist after sign-out and are visible to anyone sharing the browser. Use **Projects & history** to create a server copy or export a file.
+
+**Administration** appears only for verified provider emails listed in the private server setting `SIMTRONIX_ADMIN_EMAILS`. The server enforces this for every admin operation. Administrators can search users, see counts and revoke non-admin sessions. The page omits private project contents and questionnaire answers.
 
 ### Configure the local server
 
 1. Use Node 24 and run `npm ci`. If `.env.local` does not exist, copy [.env.example](.env.example) to `.env.local` and set `BETTER_AUTH_SECRET` to the output of `openssl rand -hex 32`. Keep that value stable and private.
 2. Register either or both providers with the URLs below. Use `http://127.0.0.1:5173` as the homepage and `BETTER_AUTH_URL`. The scheme, host and port must match the URL used to open the app.
-3. Put each client ID and secret in its corresponding pair of server variables. Keep these in `.env.local` or a server secret store. Never use a `VITE_` prefix for secrets. Restart the local server, open **Sign in** and choose the configured provider. A provider without credentials shows setup help.
+3. Put each client ID and secret in its corresponding pair of server variables. Keep these in `.env.local` or a server secret store. Never use a `VITE_` prefix for secrets. Restart the local server, open **Sign in** and choose the configured provider. A provider without credentials appears as unavailable.
 4. After the provider returns you to the workbench, open the account menu to verify the identity and sign out. Automatic linking between providers is disabled. Use the original provider if both accounts share an email address.
 
 | Provider | Callback URL | Server variables |
@@ -30,7 +34,7 @@ After the workbench loads, a six-step tour highlights the board picker, parts ca
 
 Better Auth stores accounts and seven-day sessions in SQLite under `$XDG_DATA_HOME/flux-simulator/auth` (by default `~/.local/share/flux-simulator/auth`). It encrypts provider tokens with the server secret. The browser uses an HTTP-only session cookie. The sign-in flow requests identity and email access only.
 
-The local dev and preview servers provide the authentication routes. For a hosted deployment, mount the Node auth middleware behind HTTPS, use persistent private storage and register the hosted origin and callbacks. A static build cannot handle OAuth callbacks. Keep the local compiler and Vite server off the public internet.
+For production, use the [deployment guide](DEPLOY.md), including the Node server, Caddy, compiler preflight and SQLite backups. Run `npm run test:accounts` after a build for a browser check with temporary accounts. This check uses simulated OAuth responses.
 
 ## Try it
 

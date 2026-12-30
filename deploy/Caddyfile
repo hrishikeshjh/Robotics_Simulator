@@ -1,0 +1,11 @@
+# Replace with the hostname in BETTER_AUTH_URL.
+sim.example.org {
+  encode zstd gzip
+  header Strict-Transport-Security "max-age=31536000"
+  request_body {
+    max_size 5MB
+  }
+  reverse_proxy 127.0.0.1:8787 {
+    header_up X-Simtronix-Client {remote_host}
+  }
+}

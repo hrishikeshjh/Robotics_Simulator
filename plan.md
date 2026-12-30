@@ -213,6 +213,14 @@ Build one **two-wheel rover** before offering a general robot designer. Use the 
 
 **Acceptance test.** Share a challenge with a second user. They can run it and save a copy without modifying the original. Invited editors can collaborate, resolve overlapping changes and restore an earlier version.
 
+### Account setup and deployment
+
+- [x] Provide dedicated sign-in, guest setup, optional education and experience questions, four engineer portraits and a resumable guided tour.
+- [x] Store signed-in profiles with server projects and restrict the administrative dashboard and session revocation to verified allowlisted accounts.
+- [x] Supply a production server, [deployment and backup instructions](DEPLOY.md), and isolated browser checks of the account lifecycle.
+
+**Launch checks.** Register live OAuth clients and the final HTTPS hostname. Exercise real provider sign-in, restore a backup and test the target infrastructure under expected concurrency before opening public access.
+
 ## 7. Quality checks and delivery
 
 Use a fixed reference laptop and browser for benchmarks. Initial targets are **60 frames per second** while moving the camera, **under 100 ms** from a button press to visible feedback, and **at least 1× simulated speed** for an Uno benchmark with 20 components and 30 wires. Display actual simulation speed when the device falls behind.

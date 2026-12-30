@@ -1,0 +1,33 @@
+[Unit]
+Description=Simtronix workbench
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=120
+StartLimitBurst=4
+
+[Service]
+User=simtronix
+Group=simtronix
+WorkingDirectory=/opt/simtronix
+StateDirectory=simtronix
+StateDirectoryMode=0700
+Environment=NODE_ENV=production HOME=/var/lib/simtronix XDG_DATA_HOME=/var/lib/simtronix/data PORT=8787
+EnvironmentFile=/etc/simtronix.env
+ExecStart=/usr/bin/env node --experimental-strip-types server/start.ts
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=170
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictRealtime=yes
+TasksMax=256
+MemoryMax=6G
+
+[Install]
+WantedBy=multi-user.target
