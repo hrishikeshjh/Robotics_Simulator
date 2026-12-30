@@ -1,7 +1,8 @@
 import { parseProfile, type Profile } from './profile'
-export type Provider = 'google' | 'github'
+export type Provider = 'github'
 export type Session = {
   user: { name: string; email: string; admin: boolean; profile: Profile | null } | null
+  cloud?: boolean
   providers: Provider[]
   reason?: 'setup' | 'origin' | 'offline'
 }

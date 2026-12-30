@@ -8,7 +8,6 @@ function compiler(server: ViteDevServer | PreviewServer) {
   const auth = createAuthRoutes(
     loadEnv(server.config.mode, root, [
       'BETTER_AUTH_',
-      'GOOGLE_CLIENT_',
       'GITHUB_CLIENT_',
       'SIMTRONIX_ADMIN_EMAILS',
       'SIMTRONIX_DATABASE_',

@@ -1,5 +1,14 @@
 # Deploy Simtronix
 
+## Cloudflare Worker
+
+The live [login page](https://simutronix.hrishikeshjhapersonal.workers.dev/login) uses GitHub via Supabase Auth. It supports profile preferences and sign-out. Circuits remain in the browser. The Node edition below provides server projects, administration and compilers.
+
+1. Set the Supabase Auth site URL to `https://simutronix.hrishikeshjhapersonal.workers.dev` and allow the exact redirect `https://simutronix.hrishikeshjhapersonal.workers.dev/api/auth/callback`.
+2. Register the GitHub OAuth app with that site as its homepage and `https://krxbrcmougyhpnpomtpv.supabase.co/auth/v1/callback` as its redirect URI. Enable GitHub in Supabase Auth and store the client ID and secret there. Keep credentials out of the repository and the build.
+3. Cloudflare Workers Builds runs `npm run build` and `npx wrangler deploy`. The Worker uses a public Supabase key and server-managed PKCE cookies. Production authentication is restricted to the configured origin. Update both origins and the publishable key when moving to another deployment.
+4. Check `/api/auth/status` for the GitHub provider, then test login, profile editing and sign-out.
+
 ## Hosting choice
 
 For an initial India-based group, start with a single **x86-64 Linux VM** in [DigitalOcean BLR1](https://docs.digitalocean.com/platform/regional-availability/). A [dedicated CPU Droplet](https://www.digitalocean.com/products/droplets) with four vCPUs, 8 GB RAM and persistent local SSD is a starting estimate. Choose a closer region if most users live elsewhere. Measure concurrent builds and memory before sizing for a class. The client renders WebGPU or WebGL locally. A server GPU will not improve the browser's frame rate.
@@ -68,11 +77,10 @@ JS
 bash deploy/check-host.sh
 ```
 
-5. Create a [Google OAuth web client](https://developers.google.com/identity/protocols/oauth2/web-server) and a [GitHub OAuth App](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app). Complete consent configuration for the intended audience. Register these exact callback URLs under your own hostname.
+5. Create a [GitHub OAuth App](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app). Complete consent configuration for the intended audience. Register these exact callback URLs under your own hostname.
 
 | Provider | Production callback |
 | --- | --- |
-| Google | `https://sim.example.org/api/auth/callback/google` |
 | GitHub | `https://sim.example.org/api/auth/callback/github` |
 
 6. Create a private root-owned `/etc/simtronix.env` with mode 0600 using the keys in [.env.example](.env.example). Set `BETTER_AUTH_URL=https://sim.example.org`, generate a unique stable `BETTER_AUTH_SECRET` with `openssl rand -hex 32`, and enter the client ID and secret for each registered provider. Startup requires at least one complete pair. Back up the server secret separately. Never put credentials into client variables or Git.

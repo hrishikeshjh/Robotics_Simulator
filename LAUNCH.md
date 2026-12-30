@@ -45,6 +45,6 @@ Tested the production build of `8647a19` in desktop Chrome with Playwright at 14
 
 | Capability | Requirement before enabling it |
 | --- | --- |
-| Google/GitHub sign-in, cloud saves and admin | A compatible server runtime within the free budget, private credentials, registered HTTPS callback URLs and the existing Mumbai PostgreSQL database. Test real logins, isolation between two accounts, revocation and backup restoration. The [server guide](DEPLOY.md) describes the current Node setup. |
+| GitHub sign-in, cloud saves and admin | A compatible server runtime within the free budget, private credentials, registered HTTPS callback URLs and the existing Mumbai PostgreSQL database. Test real logins, isolation between two accounts, revocation and backup restoration. The [server guide](DEPLOY.md) describes the current Node setup. |
 | Editable Arduino and ESP32 C++ online | Validate a browser compiler or an isolated backend with resource limits. Compare real sketch results and timings. Keep the desktop compiler private until this is safe and affordable. |
 | Installable app and offline use | Verify cached assets, updates and project recovery before promising offline operation. |

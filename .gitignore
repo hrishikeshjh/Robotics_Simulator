@@ -7,3 +7,6 @@ dist
 !.env.example
 *.sqlite
 *.sqlite-*
+
+.wrangler/
+.dev.vars*

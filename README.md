@@ -10,11 +10,13 @@ For other systems, use `npm run dev` and open the printed localhost URL. The foo
 
 ## First visit
 
-The hosted app opens **Sign in** on a fresh visit. Choose Google, GitHub, **Create a local profile** or **Continue as guest**. Existing workspaces and shared project links go directly to the bench. For local development, open [the separate login page](http://127.0.0.1:5173/login) or press **Sign in** on the bench.
+The hosted app opens **Sign in** on a fresh visit. Choose GitHub, **Create a local profile** or **Continue as guest**. Existing workspaces and shared project links go directly to the bench. For local development, open [the separate login page](http://127.0.0.1:5173/login) or press **Sign in** on the bench.
 
 The 13-step tour covers board selection, saving, camera views, components, wire editing, measurement, the IDE, libraries, serial tools, tutorials, account settings and running Blink. Use Next, Back or the arrow keys. Reload in the same tab to resume. Skip tour or Escape dismisses it. Choose **Settings → Replay guided tour** to return. The Blink shortcut runs only when the original starter project is unchanged.
 
 ## Sign in
+
+The [Cloudflare edition](DEPLOY.md#cloudflare-worker) uses GitHub through Supabase Auth for sign-in and profile preferences. Export circuits as files to move them between browsers. The following server storage and administration features apply to the Node edition.
 
 The first sign-in opens **Your profile**. Choose one of four engineer mascots and a display name. College or workplace, experience and learning goal are optional. Edit or remove those answers from the account menu. Guest details stay local and never become server credentials. Signed-in profiles are separate. Local sketches persist after sign-out and are visible to anyone sharing the browser. Use **Projects & history** to create a server copy or export a file.
 
@@ -23,13 +25,12 @@ The first sign-in opens **Your profile**. Choose one of four engineer mascots an
 ### Configure the local server
 
 1. Use Node 24 and run `npm ci`. If `.env.local` does not exist, copy [.env.example](.env.example) to `.env.local` and set `BETTER_AUTH_SECRET` to the output of `openssl rand -hex 32`. Keep that value stable and private.
-2. Register either or both providers with the URLs below. Use `http://127.0.0.1:5173` as the homepage and `BETTER_AUTH_URL`. The scheme, host and port must match the URL used to open the app.
+2. Register a GitHub OAuth App with the URLs below. Use `http://127.0.0.1:5173` as the homepage and `BETTER_AUTH_URL`. The scheme, host and port must match the URL used to open the app.
 3. Put each client ID and secret in its corresponding pair of server variables. Keep these in `.env.local` or a server secret store. Never use a `VITE_` prefix for secrets. Restart the local server, open **Sign in** and choose the configured provider. A provider without credentials appears as unavailable.
-4. After the provider returns you to the workbench, open the account menu to verify the identity and sign out. Automatic linking between providers is disabled. Use the original provider if both accounts share an email address.
+4. After the provider returns you to the workbench, open the account menu to verify the identity and sign out.
 
 | Provider | Callback URL | Server variables |
 | --- | --- | --- |
-| [Google Web application](https://developers.google.com/identity/protocols/oauth2/web-server) | `http://127.0.0.1:5173/api/auth/callback/google` | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` |
 | [GitHub OAuth App](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app) | `http://127.0.0.1:5173/api/auth/callback/github` | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` |
 
 The server stores accounts, seven-day sessions, profiles, projects, revision history and published examples in one database. For [Supabase PostgreSQL](DEPLOY.md#postgresql), set `SIMTRONIX_DATABASE_URL` and `SIMTRONIX_DATABASE_CA` privately, then run `npm run db:check` to initialize and verify the tables. Leave both blank to use SQLite under `$XDG_DATA_HOME/flux-simulator/auth` (by default `~/.local/share/flux-simulator/auth`). Switching databases does not copy old data. Guest profiles and browser saves stay on the current device.

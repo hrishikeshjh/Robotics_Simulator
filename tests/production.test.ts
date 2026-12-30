@@ -21,11 +21,11 @@ test('hosted routes serve only the app, enforce the public origin and limit comp
   const env = {
     BETTER_AUTH_URL: 'https://bench.example.org',
     BETTER_AUTH_SECRET: randomBytes(32).toString('hex'),
-    GOOGLE_CLIENT_ID: 'fixture',
-    GOOGLE_CLIENT_SECRET: 'fixture',
+    GITHUB_CLIENT_ID: 'fixture',
+    GITHUB_CLIENT_SECRET: 'fixture',
   }
   const database = join(tmp, 'data')
-  await assert.rejects(production({ ...env, GOOGLE_CLIENT_SECRET: '' }, database, root), /Configure OAuth/)
+  await assert.rejects(production({ ...env, GITHUB_CLIENT_SECRET: '' }, database, root), /Configure OAuth/)
   const server = await production(env, database, root)
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')

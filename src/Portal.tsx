@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ArrowRight, Check, ChevronLeft, ChevronRight, RefreshCw, ShieldCheck, LogOut } from 'lucide-react'
+import { supabaseOrigin } from './cloudOrigin'
 import { Engineer } from './Engineer'
 import { Logo } from './ProviderLogo'
 import { goals, levels, mascots, parseProfile, type Profile } from './profile'
-import { accountPost, guestKey, guestProfile, readSession, type Session, type Provider } from './session'
+import { accountPost, guestKey, guestProfile, readSession, type Session } from './session'
 import '@fontsource-variable/inter'
 import './portal.css'
 
@@ -23,12 +24,13 @@ function Brand() {
 }
 
 function Login({ session }: { session: Session }) {
-  const [busy, start] = useState<Provider>()
+  const [busy, start] = useState(false)
   const [error, warn] = useState(
-    failed ? 'Sign-in was cancelled or failed. Try again with your original provider.' : '',
+    failed ? 'Sign-in was cancelled or failed. Try again with GitHub.' : '',
   )
-  async function login(provider: Provider) {
-    start(provider)
+  async function login() {
+    const provider = 'github'
+    start(true)
     warn('')
     try {
       const result = await accountPost<{ url: string }>('sign-in/social', {
@@ -38,13 +40,16 @@ function Login({ session }: { session: Session }) {
       })
       const destination = new URL(result.url)
       if (
-        destination.origin !== (provider === 'google' ? 'https://accounts.google.com' : 'https://github.com')
+        session.cloud
+          ? destination.origin !== supabaseOrigin || destination.pathname !== '/auth/v1/authorize' ||
+            destination.searchParams.get('provider') !== provider
+          : destination.origin !== 'https://github.com'
       )
         throw Error()
       location.assign(destination.href)
     } catch {
       warn('Could not start sign-in. Please try again.')
-      start(undefined)
+      start(false)
     }
   }
   return (
@@ -54,7 +59,9 @@ function Login({ session }: { session: Session }) {
         <h1>{session.user ? 'Welcome back' : 'Sign in to Simtronix'}</h1>
         <p>
           {session.user?.email ||
-            'Save circuits to your account and pick up your projects on another device.'}
+            (session.cloud
+              ? 'Sign in to keep your profile across devices. Circuits stay in this browser.'
+              : 'Save circuits to your account and pick up your projects on another device.')}
         </p>
         {session.user ? (
           <>
@@ -72,22 +79,21 @@ function Login({ session }: { session: Session }) {
           </>
         ) : (
           <>
-            {(['google', 'github'] as const).map((id) => (
-              <button
-                className="action"
-                key={id}
-                onClick={() => login(id)}
-                disabled={!!busy || !session.providers.includes(id)}
-              >
-                <Logo provider={id} />
-                {busy === id ? 'Connecting…' : 'Continue with ' + (id === 'google' ? 'Google' : 'GitHub')}
-                {!session.providers.includes(id) && <small>Unavailable</small>}
-              </button>
-            ))}
+            <button
+              className="action"
+              onClick={login}
+              disabled={busy || !session.providers.includes('github')}
+            >
+              <Logo />
+              {busy ? 'Connecting…' : 'Continue with GitHub'}
+              {!session.providers.includes('github') && <small>Unavailable</small>}
+            </button>
             {!session.providers.length && (
               <p role="status">
                 {session.reason === 'setup'
-                  ? 'This server needs Google or GitHub credentials to enable sign-in.'
+                  ? session.cloud
+                    ? 'GitHub sign-in is being set up. You can continue as a guest.'
+                    : 'This server needs GitHub credentials to enable sign-in.'
                   : session.reason === 'origin'
                     ? 'Open the configured sign-in address to connect an account.'
                     : 'The sign-in service is offline. Try again later.'}
@@ -108,7 +114,7 @@ function Login({ session }: { session: Session }) {
         <summary>Where are my projects saved?</summary>
         <p>
           Autosave stays in this browser, even after sign-out. Choose Projects & history in the workbench to
-          save a server copy or export a file.
+          {session.cloud ? ' export a file.' : ' save a server copy or export a file.'}
         </p>
       </details>
       <details>

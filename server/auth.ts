@@ -7,7 +7,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Connect } from 'vite'
 
 type Environment = Record<string, string | undefined>
-const providers = ['google', 'github'] as const
+const providers = ['github'] as const
 
 export async function openAuth(env: Environment, baseURL: string, dir: string) {
   const [{ betterAuth }, { getMigrations }, { fromNodeHeaders, toNodeHandler }] = await Promise.all([
@@ -26,7 +26,7 @@ export async function openAuth(env: Environment, baseURL: string, dir: string) {
       baseURL,
       secret: env.BETTER_AUTH_SECRET,
       database,
-      socialProviders: { google: credentials('GOOGLE'), github: credentials('GITHUB') },
+      socialProviders: { github: credentials('GITHUB') },
       account: { encryptOAuthTokens: true, accountLinking: { enabled: false } },
       session: { expiresIn: 7 * 24 * 3600, disableSessionRefresh: true },
       advanced: { ipAddress: { ipAddressHeaders: ['x-simulator-ip'] } },
