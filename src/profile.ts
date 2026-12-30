@@ -1,4 +1,17 @@
-export const mascots = ['Spark', 'Cobalt', 'Mint', 'Violet'] as const
+export const mascots = [
+  'Spark',
+  'Luna',
+  'Kai',
+  'Leo',
+  'Mochi',
+  'Pip',
+  'Bao',
+  'Scout',
+  'Zuri',
+  'Cobalt',
+  'Mint',
+  'Violet',
+] as const
 export const levels = ['New to robotics', 'Built a few circuits', 'Experienced'] as const
 export const goals = ['Learn electronics', 'Build a robot', 'Teach a class', 'Test a prototype'] as const
 export type Profile = {

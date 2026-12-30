@@ -1,0 +1,382 @@
+.learning {
+  --lesson-width: clamp(370px, 35vw, 500px);
+  --lesson-head: 66px;
+  --lesson-height: 100%;
+  background: #f5f8fd;
+}
+.learning > header,
+.learning > footer,
+.learning .workspace > :not(.canvas) {
+  display: none;
+}
+.learning > main {
+  margin-top: var(--lesson-head);
+  margin-right: var(--lesson-width);
+}
+.learning .canvas {
+  background-color: #f3f7fc;
+  background-image: radial-gradient(circle, #c4d1e2 0.8px, transparent 1px);
+}
+dialog.firstCircuit {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  display: grid;
+  grid-template-rows: var(--lesson-head) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) var(--lesson-width);
+  padding: 0;
+  margin: 0;
+  border: none;
+  color: #142c4c;
+  background: transparent;
+  overflow: hidden;
+}
+.firstCircuit::backdrop {
+  background: transparent;
+}
+.buildHeader {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 0 3vw;
+  background: #fff;
+  border-bottom: 1px solid #dbe4f0;
+  font-size: 14px;
+  font-weight: 570;
+  color: #556987;
+}
+.buildHeader img {
+  width: 149px;
+}
+.buildHeader span {
+  border-left: 1px solid #dae2ee;
+  padding-left: 20px;
+}
+.buildHeader button {
+  margin-left: auto;
+}
+.buildScene {
+  position: relative;
+  overflow: hidden;
+  pointer-events: none;
+}
+.buildTag {
+  position: absolute;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #2563eb;
+  border: 3px solid white;
+  box-shadow:
+    0 0 0 5px #377bff52,
+    0 1px 6px #163d7566;
+  transform: translate(-50%, -50%);
+}
+.buildTag span {
+  background: #18345d;
+  color: white;
+  padding: 8px 13px;
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 32px;
+  white-space: nowrap;
+  font-size: 13px;
+  line-height: 1.15;
+  font-weight: 620;
+  border-radius: 8px;
+  box-shadow: 0 3px 10px #12274a30;
+}
+.buildTag::before {
+  content: '';
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  width: 2px;
+  height: 23px;
+  background: #18345d;
+}
+.buildTag.under span {
+  bottom: auto;
+  top: 32px;
+}
+.buildTag.under::before {
+  bottom: auto;
+  top: 10px;
+}
+.buildLesson {
+  display: flex;
+  flex-direction: column;
+  background: white;
+  border-left: 1px solid #dbe4f0;
+  padding: clamp(22px, 5vh, 54px) clamp(24px, 3.3vw, 54px);
+  overflow: auto;
+}
+.buildTrack {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-size: 13px;
+  font-weight: 640;
+  color: #2457c3;
+}
+.buildTrack progress {
+  height: 6px;
+  appearance: none;
+  border: none;
+  border-radius: 6px;
+  overflow: hidden;
+  flex: 1;
+  min-width: 0;
+  background: #e6edf9;
+  accent-color: #2863ee;
+}
+.buildTrack progress::-webkit-progress-bar {
+  background: #e6edf9;
+}
+.buildTrack progress::-webkit-progress-value {
+  background: #2863ee;
+  border-radius: 6px;
+  transition: width 0.25s;
+}
+.buildText {
+  margin: auto 0;
+  padding: 24px 0;
+}
+.buildGuide {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 650;
+  color: #275acc;
+}
+.buildGuide svg {
+  width: 64px;
+  border-radius: 50%;
+  background: #edf4ff;
+  stroke-width: 5;
+}
+.buildText h1 {
+  font-size: clamp(27px, 2.5vw, 38px);
+  letter-spacing: -0.046em;
+  line-height: 1.13;
+  margin: 20px 0 12px;
+}
+.buildText p {
+  margin: 0;
+  line-height: 1.58;
+  color: #465d78;
+  font-size: 16px;
+}
+.buildHint,
+.buildSwitch {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 16px;
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 1.5;
+  background: #eef5ff;
+  color: #274e88;
+  margin-top: 22px;
+}
+.buildHint svg {
+  margin-top: 2px;
+}
+.buildSwitch {
+  padding: 8px 10px 8px 16px;
+  align-items: center;
+}
+.buildSwitch span {
+  flex: 1;
+  font-weight: 600;
+}
+.buildSwitch button {
+  color: #254977;
+  padding: 8px 15px;
+}
+.buildSwitch button[aria-pressed='true'] {
+  background: #2563eb;
+  color: white;
+}
+.buildText .buildResult {
+  font-size: 13px;
+  margin-top: 10px;
+}
+.buildCode,
+.buildMonitor {
+  display: block;
+  background: #102744;
+  color: #b6f4de;
+  border-radius: 12px;
+  padding: 16px;
+  margin: 20px 0 0;
+  font:
+    13px/1.7 'JetBrains Mono',
+    monospace;
+  overflow: auto;
+}
+.buildMonitor > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: white;
+  font:
+    550 14px 'Inter Variable',
+    sans-serif;
+}
+.buildMonitor button {
+  background: #264363;
+  font-size: 13px;
+  padding: 7px 10px;
+}
+.buildMonitor button:hover:not(:disabled) {
+  background: #365675;
+}
+.buildMonitor pre {
+  color: inherit;
+  font: inherit;
+  height: 5.1em;
+  padding: 0;
+  background: none;
+  margin: 8px 0 0;
+}
+.buildNav {
+  display: flex;
+  gap: 12px;
+}
+.buildNav button {
+  min-height: 48px;
+  padding: 0 15px;
+  border: 1px solid #cfdaea;
+  border-radius: 11px;
+}
+.buildNav .buildNext {
+  flex: 1;
+  background: #245ee8;
+  color: white;
+  font-weight: 620;
+  border: 0;
+}
+.buildNav .buildNext:hover {
+  background: #154ac9;
+}
+.buildTools {
+  font-size: 14px;
+  color: #234fab;
+  margin-top: 10px;
+}
+@media (max-width: 800px) and (orientation: portrait), (max-width: 620px) {
+  .learning {
+    --lesson-head: 50px;
+    --lesson-height: clamp(190px, 42dvh, 54dvh);
+  }
+  .learning > main {
+    margin-right: 0;
+    height: var(--lesson-height);
+    flex: none;
+  }
+  dialog.firstCircuit {
+    grid-template-columns: 1fr;
+    grid-template-rows: var(--lesson-head) var(--lesson-height) minmax(0, 1fr);
+  }
+  .buildHeader {
+    padding-inline: 18px;
+    gap: 14px;
+    font-size: 13px;
+  }
+  .buildHeader img {
+    width: 122px;
+  }
+  .buildHeader span {
+    padding-left: 14px;
+  }
+  .buildLesson {
+    border-top: 1px solid #dbe4f0;
+    border-left: 0;
+    padding: 16px 20px;
+  }
+  .buildTrack {
+    font-size: 12px;
+  }
+  .buildText {
+    padding-block: 12px 16px;
+  }
+  .buildGuide {
+    float: left;
+    margin: 0 10px 6px 0;
+  }
+  .buildGuide svg {
+    width: 42px;
+  }
+  .buildGuide span {
+    display: none;
+  }
+  .buildText h1 {
+    margin: 0 0 8px;
+    display: flex;
+    align-items: center;
+    min-height: 42px;
+    font-size: 23px;
+  }
+  .buildText p {
+    clear: both;
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  .buildHint,
+  .buildSwitch,
+  .buildCode,
+  .buildMonitor {
+    margin-top: 12px;
+    padding: 10px 12px;
+    font-size: 13px;
+  }
+  .buildNav button {
+    min-height: 43px;
+    font-size: 14px;
+  }
+  .buildTag span {
+    font-size: 11px;
+    padding: 6px 9px;
+  }
+}
+@media (max-height: 650px) and (min-width: 621px) {
+  .learning {
+    --lesson-head: 46px;
+    --lesson-width: min(48vw, 390px);
+  }
+  .buildLesson {
+    padding: 16px 20px;
+  }
+  .buildText {
+    padding-block: 12px;
+  }
+  .buildGuide svg {
+    width: 40px;
+  }
+  .buildText h1 {
+    margin: 10px 0;
+    font-size: 24px;
+  }
+  .buildText p {
+    font-size: 14px;
+  }
+  .buildHint,
+  .buildCode,
+  .buildMonitor {
+    font-size: 13px;
+    margin-top: 10px;
+    padding: 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .buildTrack progress::-webkit-progress-value {
+    transition: none;
+  }
+}

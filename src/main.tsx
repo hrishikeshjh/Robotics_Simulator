@@ -100,6 +100,9 @@ import './hardware.css'
 import { Editor } from './Editor'
 import { Account } from './Account'
 import { Tour, firstVisit } from './Tour'
+import { FirstCircuit } from './FirstCircuit'
+import { readWelcome } from './welcome'
+import { guestProfile, readSession } from './session'
 import './onboarding.css'
 import SimulationWorker from './sim.worker?worker&inline'
 
@@ -201,7 +204,8 @@ function App({ initial }: { initial: Workspace }) {
   const [busView,showBus]=useState(false)
   const [motionHistory,setMotionHistory]=useState<MotionPoint[]>([])
   const [rover,setRover]=useState<Pose>()
-  const [tour, setTour] = useState(()=>!/^#(project|copy)=/.test(location.hash)&&firstVisit())
+  const [intro, setIntro] = useState(readWelcome)
+  const [tour, setTour] = useState(()=>!intro && !/^#(project|copy)=/.test(location.hash)&&firstVisit())
   const [libraries, showLibraries] = useState(false)
   const used = new Set([
     ...circuit.parts.flatMap((p) => [p.a, p.b]),
@@ -579,14 +583,14 @@ function App({ initial }: { initial: Workspace }) {
     }
   }, [])
   useEffect(() => {
-    scene.current?.update(circuit)
-  }, [circuit])
+    if (!intro) scene.current?.update(circuit)
+  }, [circuit, intro])
   useEffect(() => {
-    scene.current?.tool(tool, tool === 'probe' ? probePin : selected, wireColor)
-  }, [tool, selected, wireColor, probePin, backend])
+    if (!intro) scene.current?.tool(tool, tool === 'probe' ? probePin : selected, wireColor)
+  }, [tool, selected, wireColor, probePin, backend, intro])
   useEffect(() => {
-    scene.current?.light(sample ? meter.currents : {}, meter.read, meter.net)
-  }, [meter, sample, backend])
+    if (!intro) scene.current?.light(sample ? meter.currents : {}, meter.read, meter.net)
+  }, [meter, sample, backend, intro])
   useEffect(() => {
     try {
       localStorage.setItem(boardKey(target), encodeWorkspace(project, lesson, guide))
@@ -755,7 +759,7 @@ function App({ initial }: { initial: Workspace }) {
                 ? 'Choose two breadboard holes'
                 : 'Drag or tap two sockets'
   return (
-    <div className="app" style={{ '--ide': width + '%', '--mono': font + 'px' } as React.CSSProperties}>
+    <div className={intro ? "app learning" : "app"} style={{ '--ide': width + '%', '--mono': font + 'px' } as React.CSSProperties}>
       <header>
         <picture className="brand" title="Simtronix">
           <source media="(max-width: 510px)" srcSet="/sim-cube.svg" />
@@ -934,7 +938,7 @@ function App({ initial }: { initial: Workspace }) {
       <main>
         <section className="workspace">
           <div className={'canvas ' + (grid ? 'grid' : '')} ref={bench} />
-          {circuit.course&&world&&scene.current?<CoursePanel engine={scene.current} circuit={circuit} state={rover}
+          {!intro&&circuit.course&&world&&scene.current?<CoursePanel engine={scene.current} circuit={circuit} state={rover}
             exit={()=>setWorld(false)} reset={stop} change={next=>{
               worker.current?.postMessage({type:'circuit',circuit:next})
               setProject(p=>({...p,circuit:next}))
@@ -1229,7 +1233,7 @@ function App({ initial }: { initial: Workspace }) {
           </Button>
           </>}
         </section>
-        {(showIDE || tour) && (
+        {!intro && (showIDE || tour) && (
           <aside>
             <div
               className="split"
@@ -1389,6 +1393,14 @@ function App({ initial }: { initial: Workspace }) {
         <div className="spacer" />
         {backend}
       </footer>
+      {intro && backend && scene.current && (
+        <FirstCircuit engine={scene.current} welcome={intro} close={tools => {
+          setIntro(null)
+          setTour(tools)
+          scene.current?.update(circuit)
+          scene.current?.fit()
+        }} />
+      )}
       {tour && backend && (
         <Tour
           canRunBlink={!inRun && saved && encodeProject(project) === encodeProject(demo)}
@@ -1525,6 +1537,15 @@ function App({ initial }: { initial: Workspace }) {
                   bend it. Drag empty space to orbit, hold Shift to pan, and scroll to zoom. Drag board edges
                   to move them. Press Escape to cancel a tool.
                 </p>
+                <button className="replayTour" disabled={inRun} onClick={async () => {
+                  const session = await readSession().catch(() => null)
+                  const kit = (session?.user ? session.user.profile : guestProfile())?.mascot ?? 'Spark'
+                  choose('select')
+                  showLibraries(false)
+                  setIntro({ key:'replay', kit, step:0 })
+                }}>
+                  <Play size={17} /> Build your first circuit
+                </button>
                 <button
                   className="replayTour"
                   onClick={() => {

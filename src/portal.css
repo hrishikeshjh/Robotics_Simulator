@@ -413,3 +413,68 @@ details + details {
   color: #516682;
   font-size: 13px;
 }
+.gate .setup {
+  width: min(86%, 460px);
+  padding-block: 26px;
+}
+.setup article {
+  margin-top: 24px;
+}
+.setup article > p {
+  margin: 8px 0 19px;
+}
+.extraProfile {
+  padding: 0;
+  border: none;
+  margin: 0 0 20px;
+}
+.extraProfile summary {
+  color: #37547b;
+  font-size: 14px;
+}
+.extraProfile summary span {
+  color: #657693;
+  font-weight: 420;
+}
+.extraProfile[open] summary {
+  margin-bottom: 15px;
+}
+.avatars button {
+  min-width: 0;
+  gap: 1px;
+  padding: 5px 2px 7px;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
+}
+.avatars svg.engineer {
+  width: min(100%, clamp(51px, 7.4vh, 69px));
+}
+.avatars button[aria-pressed='true'] .engineer {
+  transform: translateY(-1px);
+}
+@media (max-width: 760px) {
+  .gate:has(.setup) .illustration {
+    height: clamp(100px, 16svh, 145px);
+  }
+  .gate .setup {
+    padding-block: 18px;
+    width: min(90%, 430px);
+  }
+  .setup article {
+    margin-top: 16px;
+  }
+  .setup .brand {
+    display: none;
+  }
+  .setup article > p {
+    margin-bottom: 14px;
+    font-size: 14px;
+  }
+  .setup .avatars {
+    gap: 6px;
+  }
+  .avatars svg.engineer {
+    width: min(100%, 54px);
+  }
+}

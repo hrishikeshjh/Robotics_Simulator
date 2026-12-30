@@ -1,5 +1,7 @@
+import { cloudOrigin } from './cloudOrigin'
+
 const paths = ['/login', '/profile', '/admin']
-const hosted = document.documentElement.dataset.hosted
+const hosted = document.documentElement.dataset.hosted || location.origin === cloudOrigin
 let welcome = false
 try {
   welcome =

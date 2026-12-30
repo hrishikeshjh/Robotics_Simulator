@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ArrowRight, Check, ChevronLeft, ChevronRight, RefreshCw, ShieldCheck, LogOut } from 'lucide-react'
 import { supabaseOrigin } from './cloudOrigin'
+import { enterBench } from './welcome'
 import { Engineer } from './Engineer'
 import { Logo } from './ProviderLogo'
 import { goals, levels, mascots, parseProfile, type Profile } from './profile'
@@ -17,7 +18,7 @@ type Member = NonNullable<Session['user']>
 const errorText = (err: unknown) => (err instanceof Error ? err.message : 'Please try again.')
 function Brand() {
   return (
-    <a className="brand" href={userHome}>
+    <a className="brand" href={page === '/profile' && onboarding ? undefined : userHome}>
       <img src="/simtronix.svg" alt="Simtronix" />
     </a>
   )
@@ -25,9 +26,7 @@ function Brand() {
 
 function Login({ session }: { session: Session }) {
   const [busy, start] = useState(false)
-  const [error, warn] = useState(
-    failed ? 'Sign-in was cancelled or failed. Try again with GitHub.' : '',
-  )
+  const [error, warn] = useState(failed ? 'Sign-in was cancelled or failed. Try again with GitHub.' : '')
   async function login() {
     const provider = 'github'
     start(true)
@@ -41,7 +40,8 @@ function Login({ session }: { session: Session }) {
       const destination = new URL(result.url)
       if (
         session.cloud
-          ? destination.origin !== supabaseOrigin || destination.pathname !== '/auth/v1/authorize' ||
+          ? destination.origin !== supabaseOrigin ||
+            destination.pathname !== '/auth/v1/authorize' ||
             destination.searchParams.get('provider') !== provider
           : destination.origin !== 'https://github.com'
       )
@@ -65,8 +65,8 @@ function Login({ session }: { session: Session }) {
         </p>
         {session.user ? (
           <>
-            <a className="primary" href={userHome}>
-              Open workbench <ArrowRight />
+            <a className="primary" href="/profile?welcome=1">
+              {session.user.profile ? 'Open workbench' : 'Set up your profile'} <ArrowRight />
             </a>
             <a className="action" href="/profile">
               Edit profile
@@ -135,7 +135,7 @@ function Login({ session }: { session: Session }) {
   )
 }
 
-function Setup({ user }: { user: Member | null }) {
+function Setup({ user, preview }: { user: Member | null; preview: (kit: Profile['mascot']) => void }) {
   const [existing] = useState(() => (user ? user.profile : guestProfile()))
   const [profile, update] = useState<Profile>(
     existing ?? {
@@ -161,7 +161,8 @@ function Setup({ user }: { user: Member | null }) {
       if (user) await accountPost('profile', { op, email: user.email, profile: data })
       else if (data) localStorage.setItem(guestKey, JSON.stringify(data))
       else localStorage.removeItem(guestKey)
-      location.replace(userHome)
+      if (user && data) await enterBench(user.email, data.mascot, !existing)
+      else location.replace(userHome)
     } catch (err) {
       warn(errorText(err))
       wait(false)
@@ -174,7 +175,9 @@ function Setup({ user }: { user: Member | null }) {
         <h1>{existing ? 'Edit your profile' : 'Set up your profile'}</h1>
         <p>
           {user
-            ? user.email + ' · Only a display name is required.'
+            ? existing
+              ? user.email
+              : 'Pick a companion and a display name for your first circuit.'
             : 'Guest profile · Saved only in this browser. Anyone using this browser can see it.'}
         </p>
         <form
@@ -184,14 +187,17 @@ function Setup({ user }: { user: Member | null }) {
           }}
         >
           <fieldset>
-            <legend>Choose your engineer</legend>
+            <legend>Choose your mascot</legend>
             <div className="avatars">
               {mascots.map((kit) => (
                 <button
                   type="button"
                   aria-pressed={kit === profile.mascot}
                   key={kit}
-                  onClick={() => update({ ...profile, mascot: kit })}
+                  onClick={() => {
+                    update({ ...profile, mascot: kit })
+                    preview(kit)
+                  }}
                 >
                   <Engineer kit={kit} portrait />
                   {kit}
@@ -210,53 +216,59 @@ function Setup({ user }: { user: Member | null }) {
               onChange={(e) => update({ ...profile, displayName: e.target.value })}
             />
           </label>
-          <label>
-            Where do you study or work?
-            <input
-              placeholder="College, school or organisation"
-              autoComplete="organization"
-              maxLength={100}
-              value={profile.college}
-              onChange={(e) => update({ ...profile, college: e.target.value })}
-            />
-          </label>
-          <label>
-            How much robotics experience do you have?
-            <select
-              value={profile.experience}
-              onChange={(e) => update({ ...profile, experience: e.target.value as Profile['experience'] })}
-            >
-              <option value="">Prefer not to say</option>
-              {levels.map((item) => (
-                <option key={item}>{item}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            What would you like to do first?
-            <select
-              value={profile.goal}
-              onChange={(e) => update({ ...profile, goal: e.target.value as Profile['goal'] })}
-            >
-              <option value="">Still exploring</option>
-              {goals.map((item) => (
-                <option key={item}>{item}</option>
-              ))}
-            </select>
-          </label>
+          <details className="extraProfile">
+            <summary>
+              More about you <span>(optional)</span>
+            </summary>
+            <label>
+              Where do you study or work?
+              <input
+                placeholder="College, school or organisation"
+                autoComplete="organization"
+                maxLength={100}
+                value={profile.college}
+                onChange={(e) => update({ ...profile, college: e.target.value })}
+              />
+            </label>
+            <label>
+              How much robotics experience do you have?
+              <select
+                value={profile.experience}
+                onChange={(e) => update({ ...profile, experience: e.target.value as Profile['experience'] })}
+              >
+                <option value="">Prefer not to say</option>
+                {levels.map((item) => (
+                  <option key={item}>{item}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              What would you like to do first?
+              <select
+                value={profile.goal}
+                onChange={(e) => update({ ...profile, goal: e.target.value as Profile['goal'] })}
+              >
+                <option value="">Still exploring</option>
+                {goals.map((item) => (
+                  <option key={item}>{item}</option>
+                ))}
+              </select>
+            </label>
+          </details>
           {error && <p role="alert">{error}</p>}
           <button className="primary" disabled={busy}>
-            {busy ? 'Saving…' : 'Save and open workbench'} <ArrowRight size={18} />
+            {busy ? 'Saving…' : user && !existing ? 'Build my first circuit' : 'Save and open workbench'}{' '}
+            <ArrowRight size={18} />
           </button>
         </form>
-        <div className="links">
-          <a href={userHome}>{existing ? 'Cancel' : 'Skip for now'}</a>
-          {existing && (
+        {existing && (
+          <div className="links">
+            <a href={userHome}>Cancel</a>
             <button disabled={busy} onClick={() => save('remove')}>
               Remove profile details
             </button>
-          )}
-        </div>
+          </div>
+        )}
       </article>
     </section>
   )
@@ -396,6 +408,7 @@ function Admin() {
 }
 function Portal() {
   const [session, set] = useState<Session>()
+  const [preview, setPreview] = useState<Profile['mascot']>()
   useEffect(() => {
     const controller = new AbortController()
     const returned = (e: PageTransitionEvent) => {
@@ -405,9 +418,9 @@ function Portal() {
     readSession(controller.signal)
       .then((s) => {
         if (page === '/profile' && onboarding && s.user?.profile) {
-          location.replace(userHome)
-          return
+          return enterBench(s.user.email, s.user.profile.mascot)
         }
+        if (page === '/profile') setPreview((s.user ? s.user.profile : guestProfile())?.mascot)
         set(s)
       })
       .catch(() => {
@@ -430,7 +443,7 @@ function Portal() {
     <main className="gate">
       <div className="illustration">
         <div className="blueprint">
-          <Engineer kit={user?.profile?.mascot} />
+          <Engineer kit={preview ?? user?.profile?.mascot} />
         </div>
         <div className="caption">
           <strong>Build your first circuit.</strong>
@@ -440,7 +453,7 @@ function Portal() {
       {page === '/login' ? (
         <Login session={session} />
       ) : page === '/profile' && (user || new URLSearchParams(location.search).get('guest') === '1') ? (
-        <Setup user={user} />
+        <Setup user={user} preview={setPreview} />
       ) : (
         <section className="center">
           <Brand />

@@ -43,7 +43,7 @@ const steps = [
     target: 'header .project',
     icon: FolderOpen,
     title: 'Keep a copy of your circuit',
-    copy: 'Open the project menu to name a build or export its JSON file. This browser autosaves each board. To save to your account, sign in and choose Projects & history.',
+    copy: 'Your work saves in this browser. Use the project menu to name a circuit or export a file you can open on another device.',
   },
   {
     target: '[title="Toggle top view"]',
@@ -73,13 +73,13 @@ const steps = [
     target: '.sketchHead',
     icon: CodeXml,
     title: 'Edit your sketch',
-    copy: 'Write Arduino C++ here. Open Libraries to check what your parts need, then use Verify to check your sketch without running it.',
+    copy: 'This is the code your board runs. In Blink, change the delay from 1000 to 500 to make the LED blink twice as fast.',
   },
   {
     target: '.libraryLink',
     icon: Library,
     title: 'Check library support',
-    copy: 'Look up the headers your sketch includes. Check the simulation support and the version installed for board verification. A board library can expose more features than the simulator models.',
+    copy: 'Libraries add features to a sketch. Search for a library here to see which features the simulator supports.',
   },
   {
     target: '.serial .heading',
@@ -211,6 +211,7 @@ export function Tour({ close, canRunBlink }: { close: (start: boolean) => void; 
     <dialog
       ref={root}
       className="tour"
+      data-phase={index < 2 ? 'board' : index === 2 ? 'view' : index < 6 ? 'parts' : index < 10 ? 'code' : 'all'}
       aria-labelledby="tour-heading"
       aria-describedby="tour-copy"
       onCancel={(e) => {

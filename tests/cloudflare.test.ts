@@ -52,7 +52,11 @@ test('GitHub PKCE, verified profile and sign-out', async t => {
     }
     assert.equal(req.headers.get('Authorization'), 'Bearer fixture-access')
     if (url.pathname.endsWith('/user')) {
-      if (req.method === 'PUT') assert.equal((await req.json()).data.simtronix.displayName,'Ana')
+      if (req.method === 'PUT') {
+        const saved = (await req.json()).data.simtronix
+        assert.equal(saved.displayName, 'Ana')
+        assert.equal(saved.mascot, 'Luna')
+      }
       return Response.json(user)
     }
     if (url.pathname.endsWith('/logout')) {
@@ -83,7 +87,7 @@ test('GitHub PKCE, verified profile and sign-out', async t => {
   assert.equal(data.user.email,user.email)
   assert.equal(data.user.admin,false)
   assert.doesNotMatch(JSON.stringify(data), /fixture-access|fixture-refresh/)
-  const profile = {displayName:'Ana',college:'',mascot:'Spark',experience:'',goal:''}
+  const profile = {displayName:'Ana',college:'',mascot:'Luna',experience:'',goal:''}
   assert.equal((await call('profile',{op:'save',email:user.email,profile},session)).status,200)
   const logout = await call('sign-out', {}, session)
   assert.equal(logout.status,200)

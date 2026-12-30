@@ -12,13 +12,15 @@ For other systems, use `npm run dev` and open the printed localhost URL. The foo
 
 The hosted app opens **Sign in** on a fresh visit. Choose GitHub, **Create a local profile** or **Continue as guest**. Existing workspaces and shared project links go directly to the bench. For local development, open [the separate login page](http://127.0.0.1:5173/login) or press **Sign in** on the bench.
 
-The 13-step tour covers board selection, saving, camera views, components, wire editing, measurement, the IDE, libraries, serial tools, tutorials, account settings and running Blink. Use Next, Back or the arrow keys. Reload in the same tab to resume. Skip tour or Escape dismisses it. Choose **Settings → Replay guided tour** to return. The Blink shortcut runs only when the original starter project is unchanged.
+After GitHub sign-in, choose a mascot to guide you through an eight-step practice circuit. Add each part, switch the LED between 0 V and 5 V, then run and pause Blink. Reload the tab to resume. Completion is remembered per account in this browser. Replay from **Settings → Build your first circuit** without replacing your project.
+
+The separate 13-step controls tour covers board selection, saving, camera views, components, wire editing, measurement, the IDE, libraries, serial tools, tutorials, account settings and running Blink. Use Next, Back or the arrow keys. Reload in the same tab to resume. Skip tour or Escape dismisses it. Choose **Settings → Replay guided tour** to return. The Blink shortcut runs only when the original starter project is unchanged.
 
 ## Sign in
 
 The [Cloudflare edition](DEPLOY.md#cloudflare-worker) uses GitHub through Supabase Auth for sign-in and profile preferences. Export circuits as files to move them between browsers. The following server storage and administration features apply to the Node edition.
 
-The first sign-in opens **Your profile**. Choose one of four engineer mascots and a display name. College or workplace, experience and learning goal are optional. Edit or remove those answers from the account menu. Guest details stay local and never become server credentials. Signed-in profiles are separate. Local sketches persist after sign-out and are visible to anyone sharing the browser. Use **Projects & history** to create a server copy or export a file.
+The first sign-in opens **Your profile**. Choose one of twelve mascots and a display name. College or workplace, experience and learning goal are optional. Edit or remove those answers from the account menu. Guest details stay local and never become server credentials. Signed-in profiles are separate. Local sketches persist after sign-out and are visible to anyone sharing the browser. Use **Projects & history** to create a server copy or export a file.
 
 **Administration** appears only for verified provider emails listed in the private server setting `SIMTRONIX_ADMIN_EMAILS`. The server enforces this for every admin operation. Administrators can search users, see counts and revoke non-admin sessions. The page omits private project contents and questionnaire answers.
 

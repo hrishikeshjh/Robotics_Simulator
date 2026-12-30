@@ -41,6 +41,8 @@ export type Engine = {
   pick: (x:number,y:number) => [number,number]|undefined
   zoom: (by: number) => void
   fit: (top?: boolean) => void
+  lessonView: (focus: 'uno' | 'bread' | 'all') => void
+  lessonPoint: (pin: string) => {x: number; y: number}
   update: (c: Circuit) => void
   light: (
     currents: Record<string, number>,
@@ -357,6 +359,7 @@ export async function createScene(
     view()
   }
   function fit(top = false) {
+    boards.bread.visible = true
     tilt = top ? 0.001 : 0.635
     yaw = top ? 0 : -0.36
     const { uno: u, bread: b } = circuit.layout
@@ -1006,6 +1009,21 @@ export async function createScene(
     pick:(x,y)=>arena?.pick(x,y),
     zoom,
     fit,
+    lessonView(focus) {
+      fit()
+      if (focus === 'all') return
+      boards.bread.visible = focus !== 'uno'
+      const [x,z] = circuit.layout[focus]
+      target.set(x, 6, z)
+      tilt = focus === 'bread' ? 0.34 : 0.55
+      yaw = focus === 'bread' ? -0.08 : -0.36
+      scale = focus === 'bread' ? 1.82 : 1.03
+      view()
+    },
+    lessonPoint(pin) {
+      cache()
+      return project(world(pin))
+    },
     update,
     light,
     animate,

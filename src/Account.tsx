@@ -98,7 +98,9 @@ export function Account({
               ? 'Export your work before leaving. Local saving is unavailable.'
               : running
                 ? 'Stop the simulation before leaving this page.'
-                : 'Use Projects & history to save a server copy. Local sketches stay on this device after sign-out.'}
+                : session?.cloud
+                  ? 'Circuits stay in this browser after sign-out. Export a file to take your work to another device.'
+                  : 'Use Projects & history to save a server copy. Local sketches stay on this device after sign-out.'}
           </p>
           {error && <p role="alert">{error}</p>}
           {canLeave && (

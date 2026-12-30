@@ -326,3 +326,12 @@ header button.project {
 .accountDialog .engineer {
   width: 76px;
 }
+
+/* Introduce the camera, tools and editor as the controls tour reaches them. */
+.app:has(.tour[open][data-phase='board']) .zoom,
+.app:has(.tour[open]:is([data-phase='board'], [data-phase='view'])) .tools,
+.app:has(.tour[open]:is([data-phase='board'], [data-phase='view'], [data-phase='parts'])) aside,
+.app:has(.tour[open]:not([data-phase='all'])) > header > :is(.history, button),
+.app:has(.tour[open]:not([data-phase='all'])) > footer {
+  display: none;
+}
