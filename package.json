@@ -6,6 +6,7 @@
   "scripts": {
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "dev": "vite",
+    "start": "NODE_ENV=production node --experimental-strip-types server/start.ts",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "webgpu": "node launch.mjs",
@@ -13,7 +14,8 @@
     "test:lab": "node scripts/check-lab.mjs",
     "test:tutorials": "node scripts/check-tutorials.mjs",
     "test:modules": "node scripts/check-modules.mjs",
-    "test:lessons": "node scripts/check-lessons.mjs"
+    "test:lessons": "node scripts/check-lessons.mjs",
+    "test:accounts": "node --experimental-strip-types scripts/check-accounts.mjs"
   },
   "keywords": [],
   "author": "",
