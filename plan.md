@@ -1,5 +1,7 @@
 # Simtronix — robotics simulator product and engineering plan
 
+**Next release** — [₹0 public beta checklist](LAUNCH.md) covers browser-only simulation, local saves, Cloudflare Pages and the checks to pass before launch.
+
 Build a virtual electronics workbench where a user can place parts on a breadboard, wire a circuit, write Arduino C++ in a side-by-side IDE, and run the result. The rover template closes the loop between the circuit, the running program and a 3D course.
 
 **Available today.** Simtronix includes a WebGPU bench with a WebGL 2 fallback, Arduino Uno and ESP32 workspaces, 42 bench parts, a C++ editor, library management, generated sketches, serial I/O, local autosave and project import/export. Users can route jumpers, trace electrical connections, inspect modeled GPIO levels, and measure voltage, current and passive resistance. The Uno project menu includes an interactive D9 LED lab. See the [current simulation limits](README.md#simulation-boundaries) and [working experiments](ideas.md#try-these-on-the-bench-today).
