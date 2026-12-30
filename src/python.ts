@@ -1,3 +1,4 @@
+import { pythonBootstrap } from './pythonBootstrap'
 import runtime from '@micropython/micropython-webassembly-pyscript/micropython.mjs?raw'
 import wasm from '@micropython/micropython-webassembly-pyscript/micropython.wasm?url'
 import runner from './pythonRunner.js?raw'
@@ -14,19 +15,7 @@ export async function pythonPort(signal: AbortSignal) {
   frame.hidden = true
   frame.sandbox.add('allow-scripts')
   frame.srcdoc = `<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src blob: data:; connect-src blob: data:">
- <script>
- onmessage=({data,ports,source})=>{
-  if(source!==parent||!ports[0])return
-  onmessage=null
-  const url='data:text/javascript;charset=utf-8,'+encodeURIComponent(data.runtime)
-  const worker=new Worker(url,{type:'module'})
-  const link=new MessageChannel()
-  link.port1.onmessage=e=>ports[0].postMessage(e.data)
-  ports[0].onmessage=e=>link.port1.postMessage(e.data)
-  worker.onerror=()=>ports[0].postMessage({error:"MicroPython worker failed to load."})
-  worker.postMessage({binary:data.binary,machine:data.machine},[data.binary,link.port2])
- }
- </script>`
+ <script>${pythonBootstrap}</script>`
   const channel = new MessageChannel()
   signal.addEventListener(
     'abort',

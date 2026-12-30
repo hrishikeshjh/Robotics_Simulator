@@ -138,16 +138,20 @@ export function Diagnostics({
             })}
           </>
         )}
-        <hr />
-        <b>Local AI explanation</b>
-        <p>
-          Send a snapshot of wiring, readings, recent output and the start of the Arduino sketch to local
-          Ollama. Verify AI suggestions against the probe. They cannot change your project.
-        </p>
-        <button onClick={ask} disabled={waiting}>
-          {waiting ? 'Checking evidence…' : 'Explain with local AI'}
-        </button>
-        {answer && <p role="status">{answer}</p>}
+        {!document.documentElement.dataset.hosted && (
+          <>
+            <hr />
+            <b>Local AI explanation</b>
+            <p>
+              Send a snapshot of wiring, readings, recent output and the start of the Arduino sketch to local
+              Ollama. Verify AI suggestions against the probe. They cannot change your project.
+            </p>
+            <button onClick={ask} disabled={waiting}>
+              {waiting ? 'Checking evidence…' : 'Explain with local AI'}
+            </button>
+            {answer && <p role="status">{answer}</p>}
+          </>
+        )}
       </section>
     </div>
   )

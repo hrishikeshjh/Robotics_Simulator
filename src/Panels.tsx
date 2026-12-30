@@ -296,6 +296,7 @@ export function Libraries({
   code: string
   close: () => void
 }) {
+  const hosted = !!document.documentElement.dataset.hosted
   const [installed, setInstalled] = useState<Record<string, string>>({}),
     [pending, installing] = useState(''),
     [error, setError] = useState(''),
@@ -346,8 +347,7 @@ export function Libraries({
       <div className="libraryBody">
         <strong>{boards[target]}</strong>
         <p>
-          Simulation uses built-in models. Install the listed libraries to verify the sketch against the real
-          board core.
+          Simulation uses built-in models. {hosted ? 'Board verification uses libraries installed by the server administrator.' : 'Install the listed libraries to verify the sketch against the real board core.'}
         </p>
         <label className="search">
           <Search size={17} />
@@ -374,7 +374,7 @@ export function Libraries({
             <small>{builtin.join(' · ')}</small>
           </div>
         )}
-        {missing.length > 1 && (
+        {!hosted && missing.length > 1 && (
           <button disabled={!!pending} className="installAll" onClick={() => install(missing)}>
             <Download size={16} />
             Install required ({missing.length})
@@ -406,7 +406,7 @@ export function Libraries({
                 <span className="installed">
                   <Check size={14} /> Installed
                 </span>
-              ) : (
+              ) : hosted ? <small>Not installed</small> : (
                 <button disabled={!!pending} onClick={() => install(dependencies([l.name]))}>
                   <Download size={15} />
                   Install
@@ -423,7 +423,7 @@ export function Libraries({
           </p>
         )}
         <small>
-          Installs stay in Simtronix on this computer. Your Arduino IDE library folder is unchanged.
+          {hosted ? 'Use a local setup to install additional libraries.' : 'Installs stay in Simtronix on this computer. Your Arduino IDE library folder is unchanged.'}
         </small>
       </div>
     </div>
