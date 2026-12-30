@@ -58,3 +58,40 @@
   color: var(--secondary);
   background: #edf4ff;
 }
+.serialPlot .plotControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 8px;
+}
+.serialPlot svg[role='slider'] {
+  cursor: crosshair;
+}
+.serialPlot svg[role='slider']:focus-visible {
+  outline: 2px solid var(--secondary);
+}
+.serialPlot small button {
+  font-size: inherit;
+  color: var(--secondary);
+  text-decoration: underline;
+  padding: 0;
+}
+/* Keep room for the graph when the controls wrap above the serial input. */
+.serial:has(.serialPlot) {
+  min-height: min(230px, 65%);
+}
+.serialPlot .plotControls span {
+  margin-right: 0;
+  font-variant-numeric: tabular-nums;
+}
+.serialPlot .plotControls select {
+  margin-right: 0;
+}
+@media (max-width: 720px) {
+  .serial:has(.serialPlot) {
+    min-height: min(210px, 65%);
+  }
+  .serialPlot small {
+    font-size: 11px;
+  }
+}

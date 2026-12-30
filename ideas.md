@@ -6,7 +6,7 @@ Open **Projects & history → Examples → Rover measurement run** on Uno or ESP
 
 1. Inspect **Course settings → Design chassis**. The four-wheel skid chassis has a 10 cm wheelbase and a sonar arm attached to the scanner. Start with 85% grip and the supplied battery model.
 2. Run the sketch. At 500 ms the scanner centers and both PWM commands rise to 128. At 1,200 ms both reach 255. At 2,400 ms the drive switches off. Pause at the 3,200 ms serial prompt.
-3. In **Serial plotter**, compare slip, contact force and pack voltage. Find the first contact, then look for voltage recovery when the drive switches off. Download the trace before restarting.
+3. In **Serial plotter**, compare slip, contact force and pack voltage. Select **Pack voltage (V)** and click the dip around 1,200 ms. Change to **Motor current (A)**, then **Contact (N)** to inspect the same instant. Use the arrow keys to find the first contact and the voltage recovery after cutoff. Download the trace before restarting.
 4. Lower grip and repeat. Compare the onset of slip and peak force at the same elapsed time. Restore grip, then change only the pack resistance to isolate its effect.
 5. Use [Compare](README.md#chassis-and-measurement) with independent measurements. Record the wheel dimensions, gearing, mass, surface, battery settings, units and time origin with each run. A second simulation is useful for sensitivity testing but cannot establish hardware accuracy.
 

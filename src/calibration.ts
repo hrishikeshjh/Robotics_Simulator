@@ -1,14 +1,11 @@
 import { channels } from './plot.ts'
-type Row = { ms: number; values: Map<string, number> }
+type Channel = (typeof channels)[number]
+type Row = { ms: number; values: Map<Channel, number> }
 function parse(csv: string) {
   const [header, ...lines] = csv.trim().split(/\r?\n/)
-  const [time, ...keys] = header.split(',')
-  if (
-    time !== 'ms' ||
-    new Set(keys).size !== keys.length ||
-    !keys.length ||
-    keys.some((k) => !channels.some((c) => c === k))
-  )
+  const [time, ...columns] = header.split(',')
+  const keys = columns.filter((k): k is Channel => channels.some((c) => c === k))
+  if (time !== 'ms' || new Set(keys).size !== keys.length || !keys.length || keys.length !== columns.length)
     throw Error('Use ms and recognized measurement columns')
   let last = -1
   const rows: Row[] = lines.map((line) => {
@@ -17,7 +14,7 @@ function parse(csv: string) {
     if (!t.trim() || !Number.isFinite(ms) || ms <= last || ms < 0 || cells.length !== keys.length)
       throw Error('Expected increasing timestamps and matching columns')
     last = ms
-    const values = new Map<string, number>()
+    const values = new Map<Channel, number>()
     cells.forEach((cell, i) => {
       if (!cell.trim()) return
       const v = Number(cell)
@@ -32,7 +29,7 @@ function parse(csv: string) {
 export function compareTraces(simulated: string, measured: string) {
   const model = parse(simulated),
     bench = parse(measured)
-  const stats = new Map<string, { count: number; sum: number; peak: number }>()
+  const stats = new Map<Channel, { count: number; sum: number; peak: number }>()
   let i = 1
   for (const row of bench) {
     while (i < model.length && model[i].ms < row.ms) i++

@@ -1,22 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { compareTraces } from './calibration'
-import { motionCsv, type MotionPoint } from './plot'
+import { motionCsv, units, type MotionPoint } from './plot'
 import { X } from 'lucide-react'
 import './trace-review.css'
-const units: Record<string, string> = {
-  left: 'rpm',
-  right: 'rpm',
-  velocity: 'cm/s',
-  slip: 'cm/s',
-  contactForce: 'N',
-  amps: 'A',
-  voltage: 'V',
-  range: 'cm',
-  odometry: 'cm',
-  travel: 'cm',
-  acceleration: 'm/s²',
-  yawRate: '°/s',
-}
 type Stats = ReturnType<typeof compareTraces>
 function report(rows: Stats) {
   return (
@@ -73,8 +59,9 @@ export function TraceReview({ history, close }: { history: MotionPoint[]; close:
       </p>
       <code>ms,slip,contactForce,amps,voltage</code>
       <p>
-        Use cm/s for wheel slip, N for force, A for current and V for pack voltage. Enable battery sag to
-        record voltage. Custom chassis designs model contact force.
+        Use cm/s for wheel slip, N for force, A for current and V for pack voltage. Position columns x and z
+        use cm. Enable battery sag to see voltage change under load. Custom chassis designs model contact
+        force.
       </p>
       <input
         type="file"

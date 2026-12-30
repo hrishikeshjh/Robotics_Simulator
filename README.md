@@ -125,7 +125,7 @@ For the pin repair lesson, **Stop and undo** returns just the sensor lead to its
 Open **Project menu → Projects & history → Device → Save snapshot** before replacing your circuit. Choose **Project menu → Rover course → Open rover course** on Uno or ESP32.
 
 1. With the rover stopped, open **Course settings → Load timed course**, then **Run simulation**. The supplied sketch follows the line to the green marker. A clean finish requires no hits or line departures before crossing. The clock measures simulated time. **Restore default course** brings back the obstacle-avoidance experiment.
-2. Change the camera to **Follow**. Use **Serial plotter → Wheel RPM** or **Position (cm)**. The plot holds up to 200 samples and uses the simulation clock. Stop, adjust the starting pose, then run again to compare.
+2. Change the camera to **Follow**. Use **Serial plotter → Wheel RPM** or **Position (cm)**. The plot holds up to 200 samples and uses the simulation clock. Select a point or use the arrow keys to inspect it across channels. **Latest** or End returns to the newest reading. The CSV includes all channels, with x and z appended in centimetres. Stop, adjust the starting pose, then run again to compare.
 3. Draw a track or place obstacles from the toolbar. Set the wall position, ramp height and location, wheel radius, drag, traction, sonar angle or IR sensor spacing. Try turning motor power off on a slope. **Circuit** opens the linked bench. Use **Rover** to return.
 4. In the sketch, change `kp`, `ki`, `kd` or `stopCm`. The serial output includes line error and counts from polling the two encoder signals. Short pulses can be missed during a delay. The telemetry counts signed wheel rotation directly.
 

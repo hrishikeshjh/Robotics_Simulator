@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 const address = process.env.APP || 'http://127.0.0.1:5173/'
@@ -37,10 +38,60 @@ try {
   await p.route('**/api/auth/projects', (r) => r.fulfill({ json: { items: [] } }))
   await p.goto(address)
   await click('Skip tour')
+  assert.match(await p.title(), /Simtronix/)
+  assert.equal(new URL(p.url()).origin, new URL(address).origin)
+  assert.equal(await p.locator('vite-error-overlay').count(), 0)
   await open(/Rover measurement run/)
   await click('Run simulation')
   await output.getByText(/Pause and compare the trace/).waitFor()
+  await click('Pause simulation')
   await shot('rover-bench')
+  await click('Serial plotter')
+  const source = label('Plot source')
+  await source.selectOption('voltage')
+  const graph = p.locator('.serialPlot svg[role="slider"]')
+  await graph.click({ position: { x: 175, y: 10 } })
+  const initial = Number(await graph.getAttribute('aria-valuenow'))
+  await graph.press('ArrowRight')
+  const index = Number(await graph.getAttribute('aria-valuenow'))
+  assert.equal(index, initial + 1)
+  const download = p.waitForEvent('download')
+  await p.locator('.serialPlot a').click()
+  const csv = await readFile(await (await download).path(), 'utf8')
+  const [header, ...rows] = csv
+    .trim()
+    .split('\n')
+    .map((row) => row.split(','))
+  assert.deepEqual(header.slice(-2), ['x', 'z'])
+  const volts = rows.map((row) => Number(row[header.indexOf('voltage')]))
+  assert.ok(Math.min(...volts) < volts.at(-1) - 0.05, 'pack recovers after motor cutoff')
+  for (const [mode, key] of [
+    ['voltage', 'voltage'],
+    ['current', 'amps'],
+    ['range', 'range'],
+    ['velocity', 'velocity'],
+    ['position', 'x'],
+  ]) {
+    await source.selectOption(mode)
+    const reading = await graph.getAttribute('aria-valuetext')
+    assert.equal(Number(await graph.getAttribute('aria-valuenow')), index)
+    assert.ok(reading.startsWith(rows[index][0] + ' ms, ' + key + ' '), reading)
+    assert.ok(
+      Math.abs(Number(reading.split(', ')[1].split(' ')[1]) - Number(rows[index][header.indexOf(key)])) <
+        0.01,
+    )
+    if (mode === 'voltage') await shot('voltage-cursor')
+  }
+  await p.setViewportSize({ width: 390, height: 844 })
+  const box = await graph.boundingBox()
+  assert.ok(box && box.height >= 48 && box.x + box.width <= 390, 'plot remains usable on a phone')
+  await graph.click({ position: { x: box.width * 0.6, y: box.height / 2 } })
+  assert.ok(Number(await graph.getAttribute('aria-valuenow')) > index)
+  await shot('position-compact')
+  await p.setViewportSize({ width: 1440, height: 900 })
+  await click('Latest')
+  assert.equal(Number(await graph.getAttribute('aria-valuenow')), rows.length - 1)
+  await click('Serial plotter')
   await click('Stop simulation')
   await open(/VL53L0X · Wire/)
   await click('Run simulation')
@@ -97,7 +148,7 @@ try {
   await click('Stop simulation')
   assert.deepEqual(errors, [])
   console.log(
-    'Verified rover load steps, live I²C range, TFT pixels, sensor changes, radio, controllers, RC plots and flyback.',
+    'Verified rover plots, cursor and CSV, live I²C range, TFT pixels, sensor changes, radio, controllers, RC plots and flyback.',
   )
 } catch (e) {
   await shot('module-error')

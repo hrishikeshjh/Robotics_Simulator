@@ -78,45 +78,78 @@ export function recordMotion(
     },
   ]
 }
-export function motionSeries(
-  history: MotionPoint[],
-  mode: 'slip' | 'current' | 'speed' | 'position' | 'distance' | 'force' | 'imu' | 'yaw',
-) {
-  const keys = (
-    {
-      slip: ['slip'],
-      current: ['amps'],
-      speed: ['left', 'right'],
-      position: ['x', 'z'],
-      distance: ['odometry', 'travel'],
-      force: ['contactForce'],
-      imu: ['acceleration'],
-      yaw: ['yawRate'],
-    } as const
-  )[mode]
+// The channel order also fixes the CSV layout. Append new fields after existing ones.
+export const units: Record<Exclude<keyof MotionPoint, 'elapsed'>, string> = {
+  left: 'rpm',
+  right: 'rpm',
+  velocity: 'cm/s',
+  slip: 'cm/s',
+  contactForce: 'N',
+  amps: 'A',
+  voltage: 'V',
+  range: 'cm',
+  odometry: 'cm',
+  travel: 'cm',
+  acceleration: 'm/s²',
+  yawRate: '°/s',
+  x: 'cm',
+  z: 'cm',
+}
+type Channel = keyof typeof units
+export const channels = Object.keys(units) as Channel[]
+export const motionPlots = {
+  speed: { label: 'Wheel RPM', keys: ['left', 'right'] },
+  position: { label: 'Position (cm)', keys: ['x', 'z'] },
+  distance: { label: 'Odometer vs travel (cm)', keys: ['odometry', 'travel'] },
+  velocity: { label: 'Velocity (cm/s)', keys: ['velocity'] },
+  slip: { label: 'Wheel slip (cm/s)', keys: ['slip'] },
+  current: { label: 'Motor current (A)', keys: ['amps'] },
+  voltage: { label: 'Pack voltage (V)', keys: ['voltage'] },
+  force: { label: 'Contact (N)', keys: ['contactForce'] },
+  range: { label: 'Sonar range (cm)', keys: ['range'] },
+  imu: { label: 'Acceleration (m/s²)', keys: ['acceleration'] },
+  yaw: { label: 'Yaw rate (°/s)', keys: ['yawRate'] },
+} as const satisfies Record<string, { label: string; keys: readonly Channel[] }>
+export type MotionMode = keyof typeof motionPlots
+
+export function motionSeries(history: MotionPoint[], mode: MotionMode) {
   const start = history[0]?.elapsed ?? 0
   const duration = (history.at(-1)?.elapsed ?? 0) - start
-  return keys.map((key) => ({
+  const positions = history.map((p) => (p.elapsed - start) / (duration || 1))
+  return motionPlots[mode].keys.map((key) => ({
     name: key,
-    values: history.map((p) => +p[key].toFixed(1)),
-    positions: history.map((p) => (p.elapsed - start) / (duration || 1)),
+    values: history.map((p) => p[key]),
+    positions,
   }))
 }
 
-export const channels = [
-  'left',
-  'right',
-  'velocity',
-  'slip',
-  'contactForce',
-  'amps',
-  'voltage',
-  'range',
-  'odometry',
-  'travel',
-  'acceleration',
-  'yawRate',
-] as const
+export function nearestSample(positions: number[], fraction: number) {
+  return positions.reduce(
+    (best, pos, i) => (Math.abs(pos - fraction) < Math.abs(positions[best] - fraction) ? i : best),
+    0,
+  )
+}
+
+// Keep missing readings as breaks instead of drawing through a disconnected supply.
+export function plotSegments(values: number[], positions: number[] | undefined, min: number, max: number) {
+  const segments: string[][] = []
+  let points: string[] | undefined
+  values.forEach((v, i) => {
+    if (!Number.isFinite(v)) {
+      points = undefined
+      return
+    }
+    if (!points) {
+      points = []
+      segments.push(points)
+    }
+    const x = 400 * (positions?.[i] ?? i / Math.max(1, values.length - 1))
+    const y = max === min ? 60 : 110 - ((v - min) * 100) / (max - min)
+    points.push(x + ',' + y)
+  })
+  return segments.map((segment) => (segment.length === 1 ? segment[0] + ' ' + segment[0] : segment.join(' ')))
+}
+
 export function motionCsv(history: MotionPoint[]) {
   return (
     [

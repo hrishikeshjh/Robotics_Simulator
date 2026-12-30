@@ -74,14 +74,16 @@ try {
     buffer: Buffer.from('time,amps\n0,0\n10,1\n'),
   })
   await p.getByText(/recognized measurement columns/).waitFor()
-  const points = Array.from({ length: 501 }, (_, i) => [i * 10, 1, 0, 0.4].join(',')).join('\n')
+  const points = Array.from({ length: 501 }, (_, i) => [i * 10, 1, 0, 0.4, -80, 0].join(',')).join('\n')
   await csv.setInputFiles({
     name: 'synthetic-test.csv',
     mimeType: 'text/csv',
-    buffer: Buffer.from('ms,slip,contactForce,amps\n' + points),
+    buffer: Buffer.from('ms,slip,contactForce,amps,x,z\n' + points),
   })
   await p.getByText('slip (cm/s)', { exact: true }).waitFor()
-  assert.equal(await p.locator('.traceReview tbody tr').count(), 3)
+  assert.equal(await p.locator('.traceReview tbody tr').count(), 5)
+  await p.getByText('x (cm)', { exact: true }).waitFor()
+  await p.getByText('z (cm)', { exact: true }).waitFor()
   await shot('compare-measurements')
   const errorsFile = p.waitForEvent('download')
   await p.getByText('Download errors').click()
