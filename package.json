@@ -11,6 +11,7 @@
     "preview": "vite preview",
     "webgpu": "node launch.mjs",
     "test:ui": "node --experimental-strip-types scripts/check-workbench.mjs",
+    "test:local": "node scripts/check-local-work.mjs",
     "test:lab": "node scripts/check-lab.mjs",
     "test:tutorials": "node scripts/check-tutorials.mjs",
     "test:modules": "node scripts/check-modules.mjs",
