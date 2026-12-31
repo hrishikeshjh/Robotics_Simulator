@@ -54,6 +54,8 @@ import {
   Box,
   ArrowLeftRight,
   CheckCheck,
+  History,
+  GraduationCap,
   Compass,
   Activity,
   FlaskConical,
@@ -794,6 +796,9 @@ function App({ initial }: { initial: Workspace }) {
               </label>
               {saveError && <p className="storageIssue" role="alert">{saveError}</p>}
               {recovery !== null && <p className="storageIssue">We kept a copy of an unreadable autosave.</p>}
+              <button onClick={() => file.current?.click()}>
+                <FolderOpen /> Open project
+              </button>
               <button
                 onClick={() => {
                   download(name + '.json', encodeProject(project, 2))
@@ -807,13 +812,9 @@ function App({ initial }: { initial: Workspace }) {
                   <Download /> Download recovery file
                 </button>
               )}
-              <button onClick={()=>{show(true);toggle('tutorials')}}><BookOpen/> Project tutorials</button>
-              <button onClick={()=>toggle('lessons')}><BookOpen/> Guided lessons</button>
+              <button className="historyLink" onClick={()=>toggle('vault')}><History/> Projects &amp; history</button>
+              <h3>Workbench</h3>
               <button onClick={()=>{show(true);toggle('diagnostics')}}><Activity/> Check circuit</button>
-              <button onClick={()=>toggle('vault')}><FolderOpen/> Projects &amp; history</button>
-              <button onClick={() => file.current?.click()}>
-                <FolderOpen /> Open project
-              </button>
               <button
                 onClick={() => {
                   const next = tidyWires(circuit)
@@ -828,6 +829,9 @@ function App({ initial }: { initial: Workspace }) {
               >
                 <Spline /> Tidy wires
               </button>
+              <h3>Learn &amp; experiment</h3>
+              <button onClick={()=>{show(true);toggle('tutorials')}}><BookOpen/> Project tutorials</button>
+              <button onClick={()=>toggle('lessons')}><GraduationCap/> Guided lessons</button>
               {target === 'uno' && (
                 <button onClick={() => toggle('lab')}>
                   <FlaskConical /> D9 LED lab
@@ -843,8 +847,9 @@ function App({ initial }: { initial: Workspace }) {
               <button onClick={() => toggle('matrix')}><Box/> SPI matrix</button>
               <button onClick={() => toggle('light')}><SlidersHorizontal/> I²C light meter</button>
               <button onClick={() => toggle('rover')}><Box/> Rover course</button>
+              <h3>Reset workspace</h3>
               <button onClick={() => toggle('new')}>
-                <Plus /> Clear breadboard
+                <Trash2 /> Clear breadboard
               </button>
               <button onClick={() => toggle('reset')}>
                 <RotateCcw /> Restore {target === 'uno' ? 'Blink' : 'ESP32'} example
