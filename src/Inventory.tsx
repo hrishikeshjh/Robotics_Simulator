@@ -39,6 +39,7 @@ const descriptions: Record<string, string> = {
   io: 'Editable pin I/O',
 }
 export function Inventory({
+  fallback,
   query,
   place,
   docs,
@@ -47,6 +48,7 @@ export function Inventory({
   saved,
   inspect,
 }: {
+  fallback: boolean
   query: string
   place: (item: Reference) => void
   docs: boolean
@@ -97,12 +99,16 @@ export function Inventory({
           )
         ) : (
           <>
+            {fallback && 'No bench match · Catalog · '}
             {matches.length.toLocaleString('en-US')}{' '}
-            {docs ? 'names · Define pins after placement' : 'matches · Select a part'}
+            {docs
+              ? 'names · Define pins after placement'
+              : (matches.length === 1 ? 'match' : 'matches') +
+                (saved ? ' · Inspect a part' : fallback ? '' : ' · Select a part')}
           </>
         )}
       </div>
-      <div className="choices inventoryRows" key={String(docs) + query}>
+      <div className="choices inventoryRows" key={(saved ? 'saved' : String(docs)) + query}>
         {matches.slice(0, limit).map((item) => {
           const existing = saved?.find((b) => b === item)
           const key = existing?.id ?? referenceKey(item),

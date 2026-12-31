@@ -148,7 +148,8 @@ export function Parts({
   const [view, setView] = useState('Bench')
   const [query, search] = useState(''),
     [group, setGroup] = useState('All')
-  const match = (s: string) => normalizePart(s).includes(normalizePart(query))
+  const term = normalizePart(query)
+  const match = (s: string) => normalizePart(s).includes(term)
   const basic = [
     ['LED', 'led', Lightbulb],
     ['Resistor', 'resistor', ArrowLeftRight],
@@ -177,6 +178,7 @@ export function Parts({
                 ].includes(m))),
   )
   const base = basic.filter(([n]) => (group === 'All' || group === 'Basics') && match(n))
+  const fallback = view === 'Bench' && group === 'All' && !!term && !list.length && !base.length
   return (
     <div className="menu parts catalog">
       <div className="row">
@@ -211,8 +213,9 @@ export function Parts({
           onChange={(e) => search(e.target.value)}
         />
       </label>
-      {view !== 'Bench' || (group === 'All' && query && !list.length && !base.length) ? (
+      {view !== 'Bench' || fallback ? (
         <Inventory
+          fallback={fallback}
           query={query}
           place={place}
           docs={view === 'Custom I/O'}
@@ -225,12 +228,12 @@ export function Parts({
         <>
           <div className="filters">
             {['All', 'Basics', 'Sensors', 'Motors', 'Logic'].map((s) => (
-              <button key={s} className={s === group ? 'active' : ''} onClick={() => setGroup(s)}>
+              <button key={s} aria-pressed={s === group} className={s === group ? 'active' : ''} onClick={() => setGroup(s)}>
                 {s}
               </button>
             ))}
           </div>
-          <div className="choices">
+          <div className="choices" key={group + term}>
             {base.map(([name, id, Icon]) => (
               <button key={id} onClick={() => choose(id)}>
                 <Icon />
@@ -275,9 +278,11 @@ export function Parts({
               )
             })}
             {!list.length && !base.length && (
-              <button className="moreParts" onClick={() => setView('Catalog')}>
-                No bench matches. Search Catalog →
-              </button>
+              <div className="partEmpty">
+                <p role="status">No matches in {group}.</p>
+                <button className="moreParts" onClick={() => setGroup('All')}>Search all groups</button>
+                <button className="moreParts" onClick={() => setView('Catalog')}>Search Catalog</button>
+              </div>
             )}
           </div>
         </>

@@ -811,3 +811,22 @@ aside {
 .portView code {font-size:12px;background:#eaf1ff;color:#1c4daa;border-radius:5px;padding:6px}
 .portView pre {white-space:pre-wrap;overflow-wrap:anywhere;min-width:0;max-height:110px;overflow:auto}
 .portView canvas {border:5px solid #1c2d44;box-shadow:0 2px 6px #15254433}
+
+.partEmpty {
+  text-align: center;
+  font-size: 14px;
+  color: #526481;
+}
+.catalog .partEmpty button {
+  justify-content: center;
+  color: var(--secondary-ink);
+}
+.catalog .choices button:focus-visible { outline-offset: -2px; }
+.catalog .inventoryInfo { color: #475467; }
+@media (max-width: 375px) {
+  .catalog .inventoryTabs:has(button:nth-child(4)) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .catalog .filters button { padding-inline: 2px; }
+}
