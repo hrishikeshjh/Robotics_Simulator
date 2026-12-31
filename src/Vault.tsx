@@ -46,6 +46,7 @@ export function useRevision(remote?: Remote) {
   return last && last.source === remote ? last.revision : undefined
 }
 export function Vault({
+  imported,
   newer,
   project,
   open,
@@ -54,6 +55,7 @@ export function Vault({
   connect,
   incoming,
 }: {
+  imported?: Project
   newer: boolean
   project: Project
   open: (p: Project) => void
@@ -69,7 +71,9 @@ export function Vault({
   const [versions, revisions] = useState<number[]>([])
   const [note, notify] = useState(''),
     [link, share] = useState('')
-  const [preview, show] = useState<{ next: Project; remote?: Remote }>()
+  const [preview, show] = useState<{ next: Project; remote?: Remote } | undefined>(
+    imported ? { next: imported } : undefined,
+  )
   const [pending, busy] = useState(false)
   async function run(task: () => Promise<void>) {
     busy(true)
@@ -202,7 +206,9 @@ export function Vault({
                 </p>
               )}
               <div className="vaultActions">
-                <button onClick={() => show(undefined)}>Back</button>
+                <button onClick={imported ? close : () => show(undefined)}>
+                  {imported ? 'Cancel import' : 'Back'}
+                </button>
                 {merge?.project && (
                   <button className="primary" onClick={() => run(() => switchTo(merge.project!))}>
                     Open merged draft

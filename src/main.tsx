@@ -215,6 +215,7 @@ function App({ initial }: { initial: Workspace }) {
     [zoom, setZoom] = useState(100),
     [tool, setTool] = useState<Tool>('select')
   const [incoming,setIncoming]=useState(()=>/^#(project|copy)=/.test(location.hash)?location.hash:'')
+  const [imported, setImported] = useState<Project>()
   const [remote,connectRemote]=useState<Remote>()
   const revision=useRevision(remote)
   const newer=!!remote && revision!=null && revision>remote.revision
@@ -861,8 +862,10 @@ function App({ initial }: { initial: Workspace }) {
             e.target.value = ''
             if (!f) return
             try {
-              open(readProject(await f.text()))
+              setImported(readProject(await f.text()))
+              setPopup('vault')
             } catch {
+              setPopup('')
               toast('Invalid Simtronix project. Your circuit was kept.')
             }
           }}
@@ -1468,7 +1471,8 @@ function App({ initial }: { initial: Workspace }) {
           apply={next=>{commit(next);choose('select');setWorld(false);scene.current?.fit()}}
         />
       )}
-      {popup==='vault'&&<Vault newer={newer} project={project} open={open} remote={remote} connect={connectRemote} incoming={incoming} close={()=>{
+      {popup==='vault'&&<Vault imported={imported} newer={newer} project={project} open={open} remote={remote} connect={connectRemote} incoming={incoming} close={()=>{
+        setImported(undefined)
         if(incoming){window.history.replaceState(null,'',location.pathname+location.search);setIncoming('')}
         setPopup('')
       }}/>}
