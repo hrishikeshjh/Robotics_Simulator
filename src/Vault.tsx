@@ -67,6 +67,9 @@ export function Vault({
   const [tab, setTab] = useState(remote || incoming.startsWith('#project=') ? 'Server' : 'Device')
   const [name, setName] = useState(project.name)
   const [local, list] = useState<Snapshot[]>([])
+  const [filter, setFilter] = useState('')
+  const query = filter.trim().toLowerCase()
+  const matches = query ? local.filter((item) => item.title.toLowerCase().includes(query)) : local
   const [items, server] = useState<Result['items']>([])
   const [versions, revisions] = useState<number[]>([])
   const [note, notify] = useState(''),
@@ -261,34 +264,49 @@ export function Vault({
                     Named snapshots stay in this browser. Select a snapshot to compare it with your current
                     work.
                   </p>
-                  <div className="vaultActions">
+                  <form className="snapshotForm" onSubmit={(event) => {
+                    event.preventDefault()
+                    void run(async () => {
+                      await saveSnapshot(name, project)
+                      list(await snapshots())
+                      setFilter('')
+                      notify('Snapshot saved.')
+                    })
+                  }}>
                     <input
                       aria-label="Snapshot name"
+                      placeholder="Snapshot name"
                       maxLength={100}
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                     />
-                    <button
-                      className="primary"
-                      onClick={() =>
-                        run(async () => {
-                          await saveSnapshot(name, project)
-                          list(await snapshots())
-                          notify('Snapshot saved.')
-                        })
-                      }
-                    >
-                      Save snapshot
-                    </button>
-                  </div>
-                  <div className="vaultList">
-                    {local.map((s) => (
-                      <button key={s.id} onClick={() => show({ next: readProject(s.body) })}>
-                        {s.title}
-                        <small>{new Date(s.time).toLocaleString()}</small>
-                      </button>
-                    ))}
-                  </div>
+                    <button className="primary">Save snapshot</button>
+                  </form>
+                  {local.length > 0 && (
+                    <>
+                      <div className="snapshotHeading">
+                        <b>History ({matches.length})</b>
+                        <input type="search" aria-label="Find a snapshot" placeholder="Find a snapshot"
+                          value={filter} onChange={(e) => setFilter(e.target.value)} />
+                      </div>
+                      <div className="vaultList snapshots" key={query}>
+                        {matches.map((s) => (
+                          <button key={s.id} onClick={() => {
+                            notify('')
+                            try {
+                              show({ next: readProject(s.body) })
+                            } catch {
+                              notify('This snapshot could not be read. Your open project is unchanged.')
+                            }
+                          }}>
+                            <span>{s.title}</span>
+                            <small>{new Date(s.time).toLocaleString()}</small>
+                          </button>
+                        ))}
+                        {!matches.length && <p role="status">No snapshots match this name.</p>}
+                      </div>
+                    </>
+                  )}
                 </>
               ) : tab === 'Examples' ? (
                 <Examples project={project} run={run} notify={notify} preview={(next) => show({ next })} />

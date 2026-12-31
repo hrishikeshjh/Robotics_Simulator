@@ -194,3 +194,40 @@ dialog.projectDialog {
 }
 dialog.projectDialog::backdrop { background: transparent; }
 dialog.projectDialog:not([open]) { display: none; }
+
+.vault .snapshotForm,
+.snapshotHeading {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  align-items: center;
+  border: none;
+}
+.snapshotForm button {
+  min-height: 36px;
+  margin: 0;
+}
+.snapshotForm input:focus-visible { outline: 2px solid var(--secondary); }
+.snapshotHeading {
+  margin: 18px 0 10px;
+  justify-content: space-between;
+  font-size: 14px;
+}
+.shade .snapshotHeading input[type='search'] { max-width: 55%; }
+.vaultList {
+  grid-template-columns: minmax(0, 1fr);
+  overscroll-behavior: contain;
+}
+.vaultList button {
+  min-width: 0;
+  white-space: normal;
+}
+.vaultList button span { min-width: 0; }
+.vaultList.snapshots button {
+  gap: 12px;
+  padding: 11px 12px;
+}
+.vaultList.snapshots button:hover:not(:disabled) {
+  background: var(--secondary-soft);
+  color: var(--secondary-ink);
+}
