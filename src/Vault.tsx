@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { X, Copy, History, Cloud, Link, Boxes } from 'lucide-react'
 import { encodeProject, readProject, type Project } from './project'
 import {
@@ -75,6 +75,12 @@ export function Vault({
     imported ? { next: imported } : undefined,
   )
   const [pending, busy] = useState(false)
+  const dialog = useRef<HTMLDialogElement>(null)
+  useLayoutEffect(() => {
+    const element = dialog.current!
+    element.showModal()
+    return () => element.close()
+  }, [])
   async function run(task: () => Promise<void>) {
     busy(true)
     notify('')
@@ -162,13 +168,19 @@ export function Vault({
   }
   const diff = preview && compare(project, preview.next)
   return (
-    <div className="shade" onClick={pending ? undefined : close}>
-      <section
-        className="vault"
-        role="dialog"
-        aria-label="Projects and history"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <dialog
+      className="shade projectDialog"
+      ref={dialog}
+      aria-label="Projects and history"
+      onCancel={(event) => {
+        event.preventDefault()
+        if (!pending) close()
+      }}
+      onClick={(event) => {
+        if (!pending && event.target === event.currentTarget) close()
+      }}
+    >
+      <section className="vault">
         <div className="row">
           <b>Projects &amp; history</b>
           <button aria-label="Close" disabled={pending} onClick={close}>
@@ -402,6 +414,6 @@ export function Vault({
           {note && <p role="status">{note}</p>}
         </fieldset>
       </section>
-    </div>
+    </dialog>
   )
 }
