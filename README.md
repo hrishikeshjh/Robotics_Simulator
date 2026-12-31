@@ -61,6 +61,18 @@ On either board, choose **Probe** (waveform icon) and select a pin, hole or cabl
 
 **Project format.** Exports and autosaves contain version 1, the name, sketch code and circuit, with an optional lab identifier. The [project reader](src/project.ts) accepts older unversioned saves and rejects unknown versions before replacing the workspace.
 
+### Open a project without losing the current circuit
+
+1. Choose **Project menu → Open project** and select the exported JSON. Check the board, sketch and change counts. **Cancel import** leaves your open project intact.
+2. Choose **Open local copy** to switch. Simtronix first snapshots the open project and, when changing boards, the previous autosave on the destination board. If snapshot storage fails, the switch stops. Export a backup before clearing any storage.
+3. To go back, open **Projects & history → Device**. Search for “Before opening” or “Before switching”, compare the project and open the snapshot. To keep a named checkpoint, enter a name and press Enter. Export JSON for a backup outside the app.
+
+If an autosave cannot be read, use **Recovery file → Download recovery file** to keep the original data for troubleshooting. A recovery file may need repair or a newer version of Simtronix. **Not saved** in the footer opens the reason and export action. For sketches over 32,000 characters, download the sketch and shorten it before relying on autosave.
+
+In **Add parts**, use the arrow keys to move from search to matching parts, then Enter to select. Escape clears a populated search field. Press it again to close the picker.
+
+Contributors can check these flows with `npm run test:local` against a running local dev server. Set `APP` to its loopback URL when using a port other than 5173.
+
 ## Oscilloscope and logic analyzer
 
 Open **Project menu → PWM & servo lab** on either board. Export the current project first if you want to keep it. Choose **Open pulse lab** and **Run simulation**. The sketch drives an LED on channel 1 and a servo on channel 2. It runs with the local API simulator. Native board verification needs the corresponding servo library.
