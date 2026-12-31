@@ -193,14 +193,19 @@ export function Vault({
         <fieldset disabled={pending}>
           {preview && diff ? (
             <div className="vaultPreview">
-              <b>
-                {preview.next.name} · {preview.next.circuit.target === 'esp32' ? 'ESP32' : 'Uno'}
-              </b>
-              <p>
-                Compared with the open project, {diff.lines} code lines differ. Parts and wires include{' '}
-                {diff.added} additions, {diff.removed} removals and {diff.changed} changes.{' '}
-                {diff.course ? 'Course changed.' : ''}
-              </p>
+              <b className="previewName">{preview.next.name}</b>
+              <div className="previewTarget">
+                {preview.next.circuit.target === 'esp32' ? 'ESP32' : 'Arduino Uno'} ·{' '}
+                {preview.next.language === 'python' ? 'MicroPython' : 'Arduino C++'}
+              </div>
+              <p>Changes from {project.name}</p>
+              <dl className="projectDiff">
+                <div><dt>Lines edited</dt><dd>{diff.lines}</dd></div>
+                <div><dt>Parts added</dt><dd>{diff.added}</dd></div>
+                <div><dt>Removed</dt><dd>{diff.removed}</dd></div>
+                <div><dt>Changed</dt><dd>{diff.changed}</dd></div>
+              </dl>
+              {diff.course && <p>Rover course changed.</p>}
               {preview.next.circuit.blocks?.some((b) => b.component) && (
                 <ComponentManager
                   shared={preview.next.circuit.blocks.flatMap((b) => (b.component ? [b.component] : []))}
@@ -208,8 +213,8 @@ export function Vault({
               )}
               <pre>{preview.next.language === 'python' ? preview.next.python : preview.next.code}</pre>
               <p>
-                Current work and any displaced board autosave will be saved as local snapshots. Review shared
-                code before running it.
+                Opening saves a local snapshot of your work and any other board project it replaces.
+                Review the code before running it.
               </p>
               {merge && (
                 <p role="status">

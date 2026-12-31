@@ -231,3 +231,54 @@ dialog.projectDialog:not([open]) { display: none; }
   background: var(--secondary-soft);
   color: var(--secondary-ink);
 }
+
+.vault .vaultTabs {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  padding: 4px;
+  background: #f2f4f8;
+  border-radius: 10px;
+  gap: 3px;
+}
+.vaultTabs button { padding-inline: 6px; }
+.vaultTabs button[aria-pressed='true'],
+.vaultTabs button[aria-pressed='true']:hover:not(:disabled) {
+  color: var(--secondary-ink);
+  background: white;
+  box-shadow: 0 1px 4px #20365324;
+}
+.vault button.primary:hover:not(:disabled) {
+  background: var(--secondary-ink);
+}
+.vaultPreview { overflow-wrap: anywhere; }
+.previewName { font-size: 17px; }
+.previewTarget { margin-top: 4px; color: #526481; font-size: 13px; }
+.vaultPreview p { margin: 12px 0 8px; }
+.projectDiff {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin: 0 0 12px;
+}
+.projectDiff div {
+  padding: 10px 4px;
+  text-align: center;
+  border: 1px solid #dde4ef;
+  border-radius: 8px;
+}
+.projectDiff dt { color: #526481; font-size: 12px; }
+.projectDiff dd { margin: 3px 0 0; font-weight: 650; font-size: 17px; }
+.vaultPreview .vaultActions { justify-content: flex-end; margin-bottom: 0; }
+@media (max-width: 500px) {
+  .shade .vault { padding: 16px; }
+  .vault .vaultTabs { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
+  .vaultList button, .vaultList.snapshots button {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+  .projectDiff { grid-template-columns: repeat(2, 1fr); }
+  .projectDiff div { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; }
+  .projectDiff dd { margin: 0; }
+}
