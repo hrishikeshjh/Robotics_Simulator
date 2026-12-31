@@ -830,3 +830,12 @@ aside {
   }
   .catalog .filters button { padding-inline: 2px; }
 }
+.catalog .search button {
+  flex: none;
+  width: 26px;
+  min-width: 26px;
+  height: 26px;
+  padding: 4px;
+  margin-right: -5px;
+}
+.catalog .search:focus-within { box-shadow: 0 0 0 3px #2563eb18; }

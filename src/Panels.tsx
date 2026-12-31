@@ -16,7 +16,7 @@ import { Inventory } from './Inventory'
 import { family, terminal, type Block } from './blocks'
 import { normalizePart, type Reference } from './inventory'
 import { isLogic, logicLevel, pinout, type Logic } from './logic'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   Cpu,
   X,
@@ -145,6 +145,7 @@ export function Parts({
   choose: (m: Kind, color?: string) => void
   close: () => void
 }) {
+  const input = useRef<HTMLInputElement>(null)
   const [view, setView] = useState('Bench')
   const [query, search] = useState(''),
     [group, setGroup] = useState('All')
@@ -180,7 +181,23 @@ export function Parts({
   const base = basic.filter(([n]) => (group === 'All' || group === 'Basics') && match(n))
   const fallback = view === 'Bench' && group === 'All' && !!term && !list.length && !base.length
   return (
-    <div className="menu parts catalog">
+    <div className="menu parts catalog" onKeyDown={(event) => {
+      if (event.nativeEvent.isComposing || event.altKey || event.metaKey || event.ctrlKey) return
+      const fromSearch = event.target === input.current
+      if (fromSearch && event.key === 'Escape' && query) {
+        event.stopPropagation()
+        search('')
+        return
+      }
+      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+      const results = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('.choices button'))
+      const index = results.indexOf(event.target as HTMLButtonElement)
+      if (!results.length || (!fromSearch && index < 0)) return
+      event.preventDefault()
+      if (event.key === 'ArrowDown') results[Math.min(index + 1, results.length - 1)].focus()
+      else if (index === 0) input.current?.focus()
+      else results[index < 0 ? results.length - 1 : index - 1].focus()
+    }}>
       <div className="row">
         <b>Add parts</b>
         <button title="Close parts" onClick={close}>
@@ -201,10 +218,11 @@ export function Parts({
           </button>
         ))}
       </div>
-      <label className="search">
+      <div className="search">
         <Search />
         <input
           autoFocus
+          ref={input}
           aria-label="Search parts"
           placeholder={
             view === 'Custom I/O' ? 'Search 14,131 source names or IDs' : 'Search parts or model numbers'
@@ -212,7 +230,13 @@ export function Parts({
           value={query}
           onChange={(e) => search(e.target.value)}
         />
-      </label>
+        {query && (
+          <button aria-label="Clear parts search" onClick={() => {
+            search('')
+            input.current?.focus()
+          }}><X /></button>
+        )}
+      </div>
       {view !== 'Bench' || fallback ? (
         <Inventory
           fallback={fallback}
