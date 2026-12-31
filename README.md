@@ -138,7 +138,7 @@ Open **Project menu → Projects & history → Device → Save snapshot** before
 3. Draw a track or place obstacles from the toolbar. Set the wall position, ramp height and location, wheel radius, drag, traction, sonar angle or IR sensor spacing. Try turning motor power off on a slope. **Circuit** opens the linked bench. Use **Rover** to return.
 4. In the sketch, change `kp`, `ki`, `kd` or `stopCm`. The serial output includes line error and counts from polling the two encoder signals. Short pulses can be missed during a delay. The telemetry counts signed wheel rotation directly.
 
-The template binds two motors (U4/U5), a rocker (U2), two encoder outputs (U6/U7), sonar and two line sensors by stable ID. Moving the associated leads changes what the sketch can read. **Use manual sensor inputs** overrides the course for bench checks. The solver uses averaged motor voltage, first-order wheel inertia, a 15 cm axle, a traction factor and a smooth full-width ramp. Gravity acts along the heading. The sonar uses a single horizontal ray against obstacle footprints. Collision checks use a circular body. Charge and current are estimates. The model omits suspension, lateral slide, motor stall and detailed acoustic effects.
+The template binds two motors (U4/U5), a rocker (U2), two encoder outputs (U6/U7), sonar and two line sensors by stable ID. Moving the associated leads changes what the sketch can read. **Use manual sensor inputs** overrides the course for bench checks. The solver uses averaged motor voltage, first-order wheel inertia, a 15 cm axle, a traction factor and a smooth full-width ramp. Gravity acts along the heading. The sonar measures horizontal distance to obstacle footprints, with a single ray by default and an optional wider beam. Collision checks use a circular body. Charge and current are estimates. The model omits suspension, lateral slide, motor stall and detailed acoustic effects.
 
 ### Chassis and measurement
 
@@ -163,6 +163,8 @@ The comparison interpolates simulated samples at measured timestamps within thei
 Open **Projects & history → Examples → Scanning sonar → Open local copy**. Run once and watch the beam, bearing and Serial Monitor. The SG90 aims left and right, then the sketch turns toward the longer range and drives a short distance. Missing echoes, equal distances or two readings under 55 cm keep the motors stopped. Stop and rerun to repeat.
 
 Under **Course settings → Sonar mount**, choose **Fixed** or an SG90 on the bench. Clearing the breadboard keeps the sketch and course geometry and returns the mount to **Fixed**. The mount follows the simulated horn as it turns at up to 500°/s. A 90° command points ahead with zero trim. The trim adds a fixed offset. Try the fixed mount in the sample scene to get two identical readings.
+
+To try off-center detection, stop **Scanning sonar** and set **Sonar trim** to 45°. The center ray reads 39 cm. Increase **Sonar beam width** to 30° and the beam catches the wall at 32 cm. The orange line shows the closest return inside the shaded sector. The setting is the full horizontal angle and is saved with the course. At 0° the original single ray is restored. The model uses ideal box footprints and ignores reflections, vertical clearance and signal strength.
 
 ### Battery sag
 

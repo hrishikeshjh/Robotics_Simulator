@@ -31,6 +31,7 @@ export function CoursePanel({
     rampHeight: c.rampHeight ?? 0,
     rampX: c.rampX ?? 0,
     sonarAngle: c.sonarAngle ?? 0,
+    sonarWidth: c.sonarWidth ?? 0,
     spacing: c.spacing ?? 3.6,
   }
   const s = state ?? sampleWorld(pose(c), c)
@@ -72,7 +73,17 @@ export function CoursePanel({
     }
   }
   const range = (
-    key: 'wall' | 'drag' | 'grip' | 'radius' | 'offset' | 'spacing' | 'sonarAngle' | 'rampHeight' | 'rampX',
+    key:
+      | 'wall'
+      | 'drag'
+      | 'grip'
+      | 'radius'
+      | 'offset'
+      | 'spacing'
+      | 'sonarWidth'
+      | 'sonarAngle'
+      | 'rampHeight'
+      | 'rampX',
     label: string,
     min: number,
     max: number,
@@ -287,6 +298,14 @@ export function CoursePanel({
             </label>
           )}
           {range('sonarAngle', c.sonarServo ? 'Sonar trim' : 'Sonar angle', -90, 90, '°')}
+          {range('sonarWidth', 'Sonar beam width', 0, 30, '°')}
+          <span>
+            {c.manual
+              ? 'Manual readings override the course.'
+              : mounts.sonarWidth
+                ? 'The orange line marks the nearest echo inside the shaded beam.'
+                : 'A single ray measures straight ahead. Widen it to detect objects off center.'}
+          </span>
           {range('spacing', 'IR sensor spacing', 1, 10, ' cm', 0.1)}
           {range('offset', 'IR distance from axle', 4, 12, ' cm')}
           <label>
@@ -310,7 +329,9 @@ export function CoursePanel({
       <div className="telemetry">
         {[
           [
-            c.sonarServo ? 'Sonar · ' + Math.round(s.pan + mounts.sonarAngle) + '°' : 'Sonar',
+            c.sonarServo || s.pan || mounts.sonarAngle
+              ? 'Sonar · ' + Math.round(s.pan + mounts.sonarAngle) + '°'
+              : 'Sonar',
             c.manual ? 'Manual' : Math.round(s.range) + ' cm',
           ],
           ['Line L / R', c.manual ? 'Manual' : s.ir.join(' / ')],

@@ -15,6 +15,7 @@ export type Course = {
   rampX?: number
   rampHeight?: number
   sonarAngle?: number
+  sonarWidth?: number
   sonarServo?: string
   spacing?: number
   wall: number
@@ -74,6 +75,7 @@ export function validCourse(o: Course) {
     (o.rampX === undefined || within(o.rampX, -72, 72)) &&
     (o.rampHeight === undefined || within(o.rampHeight, 0, 6)) &&
     (o.sonarAngle === undefined || within(o.sonarAngle, -90, 90)) &&
+    (o.sonarWidth === undefined || within(o.sonarWidth, 0, 30)) &&
     (o.sonarServo === undefined ||
       (typeof o.sonarServo === 'string' && /^[a-z0-9-]{1,64}$/i.test(o.sonarServo))) &&
     (o.spacing === undefined || within(o.spacing, 1, 10)) &&
@@ -128,6 +130,59 @@ function ray(x: number, z: number, dx: number, dz: number, b: Box) {
   const entry = Math.max(0, Math.min(nearX, farX), Math.min(nearZ, farZ))
   return entry <= Math.min(Math.max(nearX, farX), Math.max(nearZ, farZ)) ? entry : Infinity
 }
+// The closest point in a rectangular footprint clipped by a sector is
+// either the nearest point on the box or an intersection with a sector edge.
+function firstEcho(x: number, z: number, bearing: number, width: number, boxes: Box[]) {
+  const dx = Math.cos(bearing),
+    dz = Math.sin(bearing)
+  let distance = Infinity,
+    offset = 0
+  const half = (width * Math.PI) / 360
+  if (!half) {
+    for (const b of boxes) distance = Math.min(distance, ray(x, z, dx, dz, b))
+  } else {
+    const threshold = Math.cos(half)
+    for (const b of boxes) {
+      const u = clamp(x, b.x - b.w / 2, b.x + b.w / 2) - x
+      const v = clamp(z, b.z - b.d / 2, b.z + b.d / 2) - z
+      const nearest = Math.hypot(u, v)
+      const forward = dx * u + dz * v
+      if (nearest < distance && forward >= nearest * threshold) {
+        distance = nearest
+        offset = Math.atan2(dx * v - dz * u, forward)
+      }
+    }
+    for (const edge of [-half, half]) {
+      const ex = Math.cos(bearing + edge),
+        ez = Math.sin(bearing + edge)
+      for (const b of boxes) {
+        const hit = ray(x, z, ex, ez, b)
+        if (hit < distance) {
+          distance = hit
+          offset = edge
+        }
+      }
+    }
+  }
+  return { range: clamp(distance, 2, 400), offset }
+}
+
+// A servo carried by the arm already contributes to the resolved joint angle.
+// Apply the optional head servo only if it is independent of that chain.
+function headPan(c: Course, angles: Angles, armAngle: number) {
+  const mount = c.sonarServo
+  const arm = (armAngle * 180) / Math.PI
+  if (!mount || !Object.hasOwn(angles, mount)) return arm
+  let id: string | undefined = 'sonar'
+  const joints = c.chassis?.joints ?? []
+  for (let i = joints.length - 1; i >= 0 && id; i--) {
+    if (joints[i].id !== id) continue
+    if (joints[i].servo === mount) return arm
+    id = joints[i].parent
+  }
+  return arm + angles[mount] - 90
+}
+
 export function pose(c?: Course) {
   const [x, z, heading] = c?.start ?? [-80, 0, 0]
   return {
@@ -148,6 +203,7 @@ export function pose(c?: Course) {
     turns: [0, 0],
     ticks: [0, 0],
     range: 0,
+    echoOffset: 0,
     pan: 0,
     angles: {} as Angles,
     ir: [0, 0],
@@ -174,10 +230,17 @@ export function sampleWorld(s: Pose, c: Course, boxes = walls(c)) {
   const mounts = resolveMounts(c.chassis, s.angles)
   const sonar = mounts.get('sonar')
   const origin = sonarOrigin(s, c.chassis, sonar)
-  const bearing = s.yaw + (sonar?.angle ?? 0) + (((c.sonarAngle ?? 0) + s.pan) * Math.PI) / 180
-  const sx = Math.cos(bearing),
-    sz = Math.sin(bearing)
-  s.range = clamp(Math.min(...boxes.map((b) => ray(origin.x + sx * 2, origin.z + sz * 2, sx, sz, b))), 2, 400)
+  s.pan = headPan(c, s.angles, sonar?.angle ?? 0)
+  const bearing = s.yaw + (((c.sonarAngle ?? 0) + s.pan) * Math.PI) / 180
+  const echo = firstEcho(
+    origin.x + Math.cos(bearing) * 2,
+    origin.z + Math.sin(bearing) * 2,
+    bearing,
+    c.sonarWidth ?? 0,
+    boxes,
+  )
+  s.range = echo.range
+  s.echoOffset = echo.offset
   const half = (c.spacing ?? 3.6) / 2
   s.ir = [-half, half].map((k, i) => {
     const m = mounts.get(i ? 'line-right' : 'line-left')

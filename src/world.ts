@@ -99,7 +99,26 @@ export function makeWorld(environment: T.Texture) {
   )
   beam.frustumCulled = false
   scene.add(beam)
-  const sensors = [-1.8, 1.8].map((z) => shape(rover, 0x20b883, 8, 0.4, z, 1.25, 0.3, 1.25, true))
+  const fanSteps = 24,
+    fanDepth = 48
+  const fan = new T.Mesh(
+    new T.PlaneGeometry(1, 1, fanSteps, fanDepth),
+    new T.MeshBasicMaterial({
+      color: 0xff942e,
+      transparent: true,
+      opacity: 0.28,
+      depthWrite: false,
+      side: T.DoubleSide,
+    }),
+  )
+  fan.frustumCulled = false
+  scene.add(fan)
+  const sensors = [-1.8, 1.8].map((z) => {
+    const sensor = shape(rover, 0x20b883, 8, 0.4, z, 1.25, 0.3, 1.25, true)
+    // Each sensor changes independently. Do not mutate the shared palette entry.
+    sensor.material = sensor.material.clone()
+    return sensor
+  })
   const board = document.createElement('canvas')
   board.width = 1760
   board.height = 1200
@@ -260,7 +279,7 @@ export function makeWorld(environment: T.Texture) {
         v.material.color.setHex(p.ir[i] ? 0x14d693 : 0xe85e25)
       })
       const head = mounts.get('sonar')
-      sonar.rotation.y = -(head?.angle ?? 0) - (((c.sonarAngle ?? 0) + p.pan) * Math.PI) / 180
+      sonar.rotation.y = -(((c.sonarAngle ?? 0) + p.pan) * Math.PI) / 180
       sonar.position.set(
         head?.x ?? d.sonarX,
         (d.joints?.find((j) => j.id === 'sonar')?.height ?? 6) - 6,
@@ -269,13 +288,33 @@ export function makeWorld(environment: T.Texture) {
       const origin = sonarOrigin(p, d, head)
       const points = beam.geometry.attributes.position
       const angle = p.yaw - sonar.rotation.y
-      const dx = Math.cos(angle),
-        dz = Math.sin(angle)
+      // All rays depart from the same transducer face, including off-axis echoes.
+      const faceX = origin.x + 2 * Math.cos(angle),
+        faceZ = origin.z + 2 * Math.sin(angle)
+      const dx = Math.cos(angle + p.echoOffset),
+        dz = Math.sin(angle + p.echoOffset)
+      beam.visible = !c.manual
+      const width = ((c.sonarWidth ?? 0) * Math.PI) / 180
+      fan.visible = !c.manual && width > 0
+      if (fan.visible) {
+        const vertices = fan.geometry.attributes.position
+        for (let col = 0; col <= fanSteps; col++) {
+          const theta = angle + width * (col / fanSteps - 0.5)
+          const ux = Math.cos(theta),
+            uz = Math.sin(theta)
+          for (let row = 0; row <= fanDepth; row++) {
+            const r = (p.range * row) / fanDepth
+            const x = faceX + r * ux
+            vertices.setXYZ(row * (fanSteps + 1) + col, x, terrain(c, x).height + 0.15, faceZ + r * uz)
+          }
+        }
+        vertices.needsUpdate = true
+      }
       for (let i = 0; i < points.count; i++) {
-        const d = 2 + (p.range * (i % 101)) / 100
+        const d = (p.range * (i % 101)) / 100
         const offset = i >= 101 ? 0.23 : -0.23
-        const x = origin.x + dx * d - dz * offset
-        const z = origin.z + dz * d + dx * offset
+        const x = faceX + dx * d - dz * offset
+        const z = faceZ + dz * d + dx * offset
         points.setXYZ(i, x, terrain(c, x).height + 0.22, z)
       }
       points.needsUpdate = true
@@ -306,6 +345,9 @@ export function makeWorld(environment: T.Texture) {
       if (hit && Math.abs(hit.x) < 110 && Math.abs(hit.z) < 75) return [Math.round(hit.x), Math.round(hit.z)]
     },
     dispose() {
+      sensors.forEach((sensor) => sensor.material.dispose())
+      fan.geometry.dispose()
+      fan.material.dispose()
       beam.geometry.dispose()
       beam.material.dispose()
       cube.dispose()
