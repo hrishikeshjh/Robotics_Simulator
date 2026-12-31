@@ -866,6 +866,8 @@ function App({ initial }: { initial: Workspace }) {
             const f = e.target.files?.[0]
             e.target.value = ''
             if (!f) return
+            clearTimeout(timer.current)
+            setNotice('')
             try {
               setImported(readProject(await f.text()))
               setPopup('vault')

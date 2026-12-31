@@ -198,12 +198,12 @@ export function Vault({
                 {preview.next.circuit.target === 'esp32' ? 'ESP32' : 'Arduino Uno'} ·{' '}
                 {preview.next.language === 'python' ? 'MicroPython' : 'Arduino C++'}
               </div>
-              <p>Changes from {project.name}</p>
+              <p>Compared with {project.name}</p>
               <dl className="projectDiff">
-                <div><dt>Lines edited</dt><dd>{diff.lines}</dd></div>
+                <div><dt>Lines differing</dt><dd>{diff.lines}</dd></div>
                 <div><dt>Parts added</dt><dd>{diff.added}</dd></div>
-                <div><dt>Removed</dt><dd>{diff.removed}</dd></div>
-                <div><dt>Changed</dt><dd>{diff.changed}</dd></div>
+                <div><dt>Parts removed</dt><dd>{diff.removed}</dd></div>
+                <div><dt>Parts changed</dt><dd>{diff.changed}</dd></div>
               </dl>
               {diff.course && <p>Rover course changed.</p>}
               {preview.next.circuit.blocks?.some((b) => b.component) && (
