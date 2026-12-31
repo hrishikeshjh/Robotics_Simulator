@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { exercise, assess, restoreRepair, type Progress } from '../src/lessons.ts'
-import { encodeWorkspace, readWorkspace } from '../src/workspace.ts'
+import { encodeWorkspace, protectAutosave, readWorkspace } from '../src/workspace.ts'
 import { encodeProject, readProject } from '../src/project.ts'
 import { suggest } from '../src/assist.ts'
 import { pose } from '../src/rover.ts'
@@ -92,4 +92,24 @@ test('autosaves stay readable during a rename and reject oversized sketches befo
     assert.doesNotThrow(() => readWorkspace(encodeWorkspace({ ...project, [key]: limit })))
     assert.throws(() => encodeWorkspace({ ...project, [key]: limit + 'a' }), /32,000/)
   }
+})
+
+test('protects the original autosave when a newer version or invalid file cannot be opened', () => {
+  const data = new Map<string, string>()
+  const storage = {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, text: string) => data.set(key, text),
+  }
+  assert.equal(protectAutosave(storage, 'uno'), null)
+  const future = '{"version":2}'
+  data.set('uno', future)
+  assert.equal(protectAutosave(storage, 'uno'), future)
+  assert.equal(data.get('uno.recovery'), future)
+  data.set('uno', encodeWorkspace(exercise('repair', 'uno')))
+  assert.equal(protectAutosave(storage, 'uno'), future)
+  data.set('uno', 'damaged')
+  assert.throws(() => protectAutosave(storage, 'uno'), /already exists/)
+  assert.equal(data.get('uno'), 'damaged')
+  assert.equal(data.get('uno.recovery'), future)
+  assert.equal(protectAutosave(storage, 'esp32'), null)
 })

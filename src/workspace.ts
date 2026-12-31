@@ -48,3 +48,22 @@ export function readWorkspace(text: string): Workspace {
   const guide = !lesson && bookmark(data.guide)
   return { project, lesson, ...(guide && { guide }) }
 }
+
+// Check the previous value once when entering a board. Never replace an unknown
+// file format with a starter circuit unless the original has been preserved.
+export function protectAutosave(storage: Pick<Storage, 'getItem' | 'setItem'>, key: string) {
+  const previous = storage.getItem(key)
+  const backup = key + '.recovery'
+  const existing = storage.getItem(backup)
+  if (previous !== null) {
+    try {
+      readWorkspace(previous)
+    } catch {
+      if (existing !== null && existing !== previous)
+        throw Error('A recovery copy already exists. Export your work before continuing.')
+      storage.setItem(backup, previous)
+      return previous
+    }
+  }
+  return existing
+}

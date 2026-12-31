@@ -3,7 +3,7 @@ import type {Bookmark} from './tutorials'
 import {controllerType,controllers,previewOnly} from './controllers'
 import { LessonPicker, LessonCard, useLesson } from './Lessons'
 import { reconnectCoil, restoreRepair } from './lessons'
-import { encodeWorkspace, readWorkspace, type Workspace } from './workspace'
+import { encodeWorkspace, protectAutosave, readWorkspace, type Workspace } from './workspace'
 import { boardKey } from './snapshots'
 import {matrixLab} from './matrixLab'
 import {driverLab} from './driverLab'
@@ -238,6 +238,8 @@ function App({ initial }: { initial: Workspace }) {
   const warning = issue?.message ?? ''
   const [notice, setNotice] = useState(''),
     [saved, setSaved] = useState(true)
+  const checkedBoard = useRef<Target | null>(null)
+  const [recovery, setRecovery] = useState<string | null>(null)
   const [expanded, expand] = useState(false),
     [showIDE, show] = useState(!!initial.guide || !!initial.lesson || innerWidth > 720),
     [grid, setGrid] = useState(true)
@@ -586,10 +588,19 @@ function App({ initial }: { initial: Workspace }) {
   }, [meter, sample, backend, intro])
   useEffect(() => {
     try {
+      if (checkedBoard.current !== target) {
+        const backup = protectAutosave(localStorage, boardKey(target))
+        setRecovery(backup)
+        checkedBoard.current = target
+      }
       localStorage.setItem(boardKey(target), encodeWorkspace(project, lesson, guide))
       localStorage.setItem('flux.active', target)
       setSaved(true)
     } catch {
+      if (checkedBoard.current !== target) {
+        checkedBoard.current = null
+        setRecovery(null)
+      }
       setSaved(false)
     }
   }, [project, lesson, guide])
@@ -785,6 +796,11 @@ function App({ initial }: { initial: Workspace }) {
               >
                 <Download /> Export project
               </button>
+              {recovery !== null && (
+                <button onClick={() => download(target + '-recovery.json', recovery)}>
+                  <Download /> Download recovery file
+                </button>
+              )}
               <button onClick={()=>{show(true);toggle('tutorials')}}><BookOpen/> Project tutorials</button>
               <button onClick={()=>toggle('lessons')}><BookOpen/> Guided lessons</button>
               <button onClick={()=>{show(true);toggle('diagnostics')}}><Activity/> Check circuit</button>
