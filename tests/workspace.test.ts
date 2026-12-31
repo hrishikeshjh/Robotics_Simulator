@@ -81,3 +81,15 @@ test('coasting measurements cannot span a restart or an intervening powered stre
   assert.deepEqual(saved.lesson, { id: 'coast', results: [] })
   assert.equal(saved.project.circuit.course?.rampHeight, 4)
 })
+
+test('autosaves stay readable during a rename and reject oversized sketches before writing', () => {
+  const project = exercise('repair', 'esp32')
+  const draft = { ...project, name: '  ' }
+  assert.deepEqual(readWorkspace(encodeWorkspace(draft)).project, { ...project, name: 'Untitled circuit' })
+  assert.equal(draft.name, '  ')
+  for (const key of ['code', 'python']) {
+    const limit = 'a'.repeat(32000)
+    assert.doesNotThrow(() => readWorkspace(encodeWorkspace({ ...project, [key]: limit })))
+    assert.throws(() => encodeWorkspace({ ...project, [key]: limit + 'a' }), /32,000/)
+  }
+})

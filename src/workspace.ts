@@ -7,9 +7,14 @@ export type Workspace = { project: Project; lesson?: Progress; guide?: Bookmark 
 // A checkpoint belongs to exactly one board autosave. Keep it in the same
 // storage write as its circuit, outside the portable project and share format.
 export function encodeWorkspace(project: Project, lesson?: Progress, guide?: Bookmark) {
+  // The name field can be empty between keystrokes, including during a reload.
+  const name = project.name.trim() ? project.name : 'Untitled circuit'
+  if (project.code.length > 32000 || (project.python?.length ?? 0) > 32000)
+    throw Error('Sketch exceeds the project limit of 32,000 characters.')
   const active = lesson && lesson.results.length < lessons[lesson.id].steps.length
   return JSON.stringify({
     ...projectRecord(project),
+    name,
     guide: active ? undefined : bookmark(guide),
     checkpoint: active ? { version: 1, ...lesson } : undefined,
   })
