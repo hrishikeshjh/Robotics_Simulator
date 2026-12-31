@@ -796,3 +796,23 @@ em.Paused {
 .grid {
   background-image: radial-gradient(circle, #bcb7b4 0.65px, transparent 0.94px);
 }
+
+.save {
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 550;
+  white-space: nowrap;
+}
+.save svg { width: 18px; }
+@media (max-width: 1279px) {
+  .save span { display: none; }
+}
+.saveWarning,
+.storageIssue {
+  color: #8a3b0c;
+  background: #fff2df;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.saveWarning { gap: 5px; padding: 3px 7px; }
+.storageIssue { margin: 0; padding: 8px; border-radius: 7px; }

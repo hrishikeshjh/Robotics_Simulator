@@ -237,7 +237,8 @@ function App({ initial }: { initial: Workspace }) {
   const issue = sample && meter.faults.find((fault) => !dismissed.includes(fault.message))
   const warning = issue?.message ?? ''
   const [notice, setNotice] = useState(''),
-    [saved, setSaved] = useState(true)
+    [saveError, setSaveError] = useState('')
+  const saved = !saveError
   const checkedBoard = useRef<Target | null>(null)
   const [recovery, setRecovery] = useState<string | null>(null)
   const [expanded, expand] = useState(false),
@@ -595,13 +596,15 @@ function App({ initial }: { initial: Workspace }) {
       }
       localStorage.setItem(boardKey(target), encodeWorkspace(project, lesson, guide))
       localStorage.setItem('flux.active', target)
-      setSaved(true)
-    } catch {
+      setSaveError('')
+    } catch (error) {
       if (checkedBoard.current !== target) {
         checkedBoard.current = null
         setRecovery(null)
       }
-      setSaved(false)
+      setSaveError(error instanceof Error && !(error instanceof DOMException)
+        ? error.message
+        : 'Local storage is full or unavailable. Export your project to keep a copy.')
     }
   }, [project, lesson, guide])
   useEffect(() => {
@@ -788,6 +791,8 @@ function App({ initial }: { initial: Workspace }) {
                   }}
                 />
               </label>
+              {saveError && <p className="storageIssue" role="alert">{saveError}</p>}
+              {recovery !== null && <p className="storageIssue">We kept a copy of an unreadable autosave.</p>}
               <button
                 onClick={() => {
                   download(name + '.json', encodeProject(project, 2))
@@ -862,9 +867,11 @@ function App({ initial }: { initial: Workspace }) {
             }
           }}
         />
-        <span className="save" title={saved ? 'Saved on this device' : 'Local storage unavailable'}>
-          {saved ? <CheckCheck /> : <Info />}
-        </span>
+        {saved && (
+          <span className="save" title="Saved on this device">
+            <CheckCheck /> <span>Saved locally</span>
+          </span>
+        )}
         <div className="anchor boardChoice">
           <Button cls="boardBtn" title="Select board" onClick={() => toggle('boards')}>
             <Cpu size={17} />
@@ -1400,7 +1407,12 @@ function App({ initial }: { initial: Workspace }) {
           {newer ? 'Review v'+revision : revision===null ? 'Check server' : 'Server v'+remote.revision}
         </button>}
         <div className="spacer" />
-        {backend}
+        {saveError || recovery !== null ? (
+          <button className="saveWarning" onClick={() => setPopup('project')}
+            title={saveError || 'An unreadable autosave was preserved. Download it from the project menu.'}>
+            <Info size={15} /> {saveError ? 'Not saved' : 'Recovery file'}
+          </button>
+        ) : backend}
       </footer>
       {intro && backend && scene.current && (
         <FirstCircuit
@@ -1573,7 +1585,7 @@ function App({ initial }: { initial: Workspace }) {
                   <Compass size={18} /> Replay guided tour
                 </button>
                 <small>
-                  {backend} · {boards[target]} · Local autosave
+                  {backend} · {boards[target]} · {saved ? 'Local autosave' : 'Not saved'}
                 </small>
               </>
             ) : popup === 'matrix' ? (
