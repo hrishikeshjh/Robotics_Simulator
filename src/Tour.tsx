@@ -37,13 +37,13 @@ const steps = [
     target: '.boardBtn',
     icon: CircuitBoard,
     title: 'Welcome to Simtronix',
-    copy: 'Start on the Arduino Uno or switch to ESP32 here. Each board keeps its own circuit and sketch in this browser.',
+    copy: 'Start on the Arduino Uno or switch to ESP32 here. Each board keeps its own circuit and sketch on this computer.',
   },
   {
     target: 'header .project',
     icon: FolderOpen,
     title: 'Keep a copy of your circuit',
-    copy: 'Your work saves in this browser. Use the project menu to name a circuit or export a file you can open on another device.',
+    copy: 'Your work saves on this computer. Use the project menu to name a circuit or export a file you can open on another device.',
   },
   {
     target: '[title="Toggle top view"]',

@@ -338,8 +338,14 @@ nav {
 }
 .member button {
   font-size: 13px;
-  padding: 8px 0;
+  padding: 8px 10px;
   border-radius: 6px;
+}
+.memberActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
 }
 .pages {
   justify-content: flex-end;
@@ -381,6 +387,9 @@ nav {
   }
   .member div {
     grid-column: 1/-1;
+  }
+  .memberActions {
+    justify-content: flex-start;
   }
   .member button {
     grid-column: 1/-1;

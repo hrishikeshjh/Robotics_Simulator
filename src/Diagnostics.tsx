@@ -1,3 +1,4 @@
+import { webHosted } from './desktop'
 import { pulseStats, type SignalHistory } from './signals'
 import { useEffect, useRef, useState, useMemo } from 'react'
 import { X } from 'lucide-react'
@@ -59,7 +60,7 @@ export function Diagnostics({
     try {
       const response = await fetch('/api/diagnose', {
         method: 'POST',
-        headers: { 'Content-Type': 'text/plain' },
+        headers: { ...(import.meta.env.MODE === 'desktop' ? {'x-simtronix-client':'desktop'} : {}), 'Content-Type': 'text/plain' },
         body: JSON.stringify(evidence).slice(0, 9500),
         signal: ctrl.signal,
       })
@@ -138,7 +139,7 @@ export function Diagnostics({
             })}
           </>
         )}
-        {!document.documentElement.dataset.hosted && (
+        {!document.documentElement.dataset.hosted && !webHosted && (
           <>
             <hr />
             <b>Local AI explanation</b>

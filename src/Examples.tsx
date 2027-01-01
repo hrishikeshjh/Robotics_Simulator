@@ -1,3 +1,4 @@
+import { desktop, browserCompiler } from './desktop'
 import { instrumentExamples } from './instrumentLab'
 import { measurementLab } from './measurementLab'
 import { rcLab } from './transients'
@@ -60,6 +61,7 @@ export function Examples({
   const target = project.circuit.target ?? 'uno'
   const parts = components(project)
   useEffect(() => {
+    if (browserCompiler) return
     let active = true
     catalog()
       .then((data) => {
@@ -81,8 +83,7 @@ export function Examples({
   return (
     <>
       <p>
-        Preview a circuit and open a working copy. Built-in examples use your board. Community examples open
-        on the board shown.
+        Preview a circuit and open a working copy. Built-in examples use your board.
       </p>
       <ComponentManager />
       <input
@@ -143,8 +144,8 @@ export function Examples({
         ))}
         {!labs.length && !examples.length && <p>No matching examples.</p>}
       </div>
-      {available === false && <p>Configure sign-in on this server to enable community examples.</p>}
-      {available && parts.length > 0 && (
+      {!browserCompiler && available === false && <p>Configure sign-in on this server to enable community examples.</p>}
+      {!browserCompiler && available && parts.length > 0 && (
         <details>
           <summary>Contribute a component example</summary>
           <form

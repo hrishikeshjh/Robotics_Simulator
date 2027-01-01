@@ -1,3 +1,4 @@
+import {desktop, browserCompiler, buildModel} from './desktop'
 import {pruneAssembly} from './assembly'
 import type {Bookmark} from './tutorials'
 import {controllerType,controllers,previewOnly} from './controllers'
@@ -216,7 +217,7 @@ function App({ initial }: { initial: Workspace }) {
   const [backend, setBackend] = useState(''),
     [zoom, setZoom] = useState(100),
     [tool, setTool] = useState<Tool>('select')
-  const [incoming,setIncoming]=useState(()=>/^#(project|copy)=/.test(location.hash)?location.hash:'')
+  const [incoming,setIncoming]=useState(()=>!desktop && /^#(project|copy)=/.test(location.hash)?location.hash:'')
   const [imported, setImported] = useState<Project>()
   const [remote,connectRemote]=useState<Remote>()
   const revision=useRevision(remote)
@@ -269,7 +270,7 @@ function App({ initial }: { initial: Workspace }) {
   const block = circuit.blocks?.find((b) => b.id === selected)
   const simLibrary=/^\s*#include\s*[<"]Simtronix\.h[>"]/m.test(code)
   const activeBoard=circuit.controller?controllerType(circuit.blocks?.find(b=>b.id===circuit.controller)):undefined
-  const compat = target === 'esp32' || devices.length > 0 || !!circuit.blocks?.length
+  const compat = target === 'esp32' || devices.length > 0 || !!circuit.blocks?.length || (browserCompiler && code.trim() !== blink.trim())
   const inRun = ['Running', 'Compiling', 'Paused'].includes(status)
   function toast(text: string) {
     clearTimeout(timer.current)
@@ -648,7 +649,13 @@ function App({ initial }: { initial: Workspace }) {
     try {
       let hex = firmware
       const port=py?await (await import('./python')).pythonPort(controller.signal):undefined
-      if (!py&&(compat || verifyOnly || code.trim() !== blink.trim())) {
+      if (browserCompiler && !py && (compat || verifyOnly)) {
+        hex = await buildModel(activeBoard ?? target, code, controller.signal, (pct) => {
+          if (controller.signal.aborted) return
+          if (pct < 100) setSerial(`Loading browser C++ compiler… ${pct}% (cached on your device after first use)`)
+          else setSerial('Compiling sketch in your browser…')
+        })
+      } else if (!py&&(compat || verifyOnly || code.trim() !== blink.trim())) {
         const mode = compat && !verifyOnly ? 'simulate' : 'verify'
         if (verifyOnly) {
           const needed = required(target, [], code)
@@ -668,7 +675,7 @@ function App({ initial }: { initial: Workspace }) {
       if (controller.signal.aborted) return
       if (verifyOnly) {
         setStatus('Ready')
-        setSerial('Build successful · ' + (activeBoard?controllers[activeBoard].name:boards[target]))
+        setSerial((browserCompiler ? 'Simulation build successful · ' : 'Build successful · ') + (activeBoard?controllers[activeBoard].name:boards[target]))
         return
       }
       const w = standby.current ?? new SimulationWorker()
@@ -1282,7 +1289,7 @@ function App({ initial }: { initial: Workspace }) {
                 <Library />
                 <span>Libraries</span>
               </Button>
-              <Button title="Verify sketch" onClick={() => run(true)} disabled={inRun||py||simLibrary||!!activeBoard&&previewOnly(activeBoard)}>
+              <Button title={browserCompiler ? "Check simulation code" : "Verify sketch"} onClick={() => run(true)} disabled={inRun||py||simLibrary||!!activeBoard&&previewOnly(activeBoard)}>
                 <FileCode2 />
               </Button>
               <Button title="Download sketch" onClick={() => download(py?'main.py':'sketch.ino',py?project.python!:code)}>
@@ -1354,7 +1361,7 @@ function App({ initial }: { initial: Workspace }) {
             {py&&<div className="modelBar">ESP32 · MicroPython · await sleep_ms() to yield</div>}
             {compat && !py && (
               <div className="modelBar">
-                <span title="Run uses WebAssembly models. Verify uses the selected Arduino toolchain.">
+                <span title={browserCompiler ? (desktop ? "Local WebAssembly simulation" : "Browser WebAssembly simulation (runs on your device)") : "Run uses WebAssembly models. Verify uses the selected Arduino toolchain."}>
                   {activeBoard?controllers[activeBoard].name:target === 'uno' ? 'Uno' : 'ESP32'} · API simulation{simLibrary||!!activeBoard&&previewOnly(activeBoard)?' · No native build':''}
                 </span>
                 {!activeBoard&&<button title="Generate project sketch" onClick={() => setPopup('generate')}>

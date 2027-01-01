@@ -14,7 +14,10 @@ export async function readSession(signal?: AbortSignal): Promise<Session> {
 export async function accountPost<T>(route: string, body: object): Promise<T> {
   const res = await fetch('/api/auth/' + route, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: {
+      ...(import.meta.env.MODE === 'desktop' ? { 'x-simtronix-client': 'desktop' } : {}),
+      'content-type': 'application/json',
+    },
     body: JSON.stringify(body),
   })
   const data = await res.json().catch(() => null)

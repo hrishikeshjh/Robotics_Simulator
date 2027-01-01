@@ -2,14 +2,11 @@
   "name": "simtronix",
   "version": "1.0.0",
   "description": "Simtronix — a 3D robotics and electronics workbench for Arduino Uno and ESP32.",
-  "main": "index.js",
   "scripts": {
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "dev": "vite",
-    "start": "NODE_ENV=production node --experimental-strip-types server/start.ts",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node scripts/build-toolchain.mjs",
     "preview": "vite preview",
-    "webgpu": "node launch.mjs",
     "test:ui": "node --experimental-strip-types scripts/check-workbench.mjs",
     "test:local": "node scripts/check-local-work.mjs",
     "test:lab": "node scripts/check-lab.mjs",
@@ -17,7 +14,14 @@
     "test:modules": "node scripts/check-modules.mjs",
     "test:lessons": "node scripts/check-lessons.mjs",
     "test:accounts": "node --experimental-strip-types scripts/check-accounts.mjs",
-    "db:check": "node --env-file-if-exists=.env.local --experimental-strip-types scripts/check-database.mjs"
+    "db:check": "node --env-file-if-exists=.env.local --experimental-strip-types scripts/check-database.mjs",
+    "start": "npm run desktop",
+    "desktop": "npm run build:desktop && node desktop/build.mjs --stage && desktop/node_modules/.bin/electron .flux/desktop",
+    "build:desktop": "tsc --noEmit && vite build --mode desktop",
+    "package:desktop": "npm run build:desktop && node desktop/build.mjs",
+    "release:local": "npm run package:desktop && node release/build.mjs",
+    "test:desktop": "node --test desktop/*.test.mjs release/*.test.mjs",
+    "check:desktop": "npm run build:desktop && node desktop/build.mjs --stage && node desktop/check.mjs"
   },
   "keywords": [],
   "author": "",
@@ -38,6 +42,7 @@
     "@micropython/micropython-webassembly-pyscript": "^1.29.0-6",
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.121.0",
+    "@yowasp/clang": "22.0.0-git20695-13",
     "avr8js": "^0.21.1",
     "better-auth": "^1.7.32",
     "lucide-react": "^1.96.0",
@@ -47,7 +52,6 @@
     "three": "^0.188.0"
   },
   "devDependencies": {
-    "@oven/zig-linux-x64": "^0.12.0-dev.1286",
     "@types/node": "^26.6.12",
     "@types/pg": "8.23.1",
     "@types/react": "^19.3.4",
@@ -57,5 +61,8 @@
     "playwright": "^1.66.1",
     "typescript": "^7.1.2",
     "vite": "^8.4.6"
+  },
+  "optionalDependencies": {
+    "@oven/zig-linux-x64": "^0.12.0-dev.1286"
   }
 }

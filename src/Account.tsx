@@ -1,3 +1,4 @@
+import { desktop } from './desktop'
 import { useEffect, useRef, useState } from 'react'
 import { CircleUserRound, LogOut, X, Shield, UserRound } from 'lucide-react'
 import { accountPost, guestProfile, readSession, type Session } from './session'
@@ -17,7 +18,7 @@ export function Account({
   const [error, warn] = useState('')
   const [busy, setBusy] = useState(false)
   const user = session?.user
-  const [guest] = useState(guestProfile)
+  const [guest] = useState(() => desktop ? null : guestProfile())
   const profile = user ? user.profile : guest
   const title = user ? 'Your account' : guest ? 'Guest profile' : 'Sign in'
   useEffect(() => {
@@ -47,7 +48,7 @@ export function Account({
     setBusy(true)
     try {
       await accountPost('sign-out', {})
-      location.replace('/login')
+      if (!desktop) location.replace('/login')
     } catch {
       warn('Could not sign out. Please retry.')
     } finally {
@@ -98,7 +99,7 @@ export function Account({
               : running
                 ? 'Stop the simulation before leaving this page.'
                 : session?.cloud
-                  ? 'Circuits stay in this browser after sign-out. Export a file to take your work to another device.'
+                  ? 'Your projects are saved locally for this account. Export a file to move a project to another device.'
                   : 'Use Projects & history to save a server copy. Local sketches stay on this device after sign-out.'}
           </p>
           {error && <p role="alert">{error}</p>}
@@ -113,7 +114,7 @@ export function Account({
               <UserRound size={18} /> Edit local profile
             </button>
           )}
-          {canLeave && user?.admin && (
+          {!desktop && canLeave && user?.admin && (
             <button className="provider" onClick={() => location.assign('/admin')}>
               <Shield size={18} />
               Administration

@@ -1,3 +1,4 @@
+import { desktop, browserCompiler } from './desktop'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { X, Copy, History, Cloud, Link, Boxes } from 'lucide-react'
 import { encodeProject, readProject, type Project } from './project'
@@ -64,7 +65,7 @@ export function Vault({
   connect: (remote?: Remote) => void
   incoming: string
 }) {
-  const [tab, setTab] = useState(remote || incoming.startsWith('#project=') ? 'Server' : 'Device')
+  const [tab, setTab] = useState(!browserCompiler && (remote || incoming.startsWith('#project=')) ? 'Server' : 'Device')
   const [name, setName] = useState(project.name)
   const [local, list] = useState<Snapshot[]>([])
   const [filter, setFilter] = useState('')
@@ -245,8 +246,8 @@ export function Vault({
           ) : (
             <>
               <div className="vaultTabs">
-                {['Device', 'Server', 'Share', 'Examples'].map((key, i) => {
-                  const Icon = [History, Cloud, Link, Boxes][i]
+                {(desktop ? ['Device','Examples'] : browserCompiler ? ['Device', 'Share', 'Examples'] : ['Device', 'Server', 'Share', 'Examples']).map((key, i) => {
+                  const Icon = (desktop ? [History, Boxes] : browserCompiler ? [History, Link, Boxes] : [History, Cloud, Link, Boxes])[i]
                   return (
                     <button
                       key={key}
@@ -266,7 +267,7 @@ export function Vault({
               {tab === 'Device' ? (
                 <>
                   <p>
-                    Named snapshots stay in this browser. Select a snapshot to compare it with your current
+                    Named snapshots stay on this computer. Select a snapshot to compare it with your current
                     work.
                   </p>
                   <form className="snapshotForm" onSubmit={(event) => {
@@ -313,7 +314,7 @@ export function Vault({
                     </>
                   )}
                 </>
-              ) : tab === 'Examples' ? (
+              ) : desktop || tab === 'Examples' ? (
                 <Examples project={project} run={run} notify={notify} preview={(next) => show({ next })} />
               ) : tab === 'Server' ? (
                 <>

@@ -1,3 +1,4 @@
+import { desktop, browserCompiler } from './desktop'
 import { PortPanel } from './PortPanel'
 import { portSpec } from './ports'
 import { SegmentPanel } from './SegmentPanel'
@@ -325,7 +326,7 @@ export function Libraries({
   code: string
   close: () => void
 }) {
-  const hosted = !!document.documentElement.dataset.hosted
+  const hosted = browserCompiler || !!document.documentElement.dataset.hosted
   const [installed, setInstalled] = useState<Record<string, string>>({}),
     [pending, installing] = useState(''),
     [error, setError] = useState(''),
@@ -342,6 +343,7 @@ export function Libraries({
     .sort((a, b) => Number(needed.includes(b.name)) - Number(needed.includes(a.name)))
   const missing = needed.filter((n) => !installed[n])
   useEffect(() => {
+    if (browserCompiler) return
     api('libraries')
       .then((text) => setInstalled(JSON.parse(text)))
       .catch(() => setError('Library status unavailable. Start the local Simtronix server.'))
@@ -376,7 +378,7 @@ export function Libraries({
       <div className="libraryBody">
         <strong>{boards[target]}</strong>
         <p>
-          Simulation uses built-in models. {hosted ? 'Board verification uses libraries installed by the server administrator.' : 'Install the listed libraries to verify the sketch against the real board core.'}
+          Simulation uses built-in models. {hosted ? (desktop ? 'The desktop compiler checks the simulator API. Hardware verification needs a board toolchain.' : 'The browser WebAssembly compiler checks the simulator API on your device. Hardware verification needs a board toolchain.') : 'Install the listed libraries to verify the sketch against the real board core.'}
         </p>
         <label className="search">
           <Search size={17} />
@@ -387,7 +389,7 @@ export function Libraries({
           />
         </label>
         <div className="filters">
-          {['All', 'Required', 'Installed'].map((s) => (
+          {(browserCompiler ? ['All', 'Required'] : ['All', 'Required', 'Installed']).map((s) => (
             <button key={s} className={filter === s ? 'active' : ''} onClick={() => setFilter(s)}>
               {s}
               {s === 'Required' ? ' ' + needed.length : ''}
@@ -435,7 +437,7 @@ export function Libraries({
                 <span className="installed">
                   <Check size={14} /> Installed
                 </span>
-              ) : hosted ? <small>Not installed</small> : (
+              ) : hosted ? <small>Hardware library</small> : (
                 <button disabled={!!pending} onClick={() => install(dependencies([l.name]))}>
                   <Download size={15} />
                   Install
@@ -452,7 +454,7 @@ export function Libraries({
           </p>
         )}
         <small>
-          {hosted ? 'Use a local setup to install additional libraries.' : 'Installs stay in Simtronix on this computer. Your Arduino IDE library folder is unchanged.'}
+          {hosted ? (desktop ? 'Simulation headers are bundled with the desktop app.' : 'Simulation headers run in your browser with no server compiler.') : 'Installs stay in Simtronix on this computer. Your Arduino IDE library folder is unchanged.'}
         </small>
       </div>
     </div>

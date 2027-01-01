@@ -94,3 +94,122 @@ test('GitHub PKCE, verified profile and sign-out', async t => {
   assert.ok(loggedOut)
   assert.match(logout.headers.get('Set-Cookie')!, /Max-Age=0/)
 })
+
+test('Cloudflare admin enforces verified allowlist, lists users, suspends/restores, and handles revoke RPC', async (t) => {
+  const adminId = '11111111-1111-4111-8111-111111111111'
+  const studentId = '22222222-2222-4222-8222-222222222222'
+  const adminUser = {
+    app_metadata: { provider: 'github' },
+    id: adminId,
+    email: 'admin@example.org',
+    email_confirmed_at: '2026-12-01T00:00:00Z',
+    last_sign_in_at: new Date().toISOString(),
+    user_metadata: { full_name: 'Owner' },
+  }
+  const studentUser = {
+    app_metadata: { provider: 'github' },
+    id: studentId,
+    email: 'student@example.org',
+    email_confirmed_at: '2026-12-01T00:00:00Z',
+    last_sign_in_at: new Date().toISOString(),
+    user_metadata: { full_name: 'Ana', admin: true },
+  }
+  const unverifiedAdmin = {
+    ...adminUser,
+    email_confirmed_at: null,
+  }
+  const adminEnv = {
+    ...env,
+    SUPABASE_SERVICE_ROLE_KEY: 'service-secret-fixture',
+    SIMTRONIX_ADMIN_EMAILS: 'Admin@Example.org',
+  }
+  let current: Record<string, unknown> = adminUser
+  let rpcStatus = 404
+  let lastBanBody: unknown = null
+  const callWithEnv = (path: string, body?: object, cookie = '') =>
+    worker.fetch(
+      new Request(cloudOrigin + '/api/auth/' + path, {
+        method: body ? 'POST' : 'GET',
+        body: body ? JSON.stringify(body) : undefined,
+        headers: { origin: cloudOrigin, cookie, 'Content-Type': 'application/json' },
+      }),
+      adminEnv,
+    )
+  t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+    const req = new Request(input, init)
+    const url = new URL(req.url)
+    assert.equal(url.origin, supabaseOrigin)
+    if (url.pathname === '/auth/v1/user') return Response.json(current)
+    if (url.pathname === '/auth/v1/token') {
+      return Response.json({
+        access_token: 'fixture-access',
+        refresh_token: 'fixture-refresh',
+        expires_in: 3600,
+        token_type: 'bearer',
+        user: current,
+      })
+    }
+    if (url.pathname === '/auth/v1/admin/users' && req.method === 'GET') {
+      assert.equal(req.headers.get('Authorization'), 'Bearer service-secret-fixture')
+      return Response.json({ users: [adminUser, studentUser] })
+    }
+    if (url.pathname === `/auth/v1/admin/users/${studentId}` && req.method === 'GET')
+      return Response.json(studentUser)
+    if (url.pathname === `/auth/v1/admin/users/${adminId}` && req.method === 'GET')
+      return Response.json(adminUser)
+    if (url.pathname === `/auth/v1/admin/users/${studentId}` && req.method === 'PUT') {
+      lastBanBody = await req.json()
+      return Response.json({ ...studentUser, banned_until: '2126-01-01T00:00:00Z' })
+    }
+    if (url.pathname === '/rest/v1/rpc/simtronix_revoke_user_sessions') {
+      return rpcStatus === 200 ? Response.json(3) : new Response(null, { status: rpcStatus })
+    }
+    throw Error('Unexpected request: ' + url.pathname)
+  })
+  const start = await callWithEnv('sign-in/social', { provider: 'github' })
+  const redirect = new URL(new URL((await start.json()).url).searchParams.get('redirect_to')!)
+  redirect.searchParams.set('code', 'example')
+  const session = cookies(await callWithEnv('callback' + redirect.search, undefined, cookies(start)))
+
+  // Unverified email or forged user_metadata.admin cannot access admin.
+  current = unverifiedAdmin
+  assert.equal((await (await callWithEnv('status', undefined, session)).json()).user.admin, false)
+  assert.equal((await callWithEnv('admin', { op: 'overview' }, session)).status, 403)
+  current = studentUser
+  assert.equal((await (await callWithEnv('status', undefined, session)).json()).user.admin, false)
+  assert.equal((await callWithEnv('admin', { op: 'overview' }, session)).status, 403)
+
+  // Verified admin succeeds, cannot mutate self, invalid UUID fails.
+  current = adminUser
+  assert.equal((await (await callWithEnv('status', undefined, session)).json()).user.admin, true)
+  const overviewRes = await callWithEnv('admin', { op: 'overview', query: 'ana', page: 0 }, session)
+  assert.equal(overviewRes.status, 200)
+  const overview = await overviewRes.json()
+  assert.equal(overview.cloud, true)
+  assert.equal(overview.counts.users, 2)
+  assert.equal(overview.users.length, 1)
+  assert.equal(overview.users[0].email, 'student@example.org')
+  assert.equal(overview.users[0].admin, false)
+  assert.doesNotMatch(JSON.stringify(overview), /service-secret-fixture|fixture-access/)
+
+  assert.equal((await callWithEnv('admin', { op: 'ban', id: '../bad' }, session)).status, 400)
+  assert.equal((await callWithEnv('admin', { op: 'ban', id: adminId }, session)).status, 403)
+
+  // Suspend and restore work directly via Supabase Auth Admin API.
+  const banRes = await callWithEnv('admin', { op: 'ban', id: studentId }, session)
+  assert.equal(banRes.status, 200)
+  assert.deepEqual(lastBanBody, { ban_duration: '876000h' })
+  assert.equal((await banRes.json()).banned, true)
+
+  const unbanRes = await callWithEnv('admin', { op: 'unban', id: studentId }, session)
+  assert.equal(unbanRes.status, 200)
+  assert.deepEqual(lastBanBody, { ban_duration: 'none' })
+  assert.equal((await unbanRes.json()).banned, false)
+
+  // Revoke reports 501 if optional RPC is absent, and returns count when present.
+  assert.equal((await callWithEnv('admin', { op: 'revoke', id: studentId }, session)).status, 501)
+  rpcStatus = 200
+  const revokeRes = await callWithEnv('admin', { op: 'revoke', id: studentId }, session)
+  assert.equal(revokeRes.status, 200)
+  assert.equal((await revokeRes.json()).revoked, 3)
+})

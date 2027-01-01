@@ -1,3 +1,4 @@
+import { desktop } from './desktop'
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ArrowRight, Check, ChevronLeft, ChevronRight, RefreshCw, ShieldCheck, LogOut } from 'lucide-react'
@@ -31,7 +32,7 @@ function Login({ session }: { session: Session }) {
   async function login() {
     const provider = 'github'
     start(true)
-    const transition = showLoader('Connecting to GitHub…')
+    const transition = showLoader(desktop ? 'Finish signing in with GitHub in your browser…' : 'Connecting to GitHub…')
     warn('')
     try {
       const result = await accountPost<{ url: string }>('sign-in/social', {
@@ -39,6 +40,7 @@ function Login({ session }: { session: Session }) {
         callbackURL: '/profile?welcome=1',
         errorCallbackURL: '/login?signin=failed',
       })
+      if (desktop) return // The main process opens the browser and switches account partitions.
       const destination = new URL(result.url)
       if (
         session.cloud
@@ -50,9 +52,9 @@ function Login({ session }: { session: Session }) {
         throw Error()
       await transition
       location.assign(destination.href)
-    } catch {
+    } catch (error) {
       await finishLoading()
-      warn('Could not start sign-in. Please try again.')
+      warn(desktop ? errorText(error) : 'Could not start sign-in. Please try again.')
       start(false)
     }
   }
@@ -64,7 +66,7 @@ function Login({ session }: { session: Session }) {
         <p>
           {session.user?.email ||
             (session.cloud
-              ? 'Sign in to keep your profile across devices. Circuits stay in this browser.'
+              ? 'Sign in to your account. Your circuits stay on this computer.'
               : 'Save circuits to your account and pick up your projects on another device.')}
         </p>
         {session.user ? (
@@ -75,7 +77,7 @@ function Login({ session }: { session: Session }) {
             <a className="action" href="/profile">
               Edit profile
             </a>
-            {session.user.admin && (
+            {!desktop && session.user.admin && (
               <a className="action" href="/admin">
                 Administration
               </a>
@@ -100,7 +102,7 @@ function Login({ session }: { session: Session }) {
                     : 'This server needs GitHub credentials to enable sign-in.'
                   : session.reason === 'origin'
                     ? 'Open the configured sign-in address to connect an account.'
-                    : 'The sign-in service is offline. Try again later.'}
+                    : 'Reconnect to the internet. Simtronix will retry automatically.'}
               </p>
             )}
             {error && <p role="alert">{error}</p>}
@@ -110,14 +112,14 @@ function Login({ session }: { session: Session }) {
       <details>
         <summary>Where are my projects saved?</summary>
         <p>
-          Autosave stays in this browser, even after sign-out. Choose Projects & history in the workbench to
+          Your projects are saved on this computer. Use the project menu to
           {session.cloud ? ' export a file.' : ' save a server copy or export a file.'}
         </p>
       </details>
       <details>
         <summary>Do I need a board or a college email?</summary>
         <p>
-          No. Sign in with GitHub and use the virtual Arduino in your browser. College details are optional.
+          No. Sign in with GitHub and use the virtual Arduino in Simtronix. College details are optional.
         </p>
       </details>
       <details>
@@ -157,7 +159,8 @@ function Setup({ user, preview }: { user: Member | null; preview: (kit: Profile[
       if (user) await accountPost('profile', { op, email: user.email, profile: data })
       else if (data) localStorage.setItem(guestKey, JSON.stringify(data))
       else localStorage.removeItem(guestKey)
-      if (user && data) await enterBench(user.email, data.mascot, !existing)
+      if (desktop && !data) location.replace('/profile?welcome=1')
+      else if (user && data) await enterBench(user.email, data.mascot, !existing)
       else location.replace(userHome)
     } catch (err) {
       warn(errorText(err))
@@ -271,9 +274,20 @@ function Setup({ user, preview }: { user: Member | null; preview: (kit: Profile[
 }
 
 type Overview = {
+  cloud?: boolean
+  truncated?: boolean
   counts: Record<string, number>
   more: boolean
-  users: { id: string; name: string; email: string; admin: boolean; sessions: number; projects: number }[]
+  users: {
+    id: string
+    name: string
+    email: string
+    admin: boolean
+    sessions: number
+    projects: number
+    banned?: boolean
+    lastSignIn?: string | null
+  }[]
 }
 function Admin() {
   const [data, set] = useState<Overview>()
@@ -301,6 +315,7 @@ function Admin() {
     if (!confirm('Sign ' + user.email + ' out of every device? Their projects will be kept.')) return
     wait(true)
     notify('')
+    warn('')
     try {
       const result = await accountPost<{ revoked: number }>('admin', { op: 'revoke', id: user.id })
       notify('Sessions revoked for ' + user.email + ' (' + result.revoked + ').')
@@ -311,6 +326,24 @@ function Admin() {
       wait(false)
     }
   }
+  async function toggleBan(user: Overview['users'][number]) {
+    const nextOp = user.banned ? 'unban' : 'ban'
+    const label = user.banned ? 'Restore access for ' : 'Suspend '
+    if (!confirm(label + user.email + '? Their local projects are unaffected.')) return
+    wait(true)
+    notify('')
+    warn('')
+    try {
+      await accountPost<{ banned: boolean }>('admin', { op: nextOp, id: user.id })
+      notify((user.banned ? 'Restored ' : 'Suspended ') + user.email + '.')
+      change({ ...filter })
+    } catch (e) {
+      warn(errorText(e))
+    } finally {
+      wait(false)
+    }
+  }
+  const cloud = Boolean(data?.cloud)
   return (
     <main className="admin">
       <nav>
@@ -320,15 +353,43 @@ function Admin() {
         </a>
       </nav>
       <h1>Administration</h1>
-      <p>Manage access to Simtronix. Private projects and profile answers stay out of this view.</p>
+      <p>
+        {cloud
+          ? 'Manage Supabase Auth accounts for Simtronix. Projects stay local in each user’s browser.'
+          : 'Manage access to Simtronix. Private projects and profile answers stay out of this view.'}
+      </p>
       <div className="metrics">
-        {['users', 'sessions', 'projects', 'examples'].map((key) => (
-          <div key={key}>
-            {key === 'sessions' ? 'Active sessions' : key}
-            <strong>{data?.counts[key] ?? '—'}</strong>
-          </div>
-        ))}
+        {cloud ? (
+          <>
+            <div>
+              Users
+              <strong>{data?.counts.users ?? '—'}</strong>
+            </div>
+            <div>
+              Active (7 days)
+              <strong>{data?.counts.recent ?? '—'}</strong>
+            </div>
+            <div>
+              Suspended
+              <strong>{data?.counts.suspended ?? '—'}</strong>
+            </div>
+            <div>
+              Storage
+              <strong>Local</strong>
+            </div>
+          </>
+        ) : (
+          ['users', 'sessions', 'projects', 'examples'].map((key) => (
+            <div key={key}>
+              {key === 'sessions' ? 'Active sessions' : key}
+              <strong>{data?.counts[key] ?? '—'}</strong>
+            </div>
+          ))
+        )}
       </div>
+      {data?.truncated && (
+        <p role="status">Showing the first 1,000 accounts returned by Supabase Auth.</p>
+      )}
       <form
         className="search"
         onSubmit={(e) => {
@@ -366,14 +427,33 @@ function Admin() {
                   <span>{u.email}</span>
                 </div>
                 <span>
-                  {u.projects} {u.projects === 1 ? 'project' : 'projects'}
+                  {cloud
+                    ? u.banned
+                      ? 'Suspended'
+                      : 'Active'
+                    : `${u.projects} ${u.projects === 1 ? 'project' : 'projects'}`}
                 </span>
                 <span>
-                  {u.sessions} {u.sessions === 1 ? 'session' : 'sessions'}
+                  {cloud
+                    ? u.lastSignIn
+                      ? 'Seen ' + new Date(u.lastSignIn).toLocaleDateString()
+                      : 'Never signed in'
+                    : `${u.sessions} ${u.sessions === 1 ? 'session' : 'sessions'}`}
                 </span>
-                <button disabled={busy || !u.sessions || u.admin} onClick={() => revoke(u)}>
-                  <LogOut size={16} /> Revoke sessions
-                </button>
+                {cloud ? (
+                  <div className="memberActions">
+                    <button disabled={busy || u.admin} onClick={() => toggleBan(u)}>
+                      {u.banned ? 'Restore' : 'Suspend'}
+                    </button>
+                    <button disabled={busy || u.admin} onClick={() => revoke(u)}>
+                      <LogOut size={16} /> Revoke
+                    </button>
+                  </div>
+                ) : (
+                  <button disabled={busy || !u.sessions || u.admin} onClick={() => revoke(u)}>
+                    <LogOut size={16} /> Revoke sessions
+                  </button>
+                )}
               </div>
             ))}
             {!data.users.length && <p>No matching users.</p>}
@@ -427,7 +507,7 @@ function Portal() {
   }, [session])
   if (!session) return null
   const user = session.user
-  if (page === '/admin' && user?.admin) return <Admin />
+  if (!desktop && page === '/admin' && user?.admin) return <Admin />
   return (
     <main className="gate">
       <div className="illustration">
@@ -442,7 +522,7 @@ function Portal() {
       {page === '/login' ? (
         <Login session={session} />
       ) : page === '/profile' &&
-        (user || (new URLSearchParams(location.search).get('guest') === '1' && guestProfile())) ? (
+        (user || (!desktop && new URLSearchParams(location.search).get('guest') === '1' && guestProfile())) ? (
         <Setup user={user} preview={setPreview} />
       ) : (
         <section className="center">
