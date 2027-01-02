@@ -9,7 +9,7 @@ import {Matrix,matrixName} from './matrix.ts'
 import {advanceStepper,stepperDriver} from './stepper.ts'
 import {Bus} from './bus.ts'
 import {boardPins} from './circuit.ts'
-import {advanceRover, pose, sampleWorld, wheelVoltage, type Pose} from './rover.ts'
+import {advanceRover, encoderLevels, pose, sampleWorld, wheelVoltage, type Pose} from './rover.ts'
 import {solveBench} from './blockSignals.ts'
 import type {Circuit} from './circuit.ts'
 import { isLogic, logicLevel, pinout } from './logic.ts'
@@ -64,6 +64,44 @@ export class Hardware {
   private matrices=new Map<string,Matrix>()
   private circuit?:Circuit
   private solved?:ReturnType<typeof solveBench>
+  private encoderRoutes = new Map<string, string[]>()
+  private captureInput(id: string, time: number, network: ReturnType<typeof solveBench>) {
+    if (['Output', 'PWM', 'Servo'].includes(this.modes[id]) || this.bus.claimed.has(id)) return
+    const voltage = network.read(id)
+    const threshold = this.target === 'uno' ? 2.5 : 1.65
+    this.capture.record(id, time, typeof voltage === 'number' ? (voltage >= threshold ? 1 : 0) : null)
+  }
+  private reconnectEncoders(c: Circuit) {
+    const affected = new Set([...this.encoderRoutes.values()].flat())
+    for (const terminal of this.encoderRoutes.keys()) delete this.pins[terminal]
+    this.encoderRoutes.clear()
+    const rover = this.rover
+    if (c.course && rover) {
+      for (const [wheel, id] of ['U6', 'U7'].entries()) {
+        const b = c.blocks?.find(b => b.id === id)
+        if (!b || b.name !== 'Rotary Encoder Knob with Push Button' || !defaultModel(b)) continue
+        encoderLevels(rover.turns[wheel]).forEach((level, channel) => {
+          const terminal = id + ':' + (channel + 1)
+          this.pins[terminal] = level * logicRail(c)
+          this.encoderRoutes.set(terminal, [])
+        })
+      }
+    }
+    if (!affected.size && !this.encoderRoutes.size) return
+    const network = this.network()
+    if (!network) {
+      for (const pin of affected) this.capture.record(pin, this.us, null)
+      return
+    }
+    for (const [terminal, inputs] of this.encoderRoutes) {
+      for (const pin of Object.keys(boardPins(this.target))) {
+        if (!/^(IO|D|A)\d+$/.test(pin) || network.net(pin) !== network.net(terminal)) continue
+        inputs.push(pin)
+        affected.add(pin)
+      }
+    }
+    for (const pin of affected) this.captureInput(pin, this.us, network)
+  }
   setCircuit(c:Circuit){
     this.circuit=c
     this.ports.update(c)
@@ -77,6 +115,7 @@ export class Hardware {
       }
       this.sceneSensors()
     }
+    this.reconnectEncoders(c)
     if(this.busOutputs.length)this.syncOutputs()
     this.sampleChips()
   }
@@ -356,24 +395,24 @@ export class Hardware {
     if(network&&this.circuit) for(const p of this.circuit.parts){
       if(p.kind!=='wire')continue
       for(const id of [p.a,p.b]){
-        if(!/^(IO|A|D)\d+$/.test(id)||['Output','PWM','Servo'].includes(this.modes[id]))continue
-        if(this.bus.claimed.has(id))continue
-        const voltage=network.read(id)
-        this.capture.record(id,this.us,typeof voltage==='number'?voltage>=(this.target==='uno'?2.5:1.65)?1:0:null)
+        if (/^(IO|A|D)\d+$/.test(id)) this.captureInput(id, this.us, network)
       }
     }
     const c=this.circuit
     if(c?.course&&this.rover&&network){
-      const enc=['U6','U7'].map(id=>{
-        if(!c.blocks?.some(b=>b.id===id&&b.name==='Rotary Encoder Knob with Push Button'))return
-        return Object.keys(boardPins(this.target)).find(pin=>/^(IO|D|A)\d+$/.test(pin)&&network.net(pin)===network.net(id+':1'))
-      })
-      advanceRover(this.rover,c.course,wheelVoltage(c,network.read),dt,(i,level,time)=>{
-        const id=enc[i]
-        if(!id||['Output','PWM','Servo'].includes(this.modes[id]))return
-        this.pins[id]=level*(this.target==='esp32'?3.3:5)
-        this.capture.record(id,this.us+time,level)
-      }, c.course.pack ? packChannels(c,network.net) : undefined)
+      const edges: { terminal: string; level: number; time: number }[] = []
+      advanceRover(this.rover, c.course, wheelVoltage(c, network.read), dt, (wheel, channel, level, time) => {
+        const terminal = (wheel ? 'U7:' : 'U6:') + (channel + 1)
+        if (this.encoderRoutes.has(terminal)) edges.push({ terminal, level, time })
+      }, c.course.pack ? packChannels(c, network.net) : undefined)
+      // Edges are emitted per wheel. Replay in time order even if both share a net.
+      for (const { terminal, level, time } of edges.sort((a, b) => a.time - b.time)) {
+        this.pins[terminal] = level * logicRail(c)
+        this.solved = undefined
+        for (const pin of this.encoderRoutes.get(terminal)!) {
+          this.captureInput(pin, this.us + time, this.network()!)
+        }
+      }
       this.rover.voltage=packVoltage(c,this.rover)??NaN
       this.sceneSensors()
       this.solved=undefined

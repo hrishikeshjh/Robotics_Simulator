@@ -253,6 +253,15 @@ export function sampleWorld(s: Pose, c: Course, boxes = walls(c)) {
   s.lost = lost
   return s
 }
+
+// Preserve the original CLK phase. DT leads CLK by a quarter cycle going forward.
+const phases = [[0, 0], [0, 1], [1, 1], [1, 0]] as const
+const phaseAt = (step: number) => phases[((step % 4) + 4) % 4]
+const pulsesPerTurn = 20
+const stepsPerTurn = pulsesPerTurn * 4
+export const encoderLevels = (turns: number) => phaseAt(Math.floor(turns * stepsPerTurn))
+type EncoderEdge = (wheel: number, channel: number, level: 0 | 1, elapsed: number) => void
+
 // Centimetres, seconds and radians. Integrate differential drive in short
 // substeps so an Arduino delay cannot teleport the chassis through a wall.
 export function advanceRover(
@@ -260,7 +269,7 @@ export function advanceRover(
   c: Course,
   volts: number[],
   us: number,
-  edge?: (i: number, level: 0 | 1, elapsed: number) => void,
+  edge?: EncoderEdge,
   packFeeds: boolean[] = [true, true],
 ) {
   const panels = c.chassis && footprint(c.chassis, c.radius)
@@ -289,11 +298,23 @@ export function advanceRover(
           (0.14 + 0.7 * Math.max(load, stall) + 0.45 * Math.min(1, Math.abs(rpm - speed[i]) / 180))
       const tau = drive ? 0.105 : 0.23
       speed[i] += (rpm + gravityRPM * tau - speed[i]) * (1 - Math.exp(-dt / tau))
-      const old = Math.floor(s.turns[i] * 40)
+      const start = s.turns[i] * stepsPerTurn
       s.turns[i] += (speed[i] * dt) / 60
-      const phase = Math.floor(s.turns[i] * 40)
-      if (phase !== old) edge?.(i, Math.abs(phase % 2) as 0 | 1, elapsed)
-      s.ticks[i] = Math.trunc(s.turns[i] * 20)
+      const end = s.turns[i] * stepsPerTurn
+      const crossings = Math.floor(end) - Math.floor(start)
+      if (edge && crossings) {
+        // Interpolate crossings so fast wheels can emit several edges per substep.
+        const dir = Math.sign(crossings)
+        for (let n = 0; n < Math.abs(crossings); n++) {
+          const k = Math.floor(start) + dir * n
+          const boundary = dir > 0 ? k + 1 : k
+          const time = elapsed - step + Math.round((step * (boundary - start)) / (end - start))
+          const next = phaseAt(k + dir)
+          const channel = phaseAt(k)[0] !== next[0] ? 0 : 1
+          edge(i, channel, next[channel], time)
+        }
+      }
+      s.ticks[i] = Math.trunc(s.turns[i] * pulsesPerTurn)
     }
     s.charge = discharge(s.charge, s.amps, dt, c.pack?.capacity ?? 2000)
     s.left = speed[0]
