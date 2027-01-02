@@ -812,7 +812,11 @@ export function BlockInspector({
   const kind = family(b)
   const rail = regulator(b)
   const adjust = adjustment(b)
-  const model = extraBehavior(b)
+  const wheelEncoder =
+    wiring.circuit.course && ['U6', 'U7'].includes(b.id) && b.name === 'Rotary Encoder Knob with Push Button'
+  const model = wheelEncoder
+    ? '20 pulses per turn. Wire DT to a spare input. When CLK rises, DT is high going forward and low in reverse.'
+    : extraBehavior(b)
   const current = controllerType(wiring.circuit.blocks?.find((x) => x.id === wiring.circuit.controller))
   const supply = current ? controllers[current].rail : target === 'uno' ? 5 : 3.3
   const state = (value: number, live = true) => change({ ...b, state: value }, live)
@@ -924,6 +928,14 @@ export function BlockInspector({
               : 'Monitor signals or drive pins manually. Device firmware and bus protocols are not simulated.'}
           </small>
         )}
+      {wheelEncoder && defaultModel(b) && (
+        <strong className="reading">
+          {[0, 1].map((i) => {
+            const value = wiring.meter.describe(terminal(b, i)).value
+            return b.pins[i] + ' ' + (typeof value === 'number' ? value.toFixed(1) + ' V' : value)
+          }).join(' · ')}
+        </strong>
+      )}
       {b.path && (
         <a
           className="blockDocs"
@@ -972,7 +984,7 @@ export function BlockInspector({
       )}
       {defaultModel(b) &&
         b.name.startsWith('Rotary Encoder') &&
-        !(wiring.circuit.course && ['U6', 'U7'].includes(b.id)) && (
+        !wheelEncoder && (
           <button className="pressControl" aria-pressed={!!b.state} onClick={() => state(1 - b.state)}>
             {b.state ? 'Release knob' : 'Press knob'}
           </button>
@@ -992,7 +1004,7 @@ export function BlockInspector({
         <strong className="reading">{bus?.lcd[b.id] ?? 'Waiting for pulse'}</strong>
       )}
       {adjust &&
-        !(b.name.startsWith('Rotary Encoder') && wiring.circuit.course && ['U6', 'U7'].includes(b.id)) && (
+        !wheelEncoder && (
           <label className="range">
             <span>
               {adjust.label}
